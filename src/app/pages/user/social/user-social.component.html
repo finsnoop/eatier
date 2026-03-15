@@ -4,6 +4,14 @@
     <p>Connect with fellow food lovers and discover new favorites</p>
   </div>
 
+  <!-- Social and Messaging Widgets -->
+  <section class="widgets-section" aria-label="Social and Messaging">
+    <div class="widgets-grid">
+      <app-social-widget></app-social-widget>
+      <app-messaging-widget></app-messaging-widget>
+    </div>
+  </section>
+
   <!-- Tabs -->
   <div class="tabs">
     <button type="button" class="tab" [class.active]="activeTab() === 'feed'" (click)="setActiveTab('feed')">

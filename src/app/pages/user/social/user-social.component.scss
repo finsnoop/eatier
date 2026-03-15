@@ -51,6 +51,19 @@ $border-medium: 2px solid $color-black;
 }
 
 // ===================================
+// WIDGETS SECTION
+// ===================================
+.widgets-section {
+  margin-bottom: 2rem;
+
+  .widgets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+  }
+}
+
+// ===================================
 // TABS - NYT Editorial
 // ===================================
 .tabs {

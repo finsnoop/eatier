@@ -2,6 +2,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { SocialWidgetComponent } from '../../../shared/components/social-widget/social-widget.component';
+import { MessagingWidgetComponent } from '../../../shared/components/messaging-widget/messaging-widget.component';
 
 interface UserToFollow {
   id: string;
@@ -25,7 +27,7 @@ interface ActivityItem {
 @Component({
   selector: 'app-user-social',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SocialWidgetComponent, MessagingWidgetComponent],
   templateUrl: './user-social.component.html',
   styleUrls: ['./user-social.component.scss']
 })
