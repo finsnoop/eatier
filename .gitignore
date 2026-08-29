@@ -57,5 +57,11 @@ backend/.env.production
 # Keep template files (safe to commit)
 !.env.*.template
 
+# Sensitive files that were accidentally committed - DO NOT re-add (contain real credentials)
+backend/.env.check
+backend/.env.verify
+documentation/LOGIN_CREDENTIALS.md
+docs/SERVER_SETUP_SECRETS.md
+
 # Azure
 .azure/
