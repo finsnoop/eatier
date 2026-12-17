@@ -184,7 +184,7 @@ export class AdServingService {
    * Called when a user clicks on an ad
    */
   trackClick(adId: string): void {
-    this.http.post<{ success: boolean }>(`${this.apiUrl}/clicks/${adId}`, {})
+    this.http.post<{ success: boolean }>(`${this.apiUrl}/clicks/${adId}`, {}, { keepalive: true })
       .pipe(
         catchError(error => {
           console.error('Error tracking click:', error);

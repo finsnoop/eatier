@@ -8,7 +8,7 @@
       } @else if (ad.image_url) {
         <img loading="lazy" alt="" [src]="ad.image_url" (error)="$any($event.target).hidden = true" (load)="sizeImage($any($event.target))">
       }
-      <a [attr.aria-label]="ad.headline || ad.title || null" [attr.href]="link" target="_blank" rel="sponsored noopener noreferrer" (click)="click()">
+      <a [attr.aria-label]="ad.headline || ad.title || null" [attr.href]="link" rel="sponsored noopener noreferrer" (click)="click($event)">
         <span>Sponsored{{ preview ? ' / Preview' : '' }}</span>
         <strong>{{ ad.headline || ad.title || (preview ? 'The Sunday table' : ad.advertiser_name) }}</strong>
         @if (format.height >= 200) {

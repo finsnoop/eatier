@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { Component, output, Directive, ElementRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { Ad, AdServingService } from '../../../core/services/ad-serving.service';
 import { getAdSpace } from '../../../core/services/ad-spaces';
@@ -73,7 +74,17 @@ export class CreativeComponent {
   private service = inject(AdServingService);
   get space() { return getAdSpace(this.placement); }
   get link() { return this.preview ? null : destination(this.ad); }
-  click() {
-    if (this.link && this.ad.id) this.service.trackClick(this.ad.id);
+  private router = inject(Router);
+
+  click(event: MouseEvent) {
+    const link = this.link;
+    if (!link || !this.ad.id || event.defaultPrevented) return;
+    this.service.trackClick(this.ad.id);
+    // Leave modifier clicks, phone links and external destinations to the browser.
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const url = new URL(link, document.baseURI);
+    if (url.origin !== location.origin || /^\/(api|assets|uploads)\//.test(url.pathname)) return;
+    event.preventDefault();
+    void this.router.navigateByUrl(url.pathname + url.search + url.hash);
   }
 }

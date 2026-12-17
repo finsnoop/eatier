@@ -1,3 +1,4 @@
+import { destination } from '../creative.component';
 import { Ad, AdServingService } from '../../../../core/services/ad-serving.service';
 import { Component, Input, OnDestroy, OnInit, inject, signal } from '@angular/core';
 
@@ -66,9 +67,11 @@ export class SidebarAdComponent implements OnInit, OnDestroy {
         break;
       case 'visit_website':
         if (ad.website) {
-          window.open(ad.website, '_blank', 'noopener,noreferrer');
+          const url = destination({ cta_url: ad.website });
+          if (url) window.location.assign(url);
         } else if (ad.cta_url) {
-          window.open(ad.cta_url, '_blank', 'noopener,noreferrer');
+          const url = destination({ cta_url: ad.cta_url });
+          if (url) window.location.assign(url);
         } else if (ad.business_id) {
           this.router.navigate(['/restaurants', ad.business_id]);
         }
@@ -76,14 +79,16 @@ export class SidebarAdComponent implements OnInit, OnDestroy {
       case 'get_deal':
       case 'order_now':
         if (ad.cta_url) {
-          window.open(ad.cta_url, '_blank', 'noopener,noreferrer');
+          const url = destination({ cta_url: ad.cta_url });
+          if (url) window.location.assign(url);
         } else if (ad.business_id) {
           this.router.navigate(['/restaurants', ad.business_id], { queryParams: { action: 'order' } });
         }
         break;
       default:
         if (ad.cta_url) {
-          window.open(ad.cta_url, '_blank', 'noopener,noreferrer');
+          const url = destination({ cta_url: ad.cta_url });
+          if (url) window.location.assign(url);
         } else if (ad.business_id) {
           this.router.navigate(['/restaurants', ad.business_id]);
         }
