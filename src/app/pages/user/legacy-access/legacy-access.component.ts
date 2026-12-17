@@ -291,12 +291,12 @@ export class LegacyAccessComponent implements OnInit {
 
   getPermissionIcon(permission: string): string {
     const icons: Record<string, string> = {
-      editProfile: '✏️',
-      viewInsights: '📊',
-      manageBusinessCard: '💳',
-      accessAccountCenter: '⚙️'
+      editProfile: '•',
+      viewInsights: '•',
+      manageBusinessCard: '•',
+      accessAccountCenter: '•'
     };
-    return icons[permission] || '📄';
+    return icons[permission] || '≡';
   }
 
   getPermissionLabel(permission: string): string {

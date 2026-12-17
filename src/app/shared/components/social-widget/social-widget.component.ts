@@ -186,7 +186,7 @@ export class SocialWidgetComponent implements OnInit, OnDestroy {
    */
   pokeUser(userId: string): void {
     this.pokingUserId.set(userId);
-    this.pokesService.sendPoke(userId, '👋 Hey there!').subscribe({
+    this.pokesService.sendPoke(userId, 'Hey there!').subscribe({
       next: () => {
         this.pokingUserId.set(null);
         alert('Poke sent!');

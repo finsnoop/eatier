@@ -89,7 +89,7 @@ export class AdvertiseComponent {
   adTypes = [
     {
       id: 'promoted',
-      icon: '🚀',
+      icon: '•',
       title: 'Promoted',
       description: 'Boost your visibility with premium placement across the platform',
       features: [
@@ -103,7 +103,7 @@ export class AdvertiseComponent {
     },
     {
       id: 'sponsored',
-      icon: '⭐',
+      icon: '★',
       title: 'Sponsored',
       description: 'Appear as sponsored content in relevant sections and feeds',
       features: [
@@ -117,7 +117,7 @@ export class AdvertiseComponent {
     },
     {
       id: 'in_partnership_with',
-      icon: '🤝',
+      icon: '•',
       title: 'In Partnership With',
       description: 'Collaborate with Itiyum for co-branded marketing campaigns',
       features: [
@@ -133,32 +133,32 @@ export class AdvertiseComponent {
 
   benefits = [
     {
-      icon: '🎯',
+      icon: '•',
       title: 'Targeted Reach',
       description: 'Connect with your ideal audience through precise geo-targeting across 116 countries and 11 regions'
     },
     {
-      icon: '📊',
+      icon: '•',
       title: 'Real-Time Analytics',
       description: 'Track impressions, clicks, and conversions with comprehensive analytics dashboard'
     },
     {
-      icon: '💰',
+      icon: 'R',
       title: 'Flexible Budgets',
       description: 'Start from just R5 with no long-term commitments. Set daily limits and pause anytime'
     },
     {
-      icon: '🌍',
+      icon: '•',
       title: 'Global Audience',
       description: 'Reach food enthusiasts, business owners, and culinary professionals worldwide'
     },
     {
-      icon: '⚡',
+      icon: '↗',
       title: 'Instant Activation',
       description: 'Your ads go live immediately after payment. No waiting, no approval delays'
     },
     {
-      icon: '🔧',
+      icon: '•',
       title: 'Easy Management',
       description: 'Create, edit, pause, and resume campaigns from your dashboard with just a few clicks'
     }

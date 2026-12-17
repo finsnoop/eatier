@@ -34,7 +34,7 @@ export class AvatarContextMenuDirective {
     // Upload option
     const uploadOption = this.renderer.createElement('div');
     this.renderer.addClass(uploadOption, 'context-menu-item');
-    const uploadText = this.renderer.createText('📷 Upload Photo');
+    const uploadText = this.renderer.createText('Upload Photo');
     this.renderer.appendChild(uploadOption, uploadText);
     this.renderer.listen(uploadOption, 'click', () => {
       this.uploadAvatar.emit();
@@ -45,7 +45,7 @@ export class AvatarContextMenuDirective {
     // Remove option
     const removeOption = this.renderer.createElement('div');
     this.renderer.addClass(removeOption, 'context-menu-item');
-    const removeText = this.renderer.createText('🗑️ Remove Photo');
+    const removeText = this.renderer.createText('Remove Photo');
     this.renderer.appendChild(removeOption, removeText);
     this.renderer.listen(removeOption, 'click', () => {
       this.removeAvatar.emit();

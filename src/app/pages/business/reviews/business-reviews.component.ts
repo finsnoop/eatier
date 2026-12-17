@@ -203,7 +203,7 @@ export class BusinessReviewsComponent implements OnInit {
   }
 
   getStatusIcon(status: string): string {
-    return status === 'responded' ? '✓' : '⏳';
+    return status === 'responded' ? '✓' : '…';
   }
 
   getStarArray(rating: number): boolean[] {

@@ -1,4 +1,5 @@
 @use './styles/workspace';
+@use './styles/surfaces';
 @use './styles/public-pages';
 @use './styles/design-system.scss' as *;
 
@@ -824,7 +825,7 @@ a {
 }
 html { scroll-padding-top: 6rem; }
 body :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid #a7430d;
+  outline: 3px solid #476781;
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {

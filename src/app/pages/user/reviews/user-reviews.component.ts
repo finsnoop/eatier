@@ -599,12 +599,12 @@ export class UserReviewsComponent implements OnInit, OnDestroy {
 
   getStatusIcon(status: string): string {
     const icons = {
-      published: '🌟',
-      draft: '📝',
-      flagged: '⚠️',
-      archived: '📦'
+      published: '★',
+      draft: '≡',
+      flagged: '!',
+      archived: '•'
     };
-    return icons[status as keyof typeof icons] || '📋';
+    return icons[status as keyof typeof icons] || '≡';
   }
 
   getPriceRangeDisplay(priceRange: string): string {

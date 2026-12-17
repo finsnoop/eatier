@@ -3,7 +3,6 @@
   <header class="feedback-hero">
     <div class="hero-content">
       <h1 class="hero-title">
-        <span class="hero-icon">💬</span>
         Share Your Feedback
       </h1>
       <p class="hero-subtitle">
@@ -22,7 +21,6 @@
           class="type-card"
           (click)="selectFeedbackType('general')"
           aria-label="General feedback about the platform">
-          <span class="type-icon">💭</span>
           <h3>General Feedback</h3>
           <p>Share your overall experience with <span class="itiyum-brand">Itiyum</span></p>
         </button>
@@ -32,7 +30,6 @@
           class="type-card"
           (click)="selectFeedbackType('bug')"
           aria-label="Report a bug or technical issue">
-          <span class="type-icon">🐛</span>
           <h3>Bug Report</h3>
           <p>Report technical issues or problems you've encountered</p>
         </button>
@@ -42,7 +39,6 @@
           class="type-card"
           (click)="selectFeedbackType('feature')"
           aria-label="Suggest a new feature">
-          <span class="type-icon">💡</span>
           <h3>Feature Request</h3>
           <p>Suggest new features or improvements</p>
         </button>
@@ -52,7 +48,6 @@
           class="type-card"
           (click)="selectFeedbackType('business')"
           aria-label="Business-specific feedback">
-          <span class="type-icon">🏪</span>
           <h3>Business Feedback</h3>
           <p>Feedback about business features and tools</p>
         </button>
@@ -62,7 +57,6 @@
           class="type-card"
           (click)="selectFeedbackType('restaurant')"
           aria-label="Restaurant experience feedback">
-          <span class="type-icon">🍽️</span>
           <h3>Restaurant Experience</h3>
           <p>Share feedback about a specific restaurant</p>
         </button>
@@ -72,7 +66,6 @@
           class="type-card"
           (click)="selectFeedbackType('compliment')"
           aria-label="Share positive feedback">
-          <span class="type-icon">🌟</span>
           <h3>Compliment</h3>
           <p>Tell us what you love about <span class="itiyum-brand">Itiyum</span></p>
         </button>
@@ -92,7 +85,7 @@
           ← Back
         </button>
         <div class="form-title">
-          <span class="form-icon">{{ getFeedbackTypeIcon() }}</span>
+
           <h2>{{ getFeedbackTypeTitle() }}</h2>
         </div>
       </div>
@@ -116,7 +109,7 @@
                     [attr.aria-label]="'Rate ' + star + ' out of 5 stars'"
                     role="radio"
                     [attr.aria-checked]="star === rating()">
-                    ⭐
+                    ★
                   </button>
                 }
               </div>
@@ -265,7 +258,6 @@
             </div>
           </div>
           <div class="contact-note">
-            <span class="note-icon">ℹ️</span>
             <p>Providing your email helps us follow up on your feedback and keep you updated on any fixes or improvements.</p>
           </div>
         </div>
@@ -287,7 +279,6 @@
               class="file-input"
               id="file-upload">
             <label for="file-upload" class="file-upload-label">
-              <span class="upload-icon">📎</span>
               <div class="upload-text">
                 <p><strong>Click to upload</strong> or drag and drop</p>
                 <p class="upload-hint">Images, PDFs, or documents (max 10MB each)</p>
@@ -329,7 +320,6 @@
               formControlName="anonymous"
               class="form-checkbox">
             <label for="anonymous-feedback" class="checkbox-label">
-              <span class="checkbox-icon">🕶️</span>
               Submit feedback anonymously
             </label>
           </div>
@@ -366,7 +356,6 @@
   @if (currentStep() === 'success') {
     <section class="success-section" aria-label="Feedback Submitted Successfully">
       <div class="success-content">
-        <div class="success-icon">✅</div>
         <h2>Thank You for Your Feedback!</h2>
         <p class="success-message">
           Your feedback has been successfully submitted. We appreciate you taking the time to help us improve <span class="itiyum-brand">Itiyum</span>.
@@ -374,7 +363,6 @@
 
         @if (!feedbackForm.get('anonymous')?.value && feedbackForm.get('email')?.value) {
           <div class="follow-up-info">
-            <span class="info-icon">📧</span>
             <p>We'll follow up with you at <strong>{{ feedbackForm.get('email')?.value }}</strong> if we need more information.</p>
           </div>
         }
@@ -426,7 +414,7 @@
         @for (feedback of recentFeedback(); track feedback.id) {
           <div class="feedback-item">
             <div class="feedback-header">
-              <span class="feedback-type-icon">{{ getFeedbackTypeIconById(feedback.type) }}</span>
+
               <div class="feedback-info">
                 <h4>{{ feedback.subject }}</h4>
                 <p class="feedback-meta">
@@ -438,7 +426,6 @@
             </div>
             @if (feedback.response) {
               <div class="feedback-response">
-                <span class="response-icon">💬</span>
                 <div class="response-content">
                   <p><strong>Our Response:</strong></p>
                   <p>{{ feedback.response }}</p>
@@ -457,7 +444,6 @@
       <h2 class="section-title">Community Impact</h2>
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-icon">📊</span>
           <div class="stat-content">
             <h3>{{ communityStats().totalFeedback.toLocaleString() }}</h3>
             <p>Total Feedback Received</p>
@@ -465,7 +451,6 @@
         </div>
 
         <div class="stat-card">
-          <span class="stat-icon">✅</span>
           <div class="stat-content">
             <h3>{{ communityStats().implementedSuggestions }}</h3>
             <p>Features Implemented</p>
@@ -473,7 +458,6 @@
         </div>
 
         <div class="stat-card">
-          <span class="stat-icon">🐛</span>
           <div class="stat-content">
             <h3>{{ communityStats().bugsFixed }}</h3>
             <p>Bugs Fixed This Month</p>
@@ -481,7 +465,6 @@
         </div>
 
         <div class="stat-card">
-          <span class="stat-icon">⭐</span>
           <div class="stat-content">
             <h3>{{ +(communityStats().averageRating || 0) | number:'1.1-1' }}</h3>
             <p>Average User Rating</p>

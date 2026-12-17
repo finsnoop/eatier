@@ -108,7 +108,7 @@ export class SystemStatusComponent implements OnInit {
       case 'operational':
         return '✓';
       case 'degraded':
-        return '⚠';
+        return '!';
       case 'down':
         return '✗';
       default:

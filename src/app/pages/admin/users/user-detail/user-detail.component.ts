@@ -91,14 +91,14 @@ export class UserDetailComponent implements OnInit {
 
   getRoleIcon(role: string): string {
     const roleIcons: Record<string, string> = {
-      'itiyum_admin': '👑',
-      'business_owner': '🏢',
-      'business_staff': '👔',
-      'specialist': '👨‍🍳',
-      'food_enthusiast': '🍕',
-      'normal_user': '👤'
+      'itiyum_admin': 'A',
+      'business_owner': 'B',
+      'business_staff': 'S',
+      'specialist': 'S',
+      'food_enthusiast': 'F',
+      'normal_user': 'U'
     };
-    return roleIcons[role] || '👤';
+    return roleIcons[role] || 'U';
   }
 
   formatDate(dateString: string): string {

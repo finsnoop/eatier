@@ -40,7 +40,7 @@
       flex-wrap: wrap; gap: 12px; box-shadow: none; text-align: left;
     }
     :is(.page-title,.section-title,.welcome-title,.greeting,h1,h2) {
-      font: 600 clamp(1.6rem, 3cqw, 2.4rem)/1.15 Georgia, serif !important;
+      font: 600 clamp(1.6rem, 3cqw, 2.4rem)/1.15 var(--display-font) !important;
       letter-spacing: -.035em; color: var(--ink) !important; margin: 0; text-transform: none;
       text-align: left; background: none; -webkit-text-fill-color: currentColor;
     }
@@ -54,7 +54,7 @@
     display: inline-flex; color: var(--bronze); font: 650 .72rem/1.4 Inter, system-ui;
     letter-spacing: .12em; text-transform: uppercase; background: none; padding: 0; border: 0; margin: 0 0 8px;
   }
-  .section-inner > .section-title { font: 600 clamp(1.7rem, 3cqw, 2.4rem)/1.16 Georgia, serif; letter-spacing: -.03em; color: var(--ink); text-align: left; margin: 0 0 .45rem; }
+  .section-inner > .section-title { font: 600 clamp(1.7rem, 3cqw, 2.4rem)/1.16 var(--display-font); letter-spacing: -.03em; color: var(--ink); text-align: left; margin: 0 0 .45rem; }
   .section-inner > .section-subtitle { text-align: left; margin: 0 0 1.35rem; color: var(--muted); font-size: 1rem; }
   :is(.stats-section,.member-benefits-section,.quick-actions,.controls-section,.filters-section,.stats-grid,.statistics-grid,
     .filters,.filter-panel,.search-filter-section,.accounts-tabs,.profile-tabs,.tab-navigation,.tab-nav,.period-bar) {
@@ -76,7 +76,7 @@
       box-shadow: none; min-height: 0; gap: 12px; transform: none;
       &::before { content: none; }
       :is(.stat-number,.stat-value,.metric-value,.stat-content h3) {
-        font: 600 clamp(1.65rem, 2.7cqw, 2.2rem)/1.15 Georgia, serif;
+        font: 600 clamp(1.65rem, 2.7cqw, 2.2rem)/1.15 var(--ui-font);
         color: var(--ink); font-variant-numeric: tabular-nums; margin: 0; letter-spacing: -.025em;
       }
       :is(.stat-label,.metric-label,.stat-content p) { font-size: .88rem; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
@@ -93,7 +93,7 @@
   }
   :is(.card-header,.section-header,.benefit-header) {
     flex-wrap: wrap; gap: 10px; border-color: var(--line);
-    :is(h2,h3) { font: 600 1.24rem/1.25 Georgia, serif; color: var(--ink); letter-spacing: -.015em; }
+    :is(h2,h3) { font: 600 1.24rem/1.25 var(--display-font); color: var(--ink); letter-spacing: -.015em; }
   }
   :is(.btn-primary,.btn-secondary,.retry-btn,.save-btn,.add-btn,.export-btn,.btn-outline,.btn-cancel,.btn-save,.back-btn) {
     display: inline-flex; align-items: center; justify-content: center; min-height: 40px; gap: 7px;
@@ -139,7 +139,7 @@
   }
   :is(.empty-state,.empty-card,.no-data,.empty-content) {
     text-align: center; padding: clamp(22px, 4cqw, 54px) 16px; margin-block: 12px;
-    h3 { color: var(--ink); font: 600 1.4rem Georgia,serif; }
+    h3 { color: var(--ink); font: 600 1.4rem var(--display-font); }
     p { color: var(--muted); max-width: 54ch; margin-inline: auto; }
   }
   :is(.error-banner,.alert-error,.error-message:not(span),.bookings-error,.reviews-error) {
@@ -159,7 +159,7 @@
       padding: 17px; box-shadow: none;
       &:hover { background: #ede8de; border-color: #b9a684; }
     }
-    .action-card h3 { color: var(--ink); font: 600 1.12rem Georgia,serif; margin-bottom: 6px; }
+    .action-card h3 { color: var(--ink); font: 600 1.12rem var(--display-font); margin-bottom: 6px; }
     .action-card p { color: var(--muted); font-size: .88rem; line-height: 1.5; }
     .benefits-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,255px),1fr)); }
     .benefit-card { background: #f0ebe1; color: var(--ink); padding: 18px; }
@@ -192,12 +192,12 @@
       border-radius: 8px; border-color: var(--line); box-shadow: none;
     }
   }
-  .upgrade-head h2 { font: 500 1.45rem/1.2 Georgia,serif; }
+  .upgrade-head h2 { font: 500 1.45rem/1.2 var(--display-font); }
   :is(.empty-icon,.empty-state,.stat-icon) > svg { max-width: 44px; max-height: 44px; }
   .stat-icon > svg { max-width: 24px; max-height: 24px; }
   .stats-grid:has(> :nth-child(6)) {
     background: transparent !important; gap: 10px !important; border: 0;
-    grid-template-columns: repeat(3,minmax(0,1fr));
+    grid-template-columns: repeat(3,minmax(0,1fr)) !important;
   }
   :is(.controls,.chart-card,.revenue-grid,.profile-section) { border-color: var(--line); border-radius: 12px; }
   .user-digital-card-container :is(.share-btn,.primary-btn), .grant-access-btn {

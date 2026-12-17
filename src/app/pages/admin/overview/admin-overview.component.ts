@@ -747,13 +747,13 @@ export class AdminOverviewComponent implements OnInit {
 
   getActivityIcon(type: string): string {
     const icons = {
-      user_registration: '👤',
-      business_registration: '🏪',
-      booking: '📅',
-      review: '⭐',
-      payment: '💰'
+      user_registration: 'U',
+      business_registration: 'B',
+      booking: '▦',
+      review: '★',
+      payment: 'R'
     };
-    return icons[type as keyof typeof icons] || '📋';
+    return icons[type as keyof typeof icons] || '≡';
   }
 
   getActivityColor(type: string): string {
@@ -769,12 +769,12 @@ export class AdminOverviewComponent implements OnInit {
 
   getAlertIcon(type: string): string {
     const icons = {
-      warning: '⚠️',
-      error: '❌',
+      warning: '!',
+      error: '×',
       info: 'ℹ️',
-      success: '✅'
+      success: '✓'
     };
-    return icons[type as keyof typeof icons] || '📋';
+    return icons[type as keyof typeof icons] || '≡';
   }
 
   getAlertClass(type: string): string {

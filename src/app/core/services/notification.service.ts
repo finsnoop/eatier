@@ -146,7 +146,7 @@ export class NotificationService {
         timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
         read: false,
         actionUrl: '/dashboard/bookings',
-        icon: '📅'
+        icon: '▦'
       },
       {
         id: '2',
@@ -156,7 +156,7 @@ export class NotificationService {
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
         read: false,
         actionUrl: '/dashboard/reviews',
-        icon: '⭐'
+        icon: '★'
       },
       {
         id: '3',
@@ -165,7 +165,7 @@ export class NotificationService {
         message: 'Your payment of R45.00 has been processed successfully.',
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5), // 5 hours ago
         read: true,
-        icon: '✅'
+        icon: '✓'
       },
       {
         id: '4',
@@ -184,7 +184,7 @@ export class NotificationService {
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
         read: true,
         actionUrl: '/messages',
-        icon: '💬'
+        icon: '…'
       }
     ];
 

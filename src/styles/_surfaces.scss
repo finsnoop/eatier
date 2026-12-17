@@ -1,0 +1,91 @@
+// Shared type and rhythm for public content, transactions and signed-in pages.
+:root {
+  --ui-font: Inter, "Segoe UI", Arial, sans-serif;
+  --display-font: "Playfair Display", Georgia, serif;
+  --panel-radius: 14px;
+  --panel-border: #ded8ce;
+  --panel-fill: #fffdf9;
+  --panel-shadow: 0 2px 5px #344b5d06, 0 6px 16px #344b5d05;
+  --panel-space: clamp(1rem, 1.45vw, 1.375rem);
+  --grid-space: clamp(.875rem, 1.25vw, 1.25rem);
+}
+
+body {
+  &, :is(button, input, textarea, select, label, p, li, th, td) {
+    font-family: var(--ui-font);
+  }
+  :is(.intro-title, .hero-title, .section-title, .workspace-bar .area) {
+    font-family: var(--display-font);
+    text-wrap: balance;
+  }
+  :is(.action-grid, .benefits-grid, .posts-grid, .restaurants-grid, .specialists-grid,
+      .plans-grid, .types-grid, .tips-grid, .services-grid, .bookings-grid, .reviews-grid) {
+    gap: var(--grid-space);
+    > * { min-width: 0; }
+  }
+  :is(.action-card, .benefit-card, .type-card, .content-card, .review-card, .booking-card,
+      .restaurant-card, .chef-card, .favorite-card, .contact-card, .form-card, .report-card,
+      .notification-card, .section-card, .service-card, .testimonial-card, .post-card,
+      .tips-card, .confirmation-card, .payment-card, .business-card, .stat-card) {
+    min-width: 0;
+    border-radius: var(--panel-radius) !important;
+    box-shadow: var(--panel-shadow);
+    overflow-wrap: break-word;
+    :is(h3, .card-title, .post-title, .restaurant-name, .service-name) {
+      font: 600 clamp(1.04rem, 1.18vw, 1.2rem)/1.35 var(--ui-font);
+      letter-spacing: -.015em; text-wrap: pretty;
+    }
+    :is(p, .card-description, .post-excerpt) {
+      font: 400 .95rem/1.55 var(--ui-font);
+      text-wrap: pretty;
+    }
+    :is(.meta, .timestamp, .date, .category) { font-size: .825rem; line-height: 1.45; }
+  }
+  :is(.action-card, .type-card, .tips-card, .report-card, .testimonial-card),
+  :is(.restaurant-card, .chef-card, .post-card, .service-card) > :is(.card-body, .post-body, .card-content) {
+    padding: var(--panel-space);
+  }
+  :is(.btn-primary, .btn-secondary, .btn-outline, .save-btn, .submit-btn) {
+    font: 600 .94rem/1.35 var(--ui-font);
+    letter-spacing: normal; text-transform: none;
+    min-height: 44px; border-radius: 9px;
+  }
+}
+
+.workspace-content .overview-container .quick-actions .action-card,
+.feedback-container .feedback-types .type-card {
+  padding: var(--panel-space); text-align: left;
+  border: 1px solid var(--panel-border); background: var(--panel-fill);
+  box-shadow: var(--panel-shadow); color: #344b5d;
+  transition: border-color .18s, background-color .18s;
+  :is(h3,h4) { font: 600 1.06rem/1.35 var(--ui-font); color: inherit; margin: 0 0 .4rem; }
+  p { color: #566673; margin: 0; font: 400 .94rem/1.55 var(--ui-font); }
+  &:hover, &:focus-visible { border-color: #8b9da8; background: #f3f5f5; transform: none; }
+}
+
+body :is(.feedback-container, .booking-confirmation-page, .payment-callback-container) {
+  background: #f7f5f0; color: #344b5d; font-family: var(--ui-font);
+  :is(.feedback-hero,.page-header) {
+    padding: clamp(1.25rem, 3vw, 2.5rem) 5%; background: #eee6d8; color: #344b5d;
+    margin-bottom: var(--grid-space); border-bottom: 1px solid var(--panel-border);
+  }
+  .hero-title { font: 600 clamp(2rem, 4vw, 3rem)/1.15 var(--display-font); margin: 0 0 .5rem; color: inherit; }
+  .hero-subtitle { font: 400 1rem/1.55 var(--ui-font); color: #52616d; }
+  .section-title { font: 600 clamp(1.4rem, 2.2vw, 2rem)/1.25 var(--display-font); margin-bottom: 1rem; }
+  .types-grid {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+    @media (max-width: 940px) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    @media (max-width: 580px) { grid-template-columns: 1fr; }
+  }
+  :is(.payment-card,.confirmation-card,.tips-card,.stat-card) {
+    background: var(--panel-fill); border: 1px solid var(--panel-border);
+  }
+  :is(.status-banner,.payment-details,.detail-row .amount,.status-icon) {
+    background: #e6ecee; color: #344b5d;
+  }
+  :is(.btn-primary,.submit-btn) { background: #405f77; color: #fffdf9; }
+  .btn-secondary { background: #eee6d8; color: #344b5d; }
+}
+@media (max-width: 640px) {
+  body :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size: 1rem; }
+}

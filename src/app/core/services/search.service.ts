@@ -78,7 +78,7 @@ export class SearchService {
         description: 'Authentic Italian restaurant with homemade pasta and wood-fired pizzas',
         imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=100&h=100&fit=crop',
         link: '/business/1',
-        icon: '🍝'
+        icon: '•'
       },
       {
         id: '2',
@@ -88,7 +88,7 @@ export class SearchService {
         description: 'Cozy cafe serving artisan coffee and fresh breakfast',
         imageUrl: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop',
         link: '/business/2',
-        icon: '☕'
+        icon: '•'
       },
       {
         id: '3',
@@ -98,7 +98,7 @@ export class SearchService {
         description: 'Traditional Indian curries and tandoori specialties',
         imageUrl: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=100&h=100&fit=crop',
         link: '/business/3',
-        icon: '🌶️'
+        icon: '•'
       },
       {
         id: '4',
@@ -108,7 +108,7 @@ export class SearchService {
         description: 'Fresh catch daily, sustainable seafood dining',
         imageUrl: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?w=100&h=100&fit=crop',
         link: '/business/4',
-        icon: '🦞'
+        icon: '•'
       },
       {
         id: '5',
@@ -117,7 +117,7 @@ export class SearchService {
         subtitle: 'The Savory Kitchen',
         description: 'Fresh mozzarella, basil, tomato sauce',
         link: '/business/1/menu',
-        icon: '🍕'
+        icon: 'F'
       },
       {
         id: '6',
@@ -126,7 +126,7 @@ export class SearchService {
         subtitle: 'Spice Route',
         description: 'Creamy tomato curry with tender chicken',
         link: '/business/3/menu',
-        icon: '🍛'
+        icon: '•'
       },
       {
         id: '7',
@@ -135,7 +135,7 @@ export class SearchService {
         subtitle: 'Ocean Fresh Seafood',
         description: 'Atlantic salmon with seasonal vegetables',
         link: '/business/4/menu',
-        icon: '🐟'
+        icon: '•'
       },
       {
         id: '8',
@@ -144,7 +144,7 @@ export class SearchService {
         subtitle: 'Community Post',
         description: 'A curated list of the best coffee shops...',
         link: '/community/post/1',
-        icon: '📝'
+        icon: '≡'
       }
     ];
 

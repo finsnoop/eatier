@@ -235,7 +235,7 @@ export class DigitalCardComponent implements OnInit {
 
     const identifier = (biz as any).slug || biz.id;
     const url = `https://itiyum.com/restaurants/${identifier}`;
-    const text = `Check out ${biz.business_name} on Itiyum!\n\n📍 ${biz.address || 'Location not specified'}\n📞 ${biz.phone || 'Phone not available'}\n✉️ ${biz.email || 'Email not available'}\n\nVisit: ${url}`;
+    const text = `Check out ${biz.business_name} on Itiyum!\n\n• ${biz.address || 'Location not specified'}\n• ${biz.phone || 'Phone not available'}\n• ${biz.email || 'Email not available'}\n\nVisit: ${url}`;
 
     if (navigator.share) {
       navigator.share({ title: `${biz.business_name} - Digital Business Card`, text, url })
@@ -277,8 +277,8 @@ export class DigitalCardComponent implements OnInit {
     const profile = this.businessProfile();
     if (!profile) return [];
     const iconMap: Record<string, string> = {
-      parking: '🅿️', petFriendly: '🐕', wifi: '📶', airConditioning: '❄️',
-      outdoorSeating: '🌳', wheelchairAccessible: '♿'
+      parking: 'P', petFriendly: 'Pet', wifi: 'Wi-Fi', airConditioning: 'AC',
+      outdoorSeating: 'Out', wheelchairAccessible: 'Access'
     };
     return Object.entries(profile.facilities)
       .filter(([_, enabled]) => enabled)

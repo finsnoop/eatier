@@ -309,13 +309,13 @@ export class AdManagementComponent implements OnInit {
 
   getStatusIcon(status: string): string {
     const icons: { [key: string]: string } = {
-      'draft': '📝',
-      'active': '🟢',
+      'draft': '≡',
+      'active': '●',
       'paused': '⏸️',
-      'completed': '✅',
-      'cancelled': '❌'
+      'completed': '✓',
+      'cancelled': '×'
     };
-    return icons[status] || '📝';
+    return icons[status] || '≡';
   }
 
   formatCurrency(amount: number, currency: string = 'ZAR'): string {

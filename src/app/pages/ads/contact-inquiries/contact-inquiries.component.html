@@ -4,7 +4,7 @@
     <div class="header-content">
       <div class="title-section">
         <h1 class="page-title">
-          <span class="title-icon">📧</span>
+
           Contact Inquiries
         </h1>
         <p class="page-subtitle">Manage customer inquiries and communications</p>
@@ -14,7 +14,7 @@
         <button
           class="btn-secondary export-btn"
           (click)="exportInquiries()">
-          📊 Export
+          Export
         </button>
       </div>
     </div>
@@ -54,7 +54,7 @@
         [value]="searchQuery()"
         #searchInput
         (input)="updateSearchQuery(searchInput.value)">
-      <span class="search-icon">🔍</span>
+
     </div>
 
     <div class="filter-controls">
@@ -99,7 +99,7 @@
   @if (priorityInquiries().length > 0) {
     <div class="priority-alert">
       <div class="alert-header">
-        <span class="alert-icon">🚨</span>
+
         <h3>High Priority Inquiries</h3>
       </div>
       <div class="priority-list">
@@ -125,7 +125,7 @@
       </div>
     } @else if (filteredInquiries().length === 0) {
       <div class="empty-state">
-        <div class="empty-icon">📭</div>
+
         <h3>No inquiries found</h3>
         <p>No inquiries match your current filters.</p>
       </div>

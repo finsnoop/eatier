@@ -262,9 +262,9 @@ export class BookingStatusComponent implements OnInit {
 
   getAvailabilityIcon(): string {
     switch (this.availabilityStatus()) {
-      case 'available': return '✅';
-      case 'fully_booked': return '📅';
-      default: return '⏳';
+      case 'available': return '✓';
+      case 'fully_booked': return '▦';
+      default: return '…';
     }
   }
 }

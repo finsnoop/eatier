@@ -182,12 +182,12 @@ export class BusinessBookingsComponent implements OnInit {
 
   getStatusIcon(status: string): string {
     const icons: Record<string, string> = {
-      'pending': '⏳',
-      'confirmed': '✅',
-      'completed': '🎉',
-      'cancelled': '❌'
+      'pending': '…',
+      'confirmed': '✓',
+      'completed': '✓',
+      'cancelled': '×'
     };
-    return icons[status] || '⏳';
+    return icons[status] || '…';
   }
 
   formatDate(dateString: string): string {

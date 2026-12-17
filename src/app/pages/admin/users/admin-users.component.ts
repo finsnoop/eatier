@@ -698,13 +698,13 @@ export class AdminUsersComponent implements OnInit {
 
   getRoleIcon(role: string): string {
     const iconMap: { [key: string]: string } = {
-      'itiyum': '🏛️',
-      'business': '🏪',
-      'food_enthusiast': '🍽️',
-      'normal_user': '👤',
-      'specialist': '👨‍🍳'
+      'itiyum': 'A',
+      'business': 'B',
+      'food_enthusiast': 'F',
+      'normal_user': 'U',
+      'specialist': 'S'
     };
-    return iconMap[role] || '👤';
+    return iconMap[role] || 'U';
   }
 
   getStatusColor(status: string): string {

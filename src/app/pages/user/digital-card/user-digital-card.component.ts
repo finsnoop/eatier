@@ -52,9 +52,9 @@ export class UserDigitalCardComponent implements OnInit {
 
   // Layout options
   readonly layoutOptions = [
-    { value: 'minimal', label: 'Minimal', preview: '🎯' },
-    { value: 'professional', label: 'Professional', preview: '💼' },
-    { value: 'creative', label: 'Creative', preview: '🎨' }
+    { value: 'minimal', label: 'Minimal', preview: '•' },
+    { value: 'professional', label: 'Professional', preview: '•' },
+    { value: 'creative', label: 'Creative', preview: '•' }
   ];
 
   // Inject auth service for current user data

@@ -233,11 +233,11 @@ export class ContactInquiriesComponent implements OnInit {
 
   getStatusIcon(status: InquiryStatus): string {
     switch (status) {
-      case 'pending': return '🔔';
-      case 'in_progress': return '⏳';
-      case 'resolved': return '✅';
-      case 'closed': return '🔒';
-      default: return '❓';
+      case 'pending': return '○';
+      case 'in_progress': return '…';
+      case 'resolved': return '✓';
+      case 'closed': return '–';
+      default: return '?';
     }
   }
 
@@ -252,19 +252,19 @@ export class ContactInquiriesComponent implements OnInit {
 
   getPriorityIcon(priority: InquiryPriority): string {
     switch (priority) {
-      case 'high': return '🔴';
-      case 'medium': return '🟡';
-      case 'low': return '🟢';
-      default: return '🟡';
+      case 'high': return '!';
+      case 'medium': return '◐';
+      case 'low': return '●';
+      default: return '◐';
     }
   }
 
   getTypeIcon(type: InquiryType): string {
     switch (type) {
-      case 'booking': return '📅';
-      case 'quote': return '💰';
-      case 'general': return '💬';
-      default: return '❓';
+      case 'booking': return '▦';
+      case 'quote': return 'R';
+      case 'general': return '…';
+      default: return '?';
     }
   }
 

@@ -1,3 +1,4 @@
+import { BrandLogoComponent } from '../../shared/brand-logo.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -27,7 +28,7 @@ interface Booking {
 @Component({
   selector: 'app-booking-confirmation',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [BrandLogoComponent, CommonModule, RouterModule],
   templateUrl: './booking-confirmation.component.html',
   styleUrls: ['./booking-confirmation.component.scss']
 })

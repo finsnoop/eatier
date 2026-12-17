@@ -197,13 +197,13 @@ export class FeedbackComponent implements OnInit {
   // Feedback type helpers
   getFeedbackTypeIcon(): string {
     switch (this.selectedFeedbackType()) {
-      case 'general': return '💭';
-      case 'bug': return '🐛';
-      case 'feature': return '💡';
-      case 'business': return '🏪';
-      case 'restaurant': return '🍽️';
-      case 'compliment': return '🌟';
-      default: return '💬';
+      case 'general': return '•';
+      case 'bug': return '•';
+      case 'feature': return '•';
+      case 'business': return 'B';
+      case 'restaurant': return 'F';
+      case 'compliment': return '★';
+      default: return '…';
     }
   }
 
@@ -221,13 +221,13 @@ export class FeedbackComponent implements OnInit {
 
   getFeedbackTypeIconById(type: FeedbackType): string {
     switch (type) {
-      case 'general': return '💭';
-      case 'bug': return '🐛';
-      case 'feature': return '💡';
-      case 'business': return '🏪';
-      case 'restaurant': return '🍽️';
-      case 'compliment': return '🌟';
-      default: return '💬';
+      case 'general': return '•';
+      case 'bug': return '•';
+      case 'feature': return '•';
+      case 'business': return 'B';
+      case 'restaurant': return 'F';
+      case 'compliment': return '★';
+      default: return '…';
     }
   }
 
@@ -296,8 +296,8 @@ export class FeedbackComponent implements OnInit {
   getStarDisplay(rating: number): string {
     const fullStars = Math.floor(rating);
     const hasHalfStar = rating % 1 >= 0.5;
-    let stars = '⭐'.repeat(fullStars);
-    if (hasHalfStar) stars += '⭐';
+    let stars = '★'.repeat(fullStars);
+    if (hasHalfStar) stars += '★';
     return stars;
   }
 
@@ -368,11 +368,11 @@ export class FeedbackComponent implements OnInit {
   }
 
   getFileIcon(fileType: string): string {
-    if (fileType.startsWith('image/')) return '🖼️';
-    if (fileType === 'application/pdf') return '📄';
-    if (fileType.includes('word')) return '📝';
-    if (fileType === 'text/plain') return '📄';
-    return '📎';
+    if (fileType.startsWith('image/')) return '▧';
+    if (fileType === 'application/pdf') return '≡';
+    if (fileType.includes('word')) return '≡';
+    if (fileType === 'text/plain') return '≡';
+    return '＋';
   }
 
   formatFileSize(bytes: number): string {

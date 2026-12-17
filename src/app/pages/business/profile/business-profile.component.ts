@@ -127,14 +127,14 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
   };
 
   readonly facilityIcons = {
-    parking: '🅿️',
-    petFriendly: '🐕',
-    carWash: '🚗',
-    swimming: '🏊',
-    wifi: '📶',
-    airConditioning: '❄️',
-    outdoorSeating: '🌳',
-    wheelchairAccessible: '♿'
+    parking: 'P',
+    petFriendly: 'Pet',
+    carWash: 'Car',
+    swimming: 'Pool',
+    wifi: 'Wi-Fi',
+    airConditioning: 'AC️',
+    outdoorSeating: 'Out',
+    wheelchairAccessible: 'Access'
   };
 
   // Make Object available in template
@@ -728,6 +728,6 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
   }
 
   getFacilityIcon(facility: string): string {
-    return this.facilityIcons[facility as keyof typeof this.facilityIcons] || '📋';
+    return this.facilityIcons[facility as keyof typeof this.facilityIcons] || '≡';
   }
 }

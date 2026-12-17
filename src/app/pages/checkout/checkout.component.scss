@@ -117,7 +117,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
       color: #435f77;
       transform: translateX(-4px);
       box-shadow: 0 4px 12px rgba(62, 87, 109, 0.15);
-      
+
       lucide-icon {
         color: #435f77;
       }
@@ -149,7 +149,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
   word-wrap: break-word;
   overflow-wrap: break-word;
   max-width: 100%;
-  
+
   @media (max-width: 480px) {
     padding: 0.75rem;
     font-size: 0.85rem;
@@ -372,7 +372,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    
+
     lucide-icon {
       color: #596673;
     }
@@ -386,7 +386,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    
+
     &::before {
       content: 'ℹ';
       font-size: 1rem;
@@ -434,7 +434,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
 
 .textarea-wrapper {
   position: relative;
-  
+
   textarea {
     width: 100%;
     padding: 1rem;
@@ -443,18 +443,18 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     font-size: 1rem;
     transition: all 0.3s ease;
     background: white;
-    
+
     &:focus {
       outline: none;
       border-color: #435f77;
       box-shadow: 0 0 0 3px rgba(62, 87, 109, 0.1);
     }
-    
+
     &::placeholder {
       color: #596673;
     }
   }
-  
+
   .textarea-hint {
     margin-top: 0.5rem;
     font-size: 0.85rem;
@@ -521,7 +521,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     align-items: center;
     gap: 1rem;
     flex: 1;
-    
+
     lucide-icon {
       width: 48px;
       height: 48px;
@@ -539,13 +539,13 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    
+
     .payment-option-label {
       font-weight: 600;
       font-size: 1rem;
       color: #35485a;
     }
-    
+
     .payment-option-description {
       font-size: 0.85rem;
       color: #596673;
@@ -580,7 +580,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
       color: white;
       box-shadow: 0 4px 15px rgba(62, 87, 109, 0.3);
     }
-    
+
     .payment-check {
       opacity: 1;
       transform: scale(1);
@@ -609,7 +609,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     gap: 0.5rem;
 
     &::before {
-      content: '🧾';
+      content: none;
       font-size: 1.25rem;
     }
   }
@@ -634,7 +634,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
     border-radius: 12px;
     color: white;
   }
-  
+
   .business-name {
     font-weight: 700;
     color: #35485a;
@@ -873,7 +873,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
   .summary-totals {
     .summary-row {
       font-size: 0.9rem;
-      
+
       &.total {
         font-size: 1.1rem;
         padding: 0.875rem 0.75rem;
@@ -889,7 +889,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
 
   .checkout-header {
     margin-bottom: 1.5rem;
-    
+
     h1 {
       font-size: 1.25rem;
     }
@@ -916,7 +916,7 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
 
   .summary-business {
     padding: 0.75rem;
-    
+
     .business-name {
       font-size: 0.9rem;
     }
@@ -944,18 +944,18 @@ $shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
 
   .payment-option {
     padding: 1rem;
-    
+
     .payment-option-content {
       lucide-icon {
         width: 36px;
         height: 36px;
       }
     }
-    
+
     .payment-option-label {
       font-size: 0.9rem;
     }
-    
+
     .payment-option-description {
       font-size: 0.8rem;
     }

@@ -35,7 +35,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">⭐</div>
+
         <div class="stat-content">
           <div class="stat-value">{{ businessStats().featured }}</div>
           <div class="stat-label">Featured</div>
@@ -51,7 +51,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">⭐</div>
+
         <div class="stat-content">
           <div class="stat-value">{{ businessStats().averageRating.toFixed(1) }}</div>
           <div class="stat-label">Avg Rating</div>
@@ -243,7 +243,7 @@
                         <div class="business-desc">{{ business.description }}</div>
                       }
                       @if (business.isFeatured) {
-                        <span class="featured-badge">⭐ Featured</span>
+                        <span class="featured-badge">★ Featured</span>
                       }
                     </div>
                   </td>
@@ -272,7 +272,7 @@
                     }
                   </td>
                   <td class="rating-cell">
-                    <div class="rating-value">{{ business.averageRating.toFixed(1) }} ⭐</div>
+                    <div class="rating-value">{{ business.averageRating.toFixed(1) }} ★</div>
                     <div class="rating-count">{{ business.totalReviews }} reviews</div>
                   </td>
                   <td class="bookings-cell">
@@ -360,7 +360,7 @@
                 </div>
                 <div class="card-badges">
                   @if (business.isFeatured) {
-                    <span class="featured-badge">⭐ Featured</span>
+                    <span class="featured-badge">★ Featured</span>
                   }
                   @if (business.verified) {
                     <span class="verified-badge">✓ Verified</span>
@@ -398,7 +398,7 @@
                 <div class="card-stats">
                   <div class="stat-item">
                     <div class="stat-label">Rating</div>
-                    <div class="stat-value">{{ business.averageRating.toFixed(1) }} ⭐</div>
+                    <div class="stat-value">{{ business.averageRating.toFixed(1) }} ★</div>
                     <div class="stat-sub">{{ business.totalReviews }} reviews</div>
                   </div>
                   <div class="stat-item">
@@ -566,7 +566,7 @@
                 @if (selectedBusiness()!.isFeatured) {
                   <div class="detail-item">
                     <label>Featured</label>
-                    <span>⭐ Yes</span>
+                    <span>★ Yes</span>
                   </div>
                 }
 
@@ -577,7 +577,7 @@
 
                 <div class="detail-item">
                   <label>Average Rating</label>
-                  <span>{{ selectedBusiness()!.averageRating.toFixed(1) }} ⭐ ({{ selectedBusiness()!.totalReviews }} reviews)</span>
+                  <span>{{ selectedBusiness()!.averageRating.toFixed(1) }} ★ ({{ selectedBusiness()!.totalReviews }} reviews)</span>
                 </div>
 
                 <div class="detail-item">

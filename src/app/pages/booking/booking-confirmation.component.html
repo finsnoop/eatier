@@ -1,8 +1,8 @@
 <div class="booking-confirmation-page">
   <!-- Header -->
   <header class="page-header">
-    <a routerLink="/" class="logo">
-      <span class="logo-text">Itiyum</span>
+    <a routerLink="/" class="logo" aria-label="Itiyum home">
+      <app-brand-logo />
     </a>
   </header>
 
@@ -14,7 +14,7 @@
       </div>
     } @else if (error()) {
       <div class="error-state">
-        <div class="error-icon">❌</div>
+
         <h2>Booking Not Found</h2>
         <p>{{ error() }}</p>
         <a routerLink="/restaurants" class="btn-primary">Browse Restaurants</a>
@@ -23,13 +23,7 @@
       <div class="confirmation-card">
         <!-- Status Banner -->
         <div class="status-banner" [class]="getStatusClass(booking()!.status)">
-          <span class="status-icon">
-            @if (booking()!.status === 'confirmed') { ✅ }
-            @else if (booking()!.status === 'pending') { ⏳ }
-            @else if (booking()!.status === 'cancelled') { ❌ }
-            @else if (booking()!.status === 'completed') { ✓ }
-            @else { 📋 }
-          </span>
+
           <span class="status-text">{{ getStatusLabel(booking()!.status) }}</span>
         </div>
 
@@ -43,10 +37,10 @@
         <div class="restaurant-section">
           <h2>{{ booking()!.business_name }}</h2>
           @if (booking()!.business_address) {
-            <p class="address">📍 {{ booking()!.business_address }}</p>
+            <p class="address">{{ booking()!.business_address }}</p>
           }
           @if (booking()!.business_phone) {
-            <p class="phone">📞 {{ booking()!.business_phone }}</p>
+            <p class="phone">{{ booking()!.business_phone }}</p>
           }
         </div>
 
@@ -55,33 +49,33 @@
           <h3>Reservation Details</h3>
           <div class="details-grid">
             <div class="detail-item">
-              <span class="label">📅 Date</span>
+              <span class="label">Date</span>
               <span class="value">{{ formatDate(booking()!.booking_date) }}</span>
             </div>
             <div class="detail-item">
-              <span class="label">🕐 Time</span>
+              <span class="label">Time</span>
               <span class="value">{{ formatTime(booking()!.booking_time) }}</span>
             </div>
             <div class="detail-item">
-              <span class="label">👥 Party Size</span>
+              <span class="label">Party Size</span>
               <span class="value">{{ booking()!.party_size }} {{ booking()!.party_size === 1 ? 'Guest' : 'Guests' }}</span>
             </div>
             <div class="detail-item">
-              <span class="label">👤 Name</span>
+              <span class="label">Name</span>
               <span class="value">{{ booking()!.contact_name }}</span>
             </div>
           </div>
 
           @if (booking()!.occasion) {
             <div class="occasion">
-              <span class="label">🎉 Occasion</span>
+              <span class="label">Occasion</span>
               <span class="value">{{ booking()!.occasion }}</span>
             </div>
           }
 
           @if (booking()!.special_requests) {
             <div class="special-requests">
-              <span class="label">📝 Special Requests</span>
+              <span class="label">Special Requests</span>
               <p>{{ booking()!.special_requests }}</p>
             </div>
           }
@@ -103,7 +97,7 @@
 
       <!-- Tips -->
       <div class="tips-card">
-        <h4>💡 Helpful Tips</h4>
+        <h4>Helpful Tips</h4>
         <ul>
           <li>Please arrive 5-10 minutes before your reservation time</li>
           <li>The restaurant will hold your table for 15 minutes</li>
