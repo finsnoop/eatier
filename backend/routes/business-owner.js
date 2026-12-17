@@ -12,6 +12,66 @@ router.use(requireBusinessOwner);
 // BUSINESS PROFILE MANAGEMENT
 // ===================================
 
+// First profile only. Linking an existing venue requires ownership verification.
+router.post('/my-business', async (req, res) => {
+  const { id, tenant_id: tenantId, role } = req.user;
+  if (role !== 'business_owner' || !tenantId) {
+    return res.status(403).json({ error: 'A business owner account with a tenant is required.' });
+  }
+  const field = key => typeof req.body?.[key] === 'string' ? req.body[key].trim() : '';
+  const name = field('name');
+  const type = field('type');
+  const phone = field('phone');
+  const country = field('country');
+  const types = ['restaurant', 'cafe', 'bar', 'bakery', 'food_truck', 'catering', 'other'];
+  if (!name || name.length > 120 || !types.includes(type) || !country || country.length > 80 ||
+      !/^[+0-9 ()-]{7,20}$/.test(phone) || phone.replace(/\D/g, '').length < 7) {
+    return res.status(400).json({ error: 'Check the business name, type, phone and country.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    // Serialize concurrent submissions for this owner before checking for a profile.
+    const owner = await client.query(
+      'SELECT email FROM users WHERE id = $1 AND tenant_id = $2 FOR UPDATE', [id, tenantId]
+    );
+    if (!owner.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Owner account unavailable.' });
+    }
+    const existing = await client.query('SELECT 1 FROM businesses WHERE owner_id = $1 LIMIT 1', [id]);
+    if (existing.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Check your existing profile or contact support.' });
+    }
+    const { rows } = await client.query(
+      `INSERT INTO businesses (owner_id, tenant_id, business_name, business_type, email, phone, country, account_status, slug)
+       VALUES ($1, $2, $3::text, $4, $5, $6, $7, 'active',
+         COALESCE(NULLIF(generate_business_slug($3::text, NULL, gen_random_uuid()), ''), gen_random_uuid()::text)) RETURNING id`,
+      [id, tenantId, name, type, owner.rows[0].email, phone, country]
+    );
+    // Match the trial granted during business-owner registration.
+    await client.query(
+      `INSERT INTO business_subscriptions
+       (business_id, tenant_id, plan, status, monthly_price, billing_cycle, start_date, end_date, features)
+       VALUES ($1, $2, 'trial', 'trial', 0, 'monthly', CURRENT_TIMESTAMP,
+               CURRENT_TIMESTAMP + interval '14 days', '{"trial":true,"trial_days":14}')`,
+      [rows[0].id, tenantId]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ id: rows[0].id });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (error.code === '23505') return res.status(409).json({ error: 'Business already registered.' });
+    console.error('Business setup failed', error.code);
+    return res.status(500).json({ error: 'Could not create the business profile.' });
+  } finally {
+    client?.release();
+  }
+});
+
 /**
  * GET /api/business-owner/my-business
  * Get current user's business profile with subscription data

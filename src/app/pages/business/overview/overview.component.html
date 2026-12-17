@@ -1,4 +1,33 @@
 <div class="overview-container" role="main" aria-label="Business Overview Dashboard">
+  @if (loading().business) {
+    <p role="status">Loading your business profile&hellip;</p>
+  } @else if (needsBusiness()) {
+    <section class="business-setup" aria-labelledby="setup-title">
+      <h1 id="setup-title">Connect your business</h1>
+      <p>No business is linked to <strong>{{ currentUser()?.email }}</strong>.</p>
+      <p>Already listed? Sign in with the registered owner account or
+        <a href="mailto:support@itiyum.com?subject=Verify%20business%20ownership">email support</a> to verify ownership.</p>
+      <form (submit)="createProfile($event)">
+        <h2>Set up a new business</h2>
+        <p>Your account email will be used as the business contact. Creating a profile starts your 14-day trial.</p>
+        <label>Business name<input name="name" autocomplete="organization" required maxlength="120"></label>
+        <label>Business type<select name="type" required>
+          <option value="restaurant">Restaurant</option><option value="cafe">Caf&eacute;</option>
+          <option value="bar">Bar</option><option value="bakery">Bakery</option>
+          <option value="food_truck">Food truck</option><option value="catering">Catering</option>
+          <option value="other">Other</option>
+        </select></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="20"></label>
+        <label>Country<input name="country" autocomplete="country-name" required maxlength="80"></label>
+        @if (setupError()) { <p role="alert">{{ setupError() }}</p> }
+      <div>
+        <button type="submit" [disabled]="saving()">{{ saving() ? 'Creating profile...' : 'Create business profile' }}</button>
+        <button type="button" [disabled]="saving()" (click)="refreshData()">Check again</button>
+      </div>
+      </form>
+      <p>Once connected, you can manage your menu, bookings and reviews here.</p>
+    </section>
+  } @else {
   <!-- Welcome Section -->
   <header class="welcome-section">
     <h1 class="welcome-title">
@@ -18,8 +47,8 @@
     <div class="error-banner" role="alert" aria-live="polite">
       <div class="error-content">
         <div class="error-text">
-          <h3>Unable to load some data</h3>
-          <p>Please check your connection and try again.</p>
+          <h3>Some business information is unavailable</h3>
+          <p>{{ hasErrors() }}</p>
         </div>
         <button
           type="button"
@@ -32,6 +61,7 @@
     </div>
   }
 
+  @if (business()) {
   <!-- Stats Cards -->
   <section class="stats-section" aria-label="Business Statistics">
     <div class="stats-grid">
@@ -44,9 +74,9 @@
           </div>
         } @else {
           <div class="stat-content">
-            <span class="stat-number">{{ stats().totalBookings }}</span>
+            <span class="stat-number">{{ business() || bookingTotalsAvailable() ? stats().totalBookings : '\u2014' }}</span>
             <span class="stat-label">Total Bookings</span>
-            <span class="stat-info">{{ stats().pendingBookings }} pending</span>
+            <span class="stat-info">@if (bookingTotalsAvailable()) { {{ stats().pendingBookings }} pending } @else { Unavailable }</span>
           </div>
         }
       </div>
@@ -60,9 +90,9 @@
           </div>
         } @else {
           <div class="stat-content">
-            <span class="stat-number">{{ +(stats().averageRating || 0) | number:'1.1-1' }}</span>
+            <span class="stat-number">{{ business() ? (+(stats().averageRating || 0) | number:'1.1-1') : '\u2014' }}</span>
             <span class="stat-label">Average Rating</span>
-            <span class="stat-info">{{ stats().totalReviews }} reviews</span>
+            <span class="stat-info">@if (business()) { {{ stats().totalReviews }} reviews } @else { Unavailable }</span>
           </div>
         }
       </div>
@@ -76,9 +106,9 @@
           </div>
         } @else {
           <div class="stat-content">
-            <span class="stat-number">{{ stats().totalMenuItems }}</span>
+            <span class="stat-number">{{ business() ? stats().totalMenuItems : '\u2014' }}</span>
             <span class="stat-label">Menu Items</span>
-            <span class="stat-info">Active items</span>
+            <span class="stat-info">@if (business()) { Active items } @else { Unavailable }</span>
           </div>
         }
       </div>
@@ -92,9 +122,9 @@
           </div>
         } @else {
           <div class="stat-content">
-            <span class="stat-number">{{ stats().todayBookings }}</span>
+            <span class="stat-number">{{ bookingTotalsAvailable() ? stats().todayBookings : '\u2014' }}</span>
             <span class="stat-label">Today's Bookings</span>
-            <span class="stat-info">{{ stats().confirmedBookings }} confirmed</span>
+            <span class="stat-info">@if (bookingTotalsAvailable()) { {{ stats().confirmedBookings }} confirmed } @else { Unavailable }</span>
           </div>
         }
       </div>
@@ -133,20 +163,6 @@
          aria-label="Business Hours - Set the days and times customers can visit">
         <h3>Business Hours</h3>
         <p>Set the days and times customers can visit</p>
-      </a>
-
-      <!--
-        Hours get their own entry point rather than being buried as the fifth tab inside
-        "Update Profile". ?section=hours opens the tab directly, so an owner can set
-        opening times without hunting through the profile form.
-      -->
-      <a routerLink="../profile"
-         [queryParams]="{ section: 'hours' }"
-         class="action-card"
-         role="listitem"
-         aria-label="Set Business Hours - Choose which days you are open and your opening times">
-        <h3>Set Business Hours</h3>
-        <p>Choose which days you are open and your opening times</p>
       </a>
 
       <a routerLink="../reviews"
@@ -455,4 +471,6 @@
       </article>
     </div>
   </section>
+  }
+  }
 </div>

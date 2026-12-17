@@ -83,6 +83,19 @@ export class OverviewComponent implements OnInit, OnDestroy {
   bookingsSortColumn = signal<string>('booking_date');
   bookingsSortDirection = signal<'asc' | 'desc'>('desc');
 
+  readonly bookingTotalsAvailable = signal(false);
+  readonly totalsError = signal<string | null>(null);
+
+  private loadError(error: { status?: number; error?: { error?: string } }, section: string): string {
+    if (error.status === 404 && error.error?.error === 'Business not found') {
+      return 'No business profile was found for this account in the current workspace. Check the signed-in account or contact support to verify the business link.';
+    }
+    if (error.status === 401) return 'Your session has expired. Please sign in again.';
+    if (error.status === 403) return 'This account does not have access to the business dashboard.';
+    if (error.status === 0) return 'Unable to connect. Check your connection and retry.';
+    return 'Could not load ' + section + (error.status ? ' (HTTP ' + error.status + ').' : '.');
+  }
+
   // Computed properties
   hasData = computed(() =>
     !this.loading().business &&
@@ -93,7 +106,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
   hasErrors = computed(() =>
     this.errors().business ||
     this.errors().reviews ||
-    this.errors().bookings
+    this.errors().bookings || this.totalsError()
   );
 
   isLoading = computed(() =>
@@ -137,25 +150,47 @@ export class OverviewComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  private loadAllData(): void {
-    this.loadBusinessProfile();
-    this.loadRecentReviews();
-    this.loadRecentBookings();
-    this.loadBookingStats();
+  readonly saving = signal(false);
+  readonly setupError = signal('');
+
+  createProfile(event: Event): void {
+    event.preventDefault();
+    if (!this.needsBusiness() || this.saving()) return;
+    const data = new FormData(event.target as HTMLFormElement);
+    const field = (key: string) => String(data.get(key) ?? '').trim();
+    this.setupError.set('');
+    this.saving.set(true);
+    this.businessOwnerService.createMyBusiness({
+      name: field('name'), type: field('type'), phone: field('phone'), country: field('country')
+    }).pipe(takeUntil(this.destroy$), finalize(() => this.saving.set(false))).subscribe({
+      next: () => this.loadAllData(),
+      error: error => this.setupError.set(error.status === 409
+        ? 'A profile already exists. Check again or email support to verify the link.'
+        : 'Unable to create the profile. Check the details or contact support.')
+    });
   }
 
-  private loadBusinessProfile(): void {
-    this.loading.update(state => ({ ...state, business: true }));
-    this.errors.update(state => ({ ...state, business: null }));
+  readonly needsBusiness = signal(false);
+
+  private loadAllData(): void {
+    this.loading.set({ business: true, reviews: false, bookings: false });
+    this.needsBusiness.set(false);
+    this.errors.set({ business: null, reviews: null, bookings: null });
+    this.totalsError.set(null);
+    this.bookingTotalsAvailable.set(false);
 
     this.businessOwnerService.getMyBusiness()
       .pipe(
         takeUntil(this.destroy$),
         catchError(error => {
-          console.error('Error loading business:', error);
+          this.business.set(null);
+          if (error.status === 404 && error.error?.error === 'Business not found') {
+            this.needsBusiness.set(true);
+            return of(null);
+          }
           this.errors.update(state => ({
             ...state,
-            business: 'Failed to load business profile'
+            business: this.loadError(error, 'business profile')
           }));
           return of(null);
         }),
@@ -166,6 +201,9 @@ export class OverviewComponent implements OnInit, OnDestroy {
       .subscribe(response => {
         if (response && response.business) {
           this.business.set(response.business);
+          this.loadRecentReviews();
+          this.loadRecentBookings();
+          this.loadBookingStats();
 
           // Update stats from business data
           this.stats.update(state => ({
@@ -187,10 +225,10 @@ export class OverviewComponent implements OnInit, OnDestroy {
       .pipe(
         takeUntil(this.destroy$),
         catchError(error => {
-          console.error('Error loading reviews:', error);
+          this.recentReviews.set([]);
           this.errors.update(state => ({
             ...state,
-            reviews: 'Failed to load reviews'
+            reviews: this.loadError(error, 'reviews')
           }));
           return of(null);
         }),
@@ -209,9 +247,6 @@ export class OverviewComponent implements OnInit, OnDestroy {
     this.loading.update(state => ({ ...state, bookings: true }));
     this.errors.update(state => ({ ...state, bookings: null }));
 
-    // Get today's date
-    const today = new Date().toISOString().split('T')[0];
-
     // Fetch bookings with pagination
     this.businessOwnerService.getBookings({
       page: this.bookingsPage(),
@@ -220,10 +255,10 @@ export class OverviewComponent implements OnInit, OnDestroy {
       .pipe(
         takeUntil(this.destroy$),
         catchError(error => {
-          console.error('Error loading bookings:', error);
+          this.recentBookings.set([]);
           this.errors.update(state => ({
             ...state,
-            bookings: 'Failed to load bookings'
+            bookings: this.loadError(error, 'bookings')
           }));
           return of(null);
         }),
@@ -235,48 +270,32 @@ export class OverviewComponent implements OnInit, OnDestroy {
         if (response && response.bookings) {
           this.recentBookings.set(response.bookings);
           this.bookingsTotalCount.set(response.total);
-
-          // Calculate booking stats from current page
-          const bookings = response.bookings;
-          const pendingCount = bookings.filter(b => b.status === 'pending').length;
-          const confirmedCount = bookings.filter(b => b.status === 'confirmed').length;
-          const todayCount = bookings.filter(b => b.booking_date === today).length;
-
-          this.stats.update(state => ({
-            ...state,
-            totalBookings: response.total,
-            pendingBookings: pendingCount,
-            confirmedBookings: confirmedCount,
-            todayBookings: todayCount
-          }));
         }
       });
   }
 
   // Load stats from all bookings (for accurate counts)
   private loadBookingStats(): void {
-    const today = new Date().toISOString().split('T')[0];
-    console.log('Today\'s date for comparison:', today);
-
-    // Fetch ALL bookings to calculate accurate stats
+    const today = new Date().toISOString().slice(0, 10);
+    this.bookingTotalsAvailable.set(false);
+    this.totalsError.set(null);
     this.businessOwnerService.getBookings({ page: 1, limit: 1000 })
-      .pipe(takeUntil(this.destroy$))
+      .pipe(
+        takeUntil(this.destroy$),
+        catchError(error => {
+          this.totalsError.set(this.loadError(error, 'booking totals'));
+          return of(null);
+        })
+      )
       .subscribe(response => {
         if (response && response.bookings) {
           const allBookings = response.bookings;
-
-          // Debug: Log all booking dates
-          console.log('All booking dates:', allBookings.map(b => ({
-            ref: b.booking_reference,
-            date: b.booking_date,
-            matchesToday: b.booking_date === today
-          })));
-
+          this.bookingTotalsAvailable.set(true);
           const pendingCount = allBookings.filter(b => b.status === 'pending').length;
           const confirmedCount = allBookings.filter(b => b.status === 'confirmed').length;
-          const todayCount = allBookings.filter(b => b.booking_date === today).length;
+          const todayCount = allBookings.filter(b => String(b.booking_date).slice(0, 10) === today).length;
 
-          console.log('Today\'s bookings count:', todayCount);
+
 
           this.stats.update(state => ({
             ...state,

@@ -1,40 +1,13 @@
 // Modern Design Variables
-$primary-gradient: linear-gradient(135deg, #ff6b35 0%, #f7931a 50%, #ff8c42 100%);
+$action: #435f77;
 $glass-bg: rgba(255, 255, 255, 0.85);
 $glass-border: rgba(255, 255, 255, 0.4);
 $shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.08);
-$shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
+$shadow-hover: 0 12px 40px rgba(62, 87, 109, 0.2);
 
 // Animations
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
 }
 
 @keyframes shimmer {
@@ -49,7 +22,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
 .checkout-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #fef7f3 0%, #fff5f0 50%, #fef3e6 100%);
+  background: linear-gradient(135deg, #f3ede1 0%, #f3ede1 50%, #f3ede1 100%);
   padding: 2rem 1rem 4rem;
   position: relative;
   overflow: hidden;
@@ -62,7 +35,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     right: -20%;
     width: 600px;
     height: 600px;
-    background: radial-gradient(circle, rgba(255, 107, 53, 0.08) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(62, 87, 109, 0.08) 0%, transparent 70%);
     pointer-events: none;
     z-index: 0;
   }
@@ -74,7 +47,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     left: -10%;
     width: 500px;
     height: 500px;
-    background: radial-gradient(circle, rgba(247, 147, 26, 0.06) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(62, 87, 109, 0.06) 0%, transparent 70%);
     pointer-events: none;
     z-index: 0;
   }
@@ -88,12 +61,12 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   min-height: 60vh;
   text-align: center;
   gap: 1.5rem;
-  animation: fadeInUp 0.6s ease-out;
+
   position: relative;
   z-index: 1;
 
   p {
-    color: #666;
+    color: #596673;
     font-size: 1.1rem;
   }
 }
@@ -106,8 +79,8 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .spinner {
   width: 60px;
   height: 60px;
-  border: 4px solid rgba(255, 107, 53, 0.15);
-  border-top-color: #ff6b35;
+  border: 4px solid rgba(62, 87, 109, 0.15);
+  border-top-color: #435f77;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -124,14 +97,13 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   align-items: center;
   gap: 1rem;
   margin-bottom: 2.5rem;
-  animation: fadeInUp 0.5s ease-out;
 
   .back-btn {
     background: $glass-bg;
     backdrop-filter: blur(10px);
     border: 1px solid $glass-border;
     font-size: 1rem;
-    color: #555;
+    color: #596673;
     cursor: pointer;
     padding: 0.75rem 1.25rem;
     border-radius: 12px;
@@ -142,12 +114,12 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     gap: 0.5rem;
 
     &:hover {
-      color: #ff6b35;
+      color: #435f77;
       transform: translateX(-4px);
-      box-shadow: 0 4px 12px rgba(255, 107, 53, 0.15);
+      box-shadow: 0 4px 12px rgba(62, 87, 109, 0.15);
       
       lucide-icon {
-        color: #ff6b35;
+        color: #435f77;
       }
     }
   }
@@ -156,7 +128,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     margin: 0;
     font-size: 2rem;
     font-weight: 700;
-    background: $primary-gradient;
+    background: $action;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -164,14 +136,14 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 }
 
 .alert-error {
-  background: linear-gradient(135deg, #fee2e2, #fecaca);
-  color: #dc2626;
+  background: linear-gradient(135deg, #f3ede1, #d4c3ad);
+  color: #815936;
   padding: 0.875rem 1rem;
   border-radius: 12px;
   margin-bottom: 1rem;
-  border: 1px solid rgba(220, 38, 38, 0.2);
-  animation: fadeInUp 0.4s ease-out;
-  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(62, 87, 109, 0.2);
+
+  box-shadow: 0 4px 15px rgba(62, 87, 109, 0.1);
   font-size: 0.9rem;
   line-height: 1.4;
   word-wrap: break-word;
@@ -198,19 +170,18 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 }
 
 .checkout-form {
-  animation: fadeInUp 0.6s ease-out;
+
 }
 
 .form-section {
   background: $glass-bg;
   backdrop-filter: blur(20px);
   border: 1px solid $glass-border;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 1.75rem;
   margin-bottom: 1.5rem;
   box-shadow: $shadow-soft;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  animation: fadeInUp 0.5s ease-out backwards;
 
   &:nth-child(1) { animation-delay: 0.1s; }
   &:nth-child(2) { animation-delay: 0.2s; }
@@ -218,7 +189,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   &:nth-child(4) { animation-delay: 0.4s; }
 
   &:hover {
-    transform: translateY(-2px);
+
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
   }
 
@@ -226,7 +197,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     margin: 0 0 1.25rem;
     font-size: 1.15rem;
     font-weight: 600;
-    color: #333;
+    color: #35485a;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -235,7 +206,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
       content: '';
       width: 4px;
       height: 20px;
-      background: $primary-gradient;
+      background: $action;
       border-radius: 2px;
     }
   }
@@ -250,7 +221,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     padding: 1.25rem 1rem;
     border: 2px solid rgba(0, 0, 0, 0.08);
     background: white;
-    border-radius: 16px;
+    border-radius: 10px;
     font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
@@ -265,23 +236,23 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
       left: 0;
       right: 0;
       bottom: 0;
-      background: $primary-gradient;
+      background: $action;
       opacity: 0;
       transition: opacity 0.3s ease;
     }
 
     &:hover {
-      border-color: #ff6b35;
-      transform: translateY(-3px);
-      box-shadow: 0 8px 25px rgba(255, 107, 53, 0.15);
+      border-color: #435f77;
+
+      box-shadow: 0 8px 25px rgba(62, 87, 109, 0.15);
     }
 
     &.active {
-      border-color: #ff6b35;
-      background: linear-gradient(135deg, #fff5f0, #fef3e6);
-      color: #ff6b35;
+      border-color: #435f77;
+      background: linear-gradient(135deg, #f3ede1, #f3ede1);
+      color: #435f77;
       font-weight: 600;
-      box-shadow: 0 4px 15px rgba(255, 107, 53, 0.2);
+      box-shadow: 0 4px 15px rgba(62, 87, 109, 0.2);
     }
   }
 }
@@ -295,7 +266,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .address-card {
   padding: 1.25rem;
   border: 2px solid rgba(0, 0, 0, 0.06);
-  border-radius: 16px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background: white;
@@ -309,7 +280,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     right: 12px;
     width: 24px;
     height: 24px;
-    background: $primary-gradient;
+    background: $action;
     border-radius: 50%;
     color: white;
     display: flex;
@@ -322,15 +293,15 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   }
 
   &:hover {
-    border-color: rgba(255, 107, 53, 0.4);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(255, 107, 53, 0.1);
+    border-color: rgba(62, 87, 109, 0.4);
+
+    box-shadow: 0 8px 25px rgba(62, 87, 109, 0.1);
   }
 
   &.selected {
-    border-color: #ff6b35;
-    background: linear-gradient(135deg, #fff8f5, #fff5f0);
-    box-shadow: 0 4px 20px rgba(255, 107, 53, 0.15);
+    border-color: #435f77;
+    background: linear-gradient(135deg, #f3ede1, #f3ede1);
+    box-shadow: 0 4px 20px rgba(62, 87, 109, 0.15);
 
     &::after {
       opacity: 1;
@@ -340,24 +311,24 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   .address-label {
     font-weight: 700;
-    color: #333;
+    color: #35485a;
     margin-bottom: 0.5rem;
     font-size: 1rem;
   }
   .address-text {
-    color: #666;
+    color: #596673;
     font-size: 0.9rem;
     line-height: 1.5;
   }
   .default-badge {
     display: inline-block;
     margin-top: 0.75rem;
-    background: $primary-gradient;
+    background: $action;
     color: white;
     font-size: 0.7rem;
     font-weight: 600;
     padding: 0.3rem 0.75rem;
-    border-radius: 20px;
+    border-radius: 12px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
@@ -366,7 +337,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .btn-link {
   background: none;
   border: none;
-  color: #ff6b35;
+  color: #435f77;
   cursor: pointer;
   font-size: 0.95rem;
   font-weight: 600;
@@ -377,7 +348,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   gap: 0.25rem;
 
   &:hover {
-    color: #e65a2a;
+    color: #354d62;
     transform: translateX(4px);
   }
 }
@@ -386,7 +357,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  animation: fadeInUp 0.4s ease-out;
+
 }
 
 .form-group {
@@ -396,21 +367,21 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   label {
     font-weight: 600;
-    color: #444;
+    color: #35485a;
     font-size: 0.9rem;
     display: flex;
     align-items: center;
     gap: 0.5rem;
     
     lucide-icon {
-      color: #888;
+      color: #596673;
     }
   }
 
   .contact-hint {
     margin-top: 0.75rem;
     font-size: 0.85rem;
-    color: #888;
+    color: #596673;
     font-style: italic;
     display: flex;
     align-items: center;
@@ -426,7 +397,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     display: block;
     margin-top: 0.35rem;
     font-size: 0.8rem;
-    color: #999;
+    color: #596673;
     font-style: italic;
   }
 
@@ -439,17 +410,17 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     transition: all 0.3s ease;
 
     &:hover {
-      border-color: rgba(255, 107, 53, 0.3);
+      border-color: rgba(62, 87, 109, 0.3);
     }
 
     &:focus {
       outline: none;
-      border-color: #ff6b35;
-      box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.1);
+      border-color: #435f77;
+      box-shadow: 0 0 0 4px rgba(62, 87, 109, 0.1);
     }
 
     &::placeholder {
-      color: #aaa;
+      color: #596673;
     }
   }
 
@@ -475,19 +446,19 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     
     &:focus {
       outline: none;
-      border-color: #ff6b35;
-      box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+      border-color: #435f77;
+      box-shadow: 0 0 0 3px rgba(62, 87, 109, 0.1);
     }
     
     &::placeholder {
-      color: #aaa;
+      color: #596673;
     }
   }
   
   .textarea-hint {
     margin-top: 0.5rem;
     font-size: 0.85rem;
-    color: #888;
+    color: #596673;
     font-style: italic;
   }
 }
@@ -509,18 +480,18 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   cursor: pointer;
   padding: 0.5rem 0;
   font-size: 0.95rem;
-  color: #555;
+  color: #596673;
   transition: color 0.2s ease;
 
   input {
     width: 20px;
     height: 20px;
-    accent-color: #ff6b35;
+    accent-color: #435f77;
     cursor: pointer;
   }
 
   &:hover {
-    color: #ff6b35;
+    color: #435f77;
   }
 }
 
@@ -537,7 +508,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   gap: 1rem;
   padding: 1.25rem;
   border: 2px solid rgba(0, 0, 0, 0.06);
-  border-radius: 16px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background: white;
@@ -557,10 +528,10 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #f8f9fa;
+      background: #faf8f4;
       border-radius: 12px;
       transition: all 0.3s ease;
-      color: #666;
+      color: #596673;
     }
   }
 
@@ -572,42 +543,42 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     .payment-option-label {
       font-weight: 600;
       font-size: 1rem;
-      color: #333;
+      color: #35485a;
     }
     
     .payment-option-description {
       font-size: 0.85rem;
-      color: #888;
+      color: #596673;
     }
   }
 
   .payment-check {
-    color: #ff6b35;
+    color: #435f77;
     opacity: 0;
     transform: scale(0.8);
     transition: all 0.3s ease;
   }
 
   &:hover {
-    border-color: rgba(255, 107, 53, 0.4);
+    border-color: rgba(62, 87, 109, 0.4);
     transform: translateX(4px);
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
 
     .payment-option-content lucide-icon {
-      background: #fff5f0;
-      color: #ff6b35;
+      background: #f3ede1;
+      color: #435f77;
     }
   }
 
   &.selected {
-    border-color: #ff6b35;
-    background: linear-gradient(135deg, #fff8f5, #fff5f0);
-    box-shadow: 0 4px 20px rgba(255, 107, 53, 0.12);
+    border-color: #435f77;
+    background: linear-gradient(135deg, #f3ede1, #f3ede1);
+    box-shadow: 0 4px 20px rgba(62, 87, 109, 0.12);
 
     .payment-option-content lucide-icon {
-      background: $primary-gradient;
+      background: $action;
       color: white;
-      box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+      box-shadow: 0 4px 15px rgba(62, 87, 109, 0.3);
     }
     
     .payment-check {
@@ -621,19 +592,18 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   background: $glass-bg;
   backdrop-filter: blur(20px);
   border: 1px solid $glass-border;
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 2rem;
   box-shadow: $shadow-soft;
   height: fit-content;
   position: sticky;
   top: 2rem;
-  animation: slideInRight 0.6s ease-out;
 
   h2 {
     margin: 0 0 1.5rem;
     font-size: 1.25rem;
     font-weight: 700;
-    color: #333;
+    color: #35485a;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -650,7 +620,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  background: linear-gradient(135deg, #f8f9fa, #fff);
+  background: linear-gradient(135deg, #faf8f4, #fff);
   border-radius: 12px;
   margin-bottom: 1.25rem;
 
@@ -660,14 +630,14 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: $primary-gradient;
+    background: $action;
     border-radius: 12px;
     color: white;
   }
   
   .business-name {
     font-weight: 700;
-    color: #333;
+    color: #35485a;
     font-size: 1.05rem;
   }
 }
@@ -682,11 +652,11 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     width: 4px;
   }
   &::-webkit-scrollbar-track {
-    background: #f1f1f1;
+    background: #ded6c9;
     border-radius: 4px;
   }
   &::-webkit-scrollbar-thumb {
-    background: #ff6b35;
+    background: #435f77;
     border-radius: 4px;
   }
 }
@@ -697,26 +667,25 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   padding: 0.75rem 0;
   font-size: 0.95rem;
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-  animation: fadeInUp 0.3s ease-out backwards;
 
   &:last-child { border-bottom: none; }
 
   .item-qty {
-    color: #ff6b35;
+    color: #435f77;
     min-width: 35px;
     font-weight: 600;
-    background: #fff5f0;
+    background: #f3ede1;
     padding: 0.2rem 0.5rem;
     border-radius: 6px;
     text-align: center;
   }
   .item-name {
     flex: 1;
-    color: #333;
+    color: #35485a;
     font-weight: 500;
   }
   .item-price {
-    color: #666;
+    color: #596673;
     font-weight: 500;
   }
 }
@@ -733,11 +702,11 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   align-items: center;
   padding: 0.6rem 0;
   font-size: 0.95rem;
-  color: #666;
+  color: #596673;
 
   &.discount {
-    color: #22c55e;
-    background: rgba(34, 197, 94, 0.08);
+    color: #435f77;
+    background: rgba(62, 87, 109, 0.08);
     margin: 0 -0.5rem;
     padding: 0.6rem 0.5rem;
     border-radius: 8px;
@@ -746,14 +715,14 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   &.total {
     font-weight: 700;
     font-size: 1.25rem;
-    color: #333;
-    background: linear-gradient(135deg, #fff5f0, #fef3e6);
+    color: #35485a;
+    background: linear-gradient(135deg, #f3ede1, #f3ede1);
     margin: 1rem -0.75rem 0;
     padding: 1rem 0.75rem;
     border-radius: 12px;
 
     span:last-child {
-      background: $primary-gradient;
+      background: $action;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -766,8 +735,8 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   justify-content: space-between;
   padding: 0.4rem 0.75rem;
   font-size: 0.8rem;
-  color: #888;
-  background: rgba(255, 107, 53, 0.05);
+  color: #596673;
+  background: rgba(62, 87, 109, 0.05);
   border-radius: 6px;
   margin-top: -0.25rem;
   margin-bottom: 0.5rem;
@@ -775,17 +744,17 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
 .calculating-badge {
   font-size: 0.75rem;
-  color: #ff6b35;
+  color: #435f77;
   font-weight: 500;
   margin-left: 0.5rem;
-  animation: pulse 1.5s ease-in-out infinite;
+
 }
 
 .btn-place-order {
   width: 100%;
   padding: 1rem;
   margin-top: 1.5rem;
-  background: $primary-gradient;
+  background: $action;
   border: none;
   border-radius: 14px;
   color: white;
@@ -795,7 +764,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 20px rgba(62, 87, 109, 0.3);
   word-wrap: break-word;
   white-space: normal;
   text-align: center;
@@ -812,8 +781,8 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   }
 
   &:hover:not(:disabled) {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 30px rgba(255, 107, 53, 0.4);
+
+    box-shadow: 0 8px 30px rgba(62, 87, 109, 0.4);
 
     &::before {
       left: 100%;
@@ -821,7 +790,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   }
 
   &:active:not(:disabled) {
-    transform: translateY(-1px);
+
   }
 
   &:disabled {
@@ -850,18 +819,18 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
 .btn-primary {
   padding: 1rem 2rem;
-  background: $primary-gradient;
+  background: $action;
   border: none;
   border-radius: 14px;
   color: white;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.25);
+  box-shadow: 0 4px 15px rgba(62, 87, 109, 0.25);
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(255, 107, 53, 0.35);
+
+    box-shadow: 0 6px 20px rgba(62, 87, 109, 0.35);
   }
 }
 
@@ -879,13 +848,13 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   .form-section {
     padding: 1.25rem;
-    border-radius: 16px;
+    border-radius: 10px;
   }
 
   .order-summary {
     position: relative;
     top: 0;
-    border-radius: 20px;
+    border-radius: 12px;
     padding: 1.25rem;
 
     h2 {
@@ -942,7 +911,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   .order-summary {
     padding: 1rem;
-    border-radius: 16px;
+    border-radius: 10px;
   }
 
   .summary-business {

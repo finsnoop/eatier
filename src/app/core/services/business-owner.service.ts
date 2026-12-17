@@ -204,6 +204,10 @@ export class BusinessOwnerService {
   // BUSINESS PROFILE MANAGEMENT
   // ===================================
 
+  createMyBusiness(profile: { name: string; type: string; phone: string; country: string }) {
+    return this.http.post<{ id: string }>(this.apiUrl + '/my-business', profile, { headers: this.getHeaders() });
+  }
+
   getMyBusiness(): Observable<{ business: Business; subscription: BusinessSubscription | null }> {
     return this.http.get<{ business: Business; subscription: BusinessSubscription | null }>(`${this.apiUrl}/my-business`, {
       headers: this.getHeaders()

@@ -1467,3 +1467,28 @@ $radius-2xl: 1.5rem;
     }
   }
 }
+
+.business-setup {
+  max-width: 44rem;
+  margin: clamp(1rem, 5vh, 4rem) auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid #d9cebd;
+  border-radius: 12px;
+  background: #fbf8f2;
+  color: #354b5e;
+  overflow-wrap: anywhere;
+  h1 { font: 600 clamp(1.65rem, 4vw, 2.35rem)/1.2 Georgia, serif; }
+  p { margin: 1rem 0 0; line-height: 1.55; }
+  div { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1.4rem; }
+  form { border-top: 1px solid #d9cebd; margin-top: 1.4rem; padding-top: 1.25rem; }
+  h2 { font-size: 1.2rem; }
+  label { display: block; margin-top: .8rem; font-weight: 600; }
+  input, select { width: 100%; padding: .65rem; border: 1px solid #baad9b; border-radius: 6px; background: #fffdf9; color: inherit; font: 400 1rem system-ui; }
+  a { color: #405d73; text-decoration: underline; }
+  button {
+    border: 1px solid #405d73; border-radius: 7px; padding: .75rem 1rem;
+    font: 600 .95rem/1.4 system-ui; cursor: pointer; text-decoration: none;
+    background: transparent; color: #405d73;
+  }
+  button[type=submit] { background: #405d73; color: white; }
+}

@@ -20,8 +20,8 @@
       <div class="header-content">
         <div class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg></div>
         <div class="header-text">
-          <h3 class="header-title"><span class="itiyum-brand">Itiyum</span> AI Assistant</h3>
-          <p class="header-subtitle">Context-aware help for {{ currentPage() }}</p>
+          <h3 class="header-title">Itiyum AI Assistant</h3>
+          <p class="header-subtitle">Help with {{ currentPage() }}</p>
         </div>
       </div>
       <div class="header-actions">
@@ -47,7 +47,7 @@
       @if (messages().length === 0) {
         <div class="welcome-message">
           <div class="welcome-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>
-                    <h4 class="welcome-title">Welcome to <span class="itiyum-brand">Itiyum</span> AI Assistant!</h4>
+                    <h4 class="welcome-title">Welcome to Itiyum AI Assistant!</h4>
           <p class="welcome-subtitle">I'm here to help you navigate the platform.</p>
           <p class="welcome-description">
             Ask me anything about this page or the <span class="itiyum-brand">Itiyum</span> platform in general.
@@ -92,7 +92,7 @@
     <!-- Example Prompts -->
     @if (messages().length <= 1 && examplePrompts().length > 0) {
       <div class="example-prompts">
-        <p class="prompts-label">Try asking:</p>
+        <p class="prompts-label">Suggested questions</p>
         <div class="prompts-list">
           @for (prompt of examplePrompts(); track prompt) {
             <button
