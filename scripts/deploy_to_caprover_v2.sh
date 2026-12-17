@@ -1,89 +1,47 @@
 #!/usr/bin/env bash
-
-# Simple CapRover deployment script
-# This ONLY builds and deploys the frontend to CapRover
-# Backend should already be running via docker-compose
-
-set -e
-
-# Configuration
-BACKEND_HOST="172.17.0.1"
-BACKEND_PORT="3001"
-
-echo ""
-echo "🚀 Itiyum CapRover Frontend Deployment"
-echo "======================================"
-echo ""
-
-# Get to project root
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-cd "$PROJECT_ROOT"
-
-# Load config/secrets from the git-ignored root .env (robust; handles quoted values)
-if [ -f "$PROJECT_ROOT/.env" ]; then
-    while IFS= read -r line; do
-        line="${line%"${line##*[![:space:]]}"}"
-        [[ -z "$line" ]] && continue
-        [[ "$line" =~ ^[[:space:]]*# ]] && continue
+set -euo pipefail
+set +x
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Read only non-secret deployment settings; never read a stored password.
+if [[ -f .env ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
         key="${line%%=*}"
-        [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        case "$key" in CAPROVER_NAME|CAPROVER_APP|CAPROVER_URL|BACKEND_HOST|BACKEND_PORT) ;; *) continue ;; esac
         value="${line#*=}"
         value="${value%\"}"; value="${value#\"}"
         value="${value%\'}"; value="${value#\'}"
-        # Do not overwrite values already present in the environment
-        if [ -z "$(eval echo \$$key)" ]; then
-            export "$key=$value"
-        fi
-    done < "$PROJECT_ROOT/.env"
+        if [[ -z "${!key:-}" ]]; then export "$key=$value"; fi
+    done < .env
 fi
-
-# CapRover configuration (from .env with sensible defaults)
 CAPROVER_NAME="${CAPROVER_NAME:-aidoc-server}"
 CAPROVER_APP="${CAPROVER_APP:-itiyum}"
 CAPROVER_URL="${CAPROVER_URL:-https://captain.apps.datasqan.com}"
-if [ -z "$CAPROVER_PASSWORD" ]; then
-    echo "❌ CAPROVER_PASSWORD is not set. Add it to .env (CAPROVER_PASSWORD=...)."
-    exit 1
+BACKEND_HOST="${BACKEND_HOST:-172.17.0.1}"
+BACKEND_PORT="${BACKEND_PORT:-3001}"
+command -v caprover >/dev/null
+unset CAPROVER_PASSWORD
+if [[ "${ITIYUM_SKIP_FRONTEND_BUILD:-false}" != true ]]; then
+    rm -rf dist/itiyum
+    npm run build
 fi
-
-# Step 1: Build Angular frontend fresh (always clean + rebuild so no stale/chunk-cached build is deployed)
-echo "📦 Building Angular frontend (clean build)..."
-rm -rf dist/itiyum
-npm run build || { echo "❌ Build failed"; exit 1; }
-
-# Step 2: Navigate to dist folder
-DIST_DIR="dist/itiyum/browser"
-cd "$DIST_DIR" || { echo "❌ Failed to enter $DIST_DIR"; exit 1; }
-
-# Step 3: Create Dockerfile
-echo "📝 Creating Dockerfile..."
-cat > Dockerfile << 'EOF'
+test -f dist/itiyum/browser/index.html
+cd dist/itiyum/browser
+cat > Dockerfile <<'DOCKER'
 FROM nginx:stable-alpine
 COPY . /usr/share/nginx/html
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
-EOF
-
-# Step 4: Create nginx.conf with API proxy
-echo "📝 Creating nginx.conf..."
-cat > nginx.conf << EOF
+DOCKER
+cat > nginx.conf <<NGINX
 server {
     listen 80;
     server_name localhost;
-
     client_max_body_size 50m;
-
     root /usr/share/nginx/html;
     index index.html index.htm;
-
-    # Frontend - Angular SPA
-    location / {
-        try_files \$uri \$uri/ /index.html;
-    }
-
-    # Sitemap (proxied to the API so it is served dynamically from real data)
+    location / { try_files \$uri \$uri/ /index.html; }
     location = /sitemap.xml {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT}/api/seo/sitemap.xml;
         proxy_set_header Host \$host;
@@ -91,8 +49,6 @@ server {
         proxy_read_timeout 60s;
         proxy_connect_timeout 30s;
     }
-
-    # API Proxy to backend (preferential prefix match to override static file caching)
     location ^~ /api/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_http_version 1.1;
@@ -103,8 +59,6 @@ server {
         proxy_read_timeout 300;
         proxy_connect_timeout 300;
     }
-
-    # Static files proxy to backend (for uploaded images)
     location ^~ /uploads/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_http_version 1.1;
@@ -115,8 +69,6 @@ server {
         proxy_read_timeout 300;
         proxy_connect_timeout 300;
     }
-
-    # WebSocket support
     location /socket.io/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_http_version 1.1;
@@ -125,33 +77,28 @@ server {
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
     }
-
-    # Static file caching
     location ~* \.(?:ico|css|js|gif|jpe?g|png|woff2?|eot|ttf|svg|webp)\$ {
         expires 6M;
         access_log off;
         add_header Cache-Control "public";
     }
-
-    # Gzip compression
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml;
 }
-EOF
-
-# Step 5: Create deployment tarball
-echo "📦 Creating tarball..."
-tar -czf ~/itiyum-frontend.tar.gz ./* || { echo "❌ Failed to create tar.gz"; exit 1; }
-echo "✅ Tarball created at: ~/itiyum-frontend.tar.gz"
-
-# Step 6: Deploy to CapRover
-echo ""
-echo "🚀 Deploying to CapRover..."
-caprover deploy --caproverName "$CAPROVER_NAME" --caproverApp "$CAPROVER_APP" --caproverUrl "$CAPROVER_URL" --caproverPassword "$CAPROVER_PASSWORD" --tarFile ~/itiyum-frontend.tar.gz
-
-echo ""
-echo "✅ Frontend deployment complete!"
-echo "🌐 Visit: https://itiyum.com"
-echo ""
+NGINX
+# Explicit CapRover build descriptor.
+printf '%s\n' '{"schemaVersion":2,"dockerfilePath":"./Dockerfile"}' > captain-definition
+TARBALL="$HOME/itiyum-frontend.tar.gz"
+tar -czf "$TARBALL" ./*
+echo "Deploying $CAPROVER_APP to $CAPROVER_URL"
+# Isolate CLI credential storage to avoid collision with existing aidoc-server.
+TEMP_HOME="$(mktemp -d)"
+trap 'unset CAPROVER_PASSWORD; rm -rf -- "$TEMP_HOME"' EXIT
+read -r -s -p 'Enter CapRover password: ' CAPROVER_PASSWORD </dev/tty
+printf '\n'
+[[ -n "$CAPROVER_PASSWORD" ]] || { echo 'Password cannot be empty' >&2; exit 1; }
+HOME="$TEMP_HOME" caprover deploy --caproverUrl "$CAPROVER_URL" --caproverApp "$CAPROVER_APP" --caproverPassword "$CAPROVER_PASSWORD" --tarFile "$TARBALL"
+unset CAPROVER_PASSWORD
+echo '✅ Frontend deployment complete'
