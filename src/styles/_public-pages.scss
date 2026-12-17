@@ -19,7 +19,13 @@
   .intro-bg, .intro-overlay { position: absolute; inset: 0; z-index: -1; }
   .intro-bg { background-size: cover; background-position: center; opacity: .22; filter: saturate(.45); }
   .intro-overlay { background: linear-gradient(90deg,var(--wash),transparent) !important; }
-  .intro-slide:not(.active) { display: none; }
+  .intro-slide {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    opacity: 0; transition: opacity .85s ease-in-out;
+    &.active { opacity: 1; }
+    .intro-bg { opacity: .46; }
+    .intro-overlay { background: linear-gradient(90deg, var(--wash) 5%, transparent 95%) !important; }
+  }
   button, select { cursor: pointer; font-family: inherit; }
   .search-bar, .hero-search .search-container {
     display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 42rem;
@@ -113,4 +119,10 @@
     .counter-divider { width: .8rem; }
     .intro-arrow { height: 38px; width: 38px; }
   }
+}
+
+.carousel-playback {
+  background: #faf7ef; border: 1px solid #c1b59f; color: #41566b;
+  font: 600 .82rem/1.2 system-ui; border-radius: 5px; margin-inline: .45rem;
+  min-height: 36px; min-width: 4rem; vertical-align: middle; cursor: pointer;
 }

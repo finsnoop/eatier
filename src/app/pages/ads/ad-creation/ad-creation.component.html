@@ -168,7 +168,7 @@
                 <h4>Your Selection</h4>
                 <div class="sb-row"><span>Tier:</span><strong>{{ selectedTier()?.displayName }}</strong></div>
                 <div class="sb-row"><span>Placement:</span><strong>{{ selectedPlacement()?.displayName }}</strong></div>
-                <div class="sb-row sb-total"><span>Daily Cost:</span><strong>R{{ (selectedTier()?.basePriceDaily || 0) + (selectedPlacement()?.priceDaily || 0) }}</strong></div>
+                <div class="sb-row sb-total"><span>Daily rate (tier included)</span><strong>R{{ selectedPlacement()?.priceDaily ?? selectedTier()?.basePriceDaily }}</strong></div>
               </div>
             }
           </form>

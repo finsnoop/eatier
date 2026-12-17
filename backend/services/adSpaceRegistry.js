@@ -50,8 +50,8 @@ const AD_SPACES = {
     positions: ['header'],
     pageLocation: 'any',
     label: 'Header Banner',
-    width: 728,
-    height: 90,
+    width: 1456,
+    height: 180,
     rotationIntervalMs: 10000
   },
   footer_banner: {

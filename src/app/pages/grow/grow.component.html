@@ -1,19 +1,23 @@
 <div class="grow-page">
   <!-- Hero Carousel -->
-  <section class="page-intro" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
+  <section class="page-intro">
     @for (slide of carouselSlides; track slide.title; let i = $index) {
       <div class="intro-slide" [class.active]="currentSlide() === i">
         <div class="intro-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
         <div class="intro-overlay"></div>
+      </div>
+    }
+
         <div class="intro-text">
-          <span class="intro-label">{{ slide.title }}</span>
+          <div class="rotating-label">
+            @for (item of carouselSlides; track item.title; let i = $index) {
+              <span class="intro-label" [class.active]="i === currentSlide()" [attr.aria-hidden]="i !== currentSlide()">{{ item.title }}</span>
+            }
+          </div>
           <h1 class="intro-title">Reach more diners</h1>
           <p class="intro-subtitle">Choose an advertising tier, compare placements and set a budget for your restaurant or service.</p>
           <a class="compare-link" href="/grow#tiers">Compare advertising tiers &darr;</a>
         </div>
-      </div>
-    }
-
     <div class="intro-counter">
       <span class="counter-current">0{{ currentSlide() + 1 }}</span>
       <span class="counter-divider"></span>
@@ -22,18 +26,20 @@
 
     <div class="intro-side-nav">
       @for (slide of carouselSlides; track slide.title; let i = $index) {
-        <button class="side-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="'Slide ' + (i + 1)">
+        <button class="side-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i); playback.restart()" [attr.aria-label]="'Slide ' + (i + 1)">
           <span class="dot-fill"></span>
         </button>
       }
     </div>
 
-    <button class="intro-arrow left" (click)="prevSlide()" aria-label="Previous">
+    <button class="intro-arrow left" (click)="prevSlide(); playback.restart()" aria-label="Previous">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
-    <button class="intro-arrow right" (click)="nextSlide()" aria-label="Next">
+    <button class="intro-arrow right" (click)="nextSlide(); playback.restart()" aria-label="Next">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
+    <button type="button" class="carousel-playback" (click)="playback.toggle()"
+      [attr.aria-label]="playback.paused() ? 'Play slideshow' : 'Pause slideshow'">{{ playback.paused() ? 'Play' : 'Pause' }}</button>
   </section>
 
   <!-- Stats + CTA bar -->
@@ -120,7 +126,7 @@
         </article>
       }
     </div>
-    <p class="billing-note"><strong>Billing in South African rand (ZAR).</strong> Choose a daily, weekly or monthly budget. Your total includes the selected tier and placement.</p>
+    <p class="billing-note"><strong>Billing in South African rand (ZAR).</strong> Choose a daily, weekly or monthly budget. Placement rates already include the tier price.</p>
   </section>
 
   <section class="placements" id="placements">
@@ -142,6 +148,21 @@
           <div>
             <strong>{{ placement.location }}</strong>
             <p>{{ placement.description }}</p>
+            @if (placement.key === 'header_banner') {
+              @if (headerRates().length) {
+                <table class="header-rates">
+                  <caption>Full-width header rates</caption>
+                  <thead><tr><th>Tier</th><th>Daily</th><th>Weekly</th><th>Monthly</th></tr></thead>
+                  <tbody>
+                    @for (rate of headerRates(); track rate.id) {
+                      <tr><th scope="row">{{ rate.tierName }}</th>
+                        <td>{{ money(rate.priceDaily) }}</td><td>{{ money(rate.priceWeekly) }}</td>
+                        <td>{{ money(rate.priceMonthly) }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              } @else { <p>Check your campaign dashboard for current header rates.</p> }
+            }
           </div>
           <details>
               <summary [attr.aria-label]="'Preview ' + placement.label">Preview placement</summary>

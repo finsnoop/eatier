@@ -847,3 +847,18 @@ body :is(em, cite, address, blockquote, i, h1, h2, h3, h4, p, a, span, button, i
   font-style: normal !important;
 }
 body em { font-weight: 600; }
+
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(app-header-ad, app-footer-ad, app-inline-ad, app-banner-ad, app-left-sidebar-ad, app-right-sidebar-ad) {
+    display: grid;
+    > app-creative { grid-area: 1 / 1; }
+    > .creative-in { animation: creative-fade .65s ease-in-out; }
+    > .creative-out { animation: creative-fade .65s ease-in-out reverse forwards; pointer-events: none; }
+  }
+  @keyframes creative-fade { from { opacity: 0; } to { opacity: 1; } }
+}

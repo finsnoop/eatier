@@ -115,3 +115,17 @@
     margin-inline: calc(50% - 600px);
   }
 }
+
+.header-rates {
+  width: 100%; margin-top: .6rem; border-collapse: collapse; font-size: clamp(.76rem, 2cqw, .9rem);
+  font-variant-numeric: tabular-nums; text-align: right;
+  caption { font-weight: 600; text-align: left; margin-bottom: .35rem; }
+  th, td { padding: .28rem .12rem; border-top: 1px solid var(--line); }
+  th:first-child { text-align: left; text-transform: capitalize; }
+}
+
+.rotating-label {
+  display: grid;
+  span { grid-area: 1 / 1; opacity: 0; transition: opacity .85s ease-in-out; }
+  .active { opacity: 1; }
+}

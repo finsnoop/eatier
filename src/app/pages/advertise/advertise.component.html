@@ -1,6 +1,6 @@
 <div class="advertise-page">
   <!-- Hero Carousel Section -->
-  <section class="hero-carousel" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
+  <section class="hero-carousel">
     <div class="carousel-container">
       <!-- Carousel Slides -->
       @for (slide of carouselSlides; track slide.image; let i = $index) {
@@ -48,12 +48,12 @@
       </div>
 
       <!-- Carousel Controls -->
-      <button class="carousel-control prev" (click)="prevSlide()" aria-label="Previous slide">
+      <button class="carousel-control prev" (click)="prevSlide(); playback.restart()" aria-label="Previous slide">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
-      <button class="carousel-control next" (click)="nextSlide()" aria-label="Next slide">
+      <button class="carousel-control next" (click)="nextSlide(); playback.restart()" aria-label="Next slide">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="9 18 15 12 9 6"></polyline>
         </svg>
@@ -61,11 +61,13 @@
 
       <!-- Carousel Indicators -->
       <div class="carousel-indicators">
+        <button type="button" class="carousel-playback" (click)="playback.toggle()"
+      [attr.aria-label]="playback.paused() ? 'Play slideshow' : 'Pause slideshow'">{{ playback.paused() ? 'Play' : 'Pause' }}</button>
         @for (slide of carouselSlides; track slide.image; let i = $index) {
           <button
             class="indicator"
             [class.active]="currentSlide() === i"
-            (click)="goToSlide(i)"
+            (click)="goToSlide(i); playback.restart()"
             [attr.aria-label]="'Go to slide ' + (i + 1)">
           </button>
         }

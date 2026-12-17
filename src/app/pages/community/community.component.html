@@ -1,6 +1,6 @@
 <div class="community-page">
   <!-- ========== HERO CAROUSEL ========== -->
-  <section class="page-intro" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
+  <section class="page-intro">
     @for (slide of carouselSlides; track slide.image; let i = $index) {
       <div class="intro-slide" [class.active]="currentSlide() === i">
         <div class="intro-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
@@ -26,17 +26,19 @@
         </button>
       </div>
     </div>
-    <button class="intro-arrow left" (click)="prevSlide()" aria-label="Previous">
+    <button class="intro-arrow left" (click)="prevSlide(); playback.restart()" aria-label="Previous">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
-    <button class="intro-arrow right" (click)="nextSlide()" aria-label="Next">
+    <button class="intro-arrow right" (click)="nextSlide(); playback.restart()" aria-label="Next">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
     <div class="intro-indicators">
       @for (slide of carouselSlides; track slide.image; let i = $index) {
-        <button class="intro-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="'Slide ' + (i + 1)"></button>
+        <button class="intro-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i); playback.restart()" [attr.aria-label]="'Slide ' + (i + 1)"></button>
       }
     </div>
+    <button type="button" class="carousel-playback" (click)="playback.toggle()"
+      [attr.aria-label]="playback.paused() ? 'Play slideshow' : 'Pause slideshow'">{{ playback.paused() ? 'Play' : 'Pause' }}</button>
   </section>
 
   <!-- Inline Ad - between hero and content -->

@@ -1,10 +1,11 @@
+import { carouselClock } from '../../shared/carousel';
 import { CreativeComponent } from '../../shared/components/ads/creative.component';
-import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { LucideAngularModule, Target, Star, Handshake, Globe, Calendar, MessageCircle, Bell, BarChart3, Mail, Crown, Award, Layers } from 'lucide-angular';
 
 import { AdManagementService, AdTier, AdPlacement } from '../../core/services/ad-management.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { InlineAdComponent } from '../../shared/components/ads/inline-ad/inline-ad.component';
 import { PublicStatsService } from '../../core/services/public-stats.service';
 import { Router, RouterModule } from '@angular/router';
@@ -39,12 +40,11 @@ interface AdPlacementCard {
   templateUrl: './grow.component.html',
   styleUrl: './grow.component.scss'
 })
-export class GrowComponent implements OnInit, OnDestroy {
+export class GrowComponent implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private publicStatsService = inject(PublicStatsService);
   private adManagement = inject(AdManagementService);
-  private platformId = inject(PLATFORM_ID);
 
   // Lucide Icons
   readonly Target = Target;
@@ -65,7 +65,7 @@ export class GrowComponent implements OnInit, OnDestroy {
 
   // Carousel state
   currentSlide = signal<number>(0);
-  private carouselInterval: any;
+  readonly playback = carouselClock(() => this.nextSlide());
 
   carouselSlides = [
     {
@@ -186,14 +186,10 @@ export class GrowComponent implements OnInit, OnDestroy {
   totalPlacements = computed(() => this.adPlacements().length);
 
   ngOnInit(): void {
-    this.startCarousel();
     this.loadStatistics();
     this.loadAdOptions();
   }
 
-  ngOnDestroy(): void {
-    this.stopCarousel();
-  }
 
   /**
    * Load the same ad tiers and placements shown to logged-in advertisers, so the
@@ -207,6 +203,8 @@ export class GrowComponent implements OnInit, OnDestroy {
         this.adManagement.getAdPlacements()
       ]);
 
+      this.headerRates.set(placements.filter(p => p.position === 'header')
+        .sort((a, b) => a.priceDaily - b.priceDaily));
       const placementCards = this.buildPlacementCards(placements);
       this.usingCatalogue.set(!tiers.length || !placementCards.length);
       const placementCounts = this.countPlacementsByTier(placements);
@@ -226,6 +224,7 @@ export class GrowComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly headerRates = signal<AdPlacement[]>([]);
   readonly periods = [
     { label: 'Daily', unit: 'day', field: 'priceDaily' },
     { label: 'Weekly', unit: 'week', field: 'priceWeekly' },
@@ -328,7 +327,7 @@ export class GrowComponent implements OnInit, OnDestroy {
     }, {} as Record<string, number>);
   }
 
-  private money(value: number): string {
+  money(value: number): string {
     const n = Number(value) || 0;
     return `R${n % 1 === 0 ? n : n.toFixed(2)}`;
   }
@@ -361,21 +360,6 @@ export class GrowComponent implements OnInit, OnDestroy {
     if (num < 10000) return `${(num / 1000).toFixed(1)}K+`;
     if (num < 1000000) return `${Math.floor(num / 1000)}K+`;
     return `${(num / 1000000).toFixed(1)}M+`;
-  }
-
-  startCarousel(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    this.stopCarousel();
-    this.carouselInterval = setInterval(() => {
-      this.nextSlide();
-    }, 5000);
-  }
-
-  stopCarousel(): void {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-      this.carouselInterval = null;
-    }
   }
 
   nextSlide(): void {

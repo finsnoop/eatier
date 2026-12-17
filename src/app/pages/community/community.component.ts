@@ -1,10 +1,11 @@
+import { carouselClock } from '../../shared/carousel';
 import { CommunityService, FeaturedChef, CommunityPost as ServiceCommunityPost, TrendingTopic } from '../../core/services/community.service';
-import { Component, OnInit, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, PenSquare, Heart, MessageCircle, Share2, Star, BarChart3, TrendingUp, Tag, Trash2, Clock, Home, Flame, ChefHat, Check, FileText, Camera, Lightbulb, Lock } from 'lucide-angular';
 
 import { AuthService } from '../../core/services/auth.service';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { InlineAdComponent } from '../../shared/components/ads/inline-ad/inline-ad.component';
 import { RouterModule } from '@angular/router';
 
@@ -48,7 +49,7 @@ interface CarouselSlide {
   templateUrl: './community.component.html',
   styleUrls: ['./community.component.scss']
 })
-export class CommunityComponent implements OnInit, OnDestroy {
+export class CommunityComponent implements OnInit {
   // Lucide Icons
   readonly PenSquare = PenSquare;
   readonly Heart = Heart;
@@ -71,7 +72,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private communityService = inject(CommunityService);
   private authService = inject(AuthService);
-  private platformId = inject(PLATFORM_ID);
 
   // Auth state
   currentUser = this.authService.currentUser;
@@ -79,7 +79,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
 
   // Carousel
   currentSlide = signal<number>(0);
-  private carouselInterval: any;
+  readonly playback = carouselClock(() => this.nextSlide());
 
   carouselSlides: CarouselSlide[] = [
     {
@@ -135,21 +135,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.startCarousel();
     this.loadCommunityData();
-  }
-
-  startCarousel(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    this.carouselInterval = setInterval(() => {
-      this.nextSlide();
-    }, 5000);
-  }
-
-  stopCarousel(): void {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-    }
   }
 
   nextSlide(): void {
@@ -168,9 +154,6 @@ export class CommunityComponent implements OnInit, OnDestroy {
     this.currentSlide.set(index);
   }
 
-  ngOnDestroy(): void {
-    this.stopCarousel();
-  }
 
   loadCommunityData(page: number = 1): void {
     this.isLoading.set(true);

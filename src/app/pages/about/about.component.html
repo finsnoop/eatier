@@ -1,6 +1,8 @@
 <div class="about-page">
   <section class="hero" aria-label="Discover Itiyum" aria-roledescription="carousel">
-    @if (carouselSlides[currentSlide()]; as slide) {
+    <div class="hero-stack">
+    @for (slide of carouselSlides.slice(currentSlide(), currentSlide() + 1); track slide.ad?.id || slide.image) {
+      <div class="hero-frame" animate.enter="arriving" animate.leave="departing">
       @if (slide.isAd && slide.ad) {
         <app-creative placement="homepage_banner" [ad]="slide.ad" [viewedAd]="slide.ad"
           (videoStarted)="!paused() && togglePlayback()"></app-creative>
@@ -18,7 +20,9 @@
         </div>
       </div>
       }
+      </div>
     }
+    </div>
     <div class="controls">
       <button class="rotation" (click)="togglePlayback()">{{ paused() ? 'Play' : 'Pause' }}</button>
       <button (click)="prevSlide()" aria-label="Previous slide">&larr;</button>

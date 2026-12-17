@@ -4,7 +4,7 @@ const { chromium } = require('playwright-core');
 
 const sizes = {
   sidebar_left: [300, 250], sidebar_right: [300, 600],
-  header_banner: [728, 90], footer_banner: [728, 90],
+  header_banner: [1456, 180], footer_banner: [728, 90],
   homepage_banner: [1200, 400], inline_content: [600, 200], community_feed: [500, 300],
   restaurant_list_banner: [468, 60], specialist_list_banner: [468, 60],
   blog_list: [468, 60], grow_page: [468, 60]

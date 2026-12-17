@@ -1,5 +1,6 @@
-import { Component, OnInit, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { carouselClock } from '../../../shared/carousel';
+import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { InlineAdComponent } from '../../../shared/components/ads/inline-ad/inline-ad.component';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -68,9 +69,8 @@ interface IndustryTrend {
 export class BlogListComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
-  private platformId = inject(PLATFORM_ID);
   private refreshSubscription?: Subscription;
-  private carouselInterval: any;
+  readonly playback = carouselClock(() => this.nextSlide());
 
   // Lucide Icons
   readonly Search = Search;
@@ -152,7 +152,6 @@ export class BlogListComponent implements OnInit, OnDestroy {
   });
   
   ngOnInit(): void {
-    this.startCarousel();
 
     // Check for category in route params
     this.route.queryParams.subscribe(params => {
@@ -182,19 +181,6 @@ export class BlogListComponent implements OnInit, OnDestroy {
     });
   }
 
-  startCarousel(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    this.carouselInterval = setInterval(() => {
-      this.nextSlide();
-    }, 5000);
-  }
-
-  stopCarousel(): void {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-    }
-  }
-
   nextSlide(): void {
     this.currentSlide.update(current =>
       current === this.carouselSlides.length - 1 ? 0 : current + 1
@@ -212,7 +198,6 @@ export class BlogListComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopCarousel();
     if (this.refreshSubscription) {
       this.refreshSubscription.unsubscribe();
     }

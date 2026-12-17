@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { carouselClock } from '../../shared/carousel';
+import { Component, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { LucideAngularModule, Rocket, Star, Handshake, Target, TrendingUp, Globe, DollarSign, BarChart3, Zap, Wrench } from 'lucide-angular';
 
@@ -20,7 +21,7 @@ interface CarouselSlide {
   templateUrl: './advertise.component.html',
   styleUrl: './advertise.component.scss'
 })
-export class AdvertiseComponent implements OnInit, OnDestroy {
+export class AdvertiseComponent {
   private authService = inject(AuthService);
   private router = inject(Router);
 
@@ -41,7 +42,7 @@ export class AdvertiseComponent implements OnInit, OnDestroy {
 
   // Carousel state
   currentSlide = signal<number>(0);
-  private carouselInterval: any;
+  readonly playback = carouselClock(() => this.nextSlide());
 
   carouselSlides: CarouselSlide[] = [
     {
@@ -67,25 +68,7 @@ export class AdvertiseComponent implements OnInit, OnDestroy {
     { value: '95%', label: 'Satisfaction Rate' }
   ];
 
-  ngOnInit(): void {
-    this.startCarousel();
-  }
 
-  ngOnDestroy(): void {
-    this.stopCarousel();
-  }
-
-  startCarousel(): void {
-    this.carouselInterval = setInterval(() => {
-      this.nextSlide();
-    }, 5000); // Change slide every 5 seconds
-  }
-
-  stopCarousel(): void {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-    }
-  }
 
   nextSlide(): void {
     this.currentSlide.update(current =>

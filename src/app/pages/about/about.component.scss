@@ -163,5 +163,16 @@ $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
   .hero .hero-photo::after { background: #efe5d5e0; }
 }
 
-.hero:has(app-creative) { padding: 12px 0; gap: 12px; min-height: 0; }
+.hero { padding-inline: 0; }
+.hero-stack { display: grid; width: 100%; }
+.hero-copy { padding-inline: 5%; }
+.hero-frame {
+  grid-area: 1 / 1; min-width: 0; display: grid; place-items: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arriving { animation: slide-blend .75s ease-in-out; }
+  .departing { animation: slide-blend .75s ease-in-out reverse forwards; pointer-events: none; }
+}
+@keyframes slide-blend { from { opacity: 0; } to { opacity: 1; } }
 .hero app-creative { width: 100%; }
