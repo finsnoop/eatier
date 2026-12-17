@@ -66,6 +66,21 @@ async function verify(browser) {
   await page.goto(origin + 'grow');
   await page.waitForSelector('app-header-ad .empty-state', { state: 'attached' });
   assert.equal(await page.locator('article[data-placement]:visible').count(), 0);
+  // Check the DOM during rapid transitions, before exit animations could finish.
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 930 });
+    for (const route of ['about', 'grow', 'community', 'blog']) {
+      await page.goto(origin + route);
+      const hero = page.locator(route === 'about' ? '.hero' : '.page-intro');
+      await hero.locator('.rotation, .carousel-playback').click();
+      for (const delay of [110, 130, 350]) {
+        await hero.locator('[aria-label="Next slide"], .intro-arrow.right').click();
+        await page.waitForTimeout(delay);
+        assert.equal(await hero.locator('h1').count(), 1, route + ' duplicate heading');
+        assert.equal(await hero.locator('.kicker, .intro-label').count(), 1, route + ' duplicate label');
+      }
+    }
+  }
 }
 
 (async () => {

@@ -1,6 +1,6 @@
 @if (current(); as ad) {
   @for (creative of [ad]; track creative.id) {
-  <app-creative animate.enter="creative-in" animate.leave="creative-out" [class.inline-ad]="placement !== 'header_banner'"
+  <app-creative animate.enter="creative-in" [class.inline-ad]="placement !== 'header_banner'"
     [class.banner-ad-container]="true" [class.sidebar-ad-card]="placement.startsWith('sidebar_')"
     [viewedAd]="creative" [ad]="creative" [placement]="placement"></app-creative>
   }

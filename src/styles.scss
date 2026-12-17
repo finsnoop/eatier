@@ -858,7 +858,6 @@ body em { font-weight: 600; }
     display: grid;
     > app-creative { grid-area: 1 / 1; }
     > .creative-in { animation: creative-fade .65s ease-in-out; }
-    > .creative-out { animation: creative-fade .65s ease-in-out reverse forwards; pointer-events: none; }
   }
   @keyframes creative-fade { from { opacity: 0; } to { opacity: 1; } }
 }

@@ -124,8 +124,7 @@
   th:first-child { text-align: left; text-transform: capitalize; }
 }
 
-.rotating-label {
-  display: grid;
-  span { grid-area: 1 / 1; opacity: 0; transition: opacity .85s ease-in-out; }
-  .active { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .label-in { animation: label-fade .55s ease-out; }
 }
+@keyframes label-fade { from { opacity: 0; } to { opacity: 1; } }

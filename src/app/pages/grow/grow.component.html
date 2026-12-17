@@ -10,8 +10,8 @@
 
         <div class="intro-text">
           <div class="rotating-label">
-            @for (item of carouselSlides; track item.title; let i = $index) {
-              <span class="intro-label" [class.active]="i === currentSlide()" [attr.aria-hidden]="i !== currentSlide()">{{ item.title }}</span>
+            @for (item of carouselSlides.slice(currentSlide(), currentSlide() + 1); track item.title) {
+              <span class="intro-label" animate.enter="label-in">{{ item.title }}</span>
             }
           </div>
           <h1 class="intro-title">Reach more diners</h1>

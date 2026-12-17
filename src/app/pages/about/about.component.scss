@@ -171,8 +171,9 @@ $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .arriving { animation: slide-blend .75s ease-in-out; }
-  .departing { animation: slide-blend .75s ease-in-out reverse forwards; pointer-events: none; }
+  .photo-in { animation: slide-blend .75s ease-in-out; }
+  .photo-out { animation: slide-blend .75s ease-in-out reverse forwards; pointer-events: none; }
+  .arriving { animation: slide-blend .55s ease-out; }
 }
 @keyframes slide-blend { from { opacity: 0; } to { opacity: 1; } }
 .hero app-creative { width: 100%; }

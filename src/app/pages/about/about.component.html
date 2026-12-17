@@ -2,14 +2,16 @@
   <section class="hero" aria-label="Discover Itiyum" aria-roledescription="carousel">
     <div class="hero-stack">
     @for (slide of carouselSlides.slice(currentSlide(), currentSlide() + 1); track slide.ad?.id || slide.image) {
-      <div class="hero-frame" animate.enter="arriving" animate.leave="departing">
+      @if (!slide.isAd) {
+      <div class="hero-photo" animate.enter="photo-in" animate.leave="photo-out" [class.alternate]="currentSlide() % 2 === 1">
+        <img [src]="slide.image" alt="" fetchpriority="high" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = false" />
+      </div>
+      }
+      <div class="hero-frame" animate.enter="arriving">
       @if (slide.isAd && slide.ad) {
         <app-creative placement="homepage_banner" [ad]="slide.ad" [viewedAd]="slide.ad"
           (videoStarted)="!paused() && togglePlayback()"></app-creative>
       } @else {
-      <div class="hero-photo" [class.alternate]="currentSlide() % 2 === 1">
-        <img [src]="slide.image" alt="" fetchpriority="high" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = false" />
-      </div>
       <div class="hero-copy" [attr.aria-live]="paused() ? 'polite' : 'off'">
         <span class="kicker">{{ slide.label }}</span>
         <h1>{{ slide.title }}</h1>
