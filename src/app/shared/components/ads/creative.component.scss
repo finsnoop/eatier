@@ -49,3 +49,12 @@ p { font-size: clamp(12px, 3cqw, 16px); margin: 0; }
 }
 
 :host(.example) img { object-fit: cover; }
+
+article[data-placement="header_banner"] {
+  margin: 0 auto;
+  .unit, .unit::after { border-radius: 0; }
+  img:not(.artwork) { width: 30%; object-fit: cover; }
+  strong { font-size: clamp(13px, 3cqw, 36px); }
+  b { font-size: clamp(12px, 1.6cqw, 20px); }
+  span { font-size: clamp(9px, 1.2cqw, 13px); }
+}

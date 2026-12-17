@@ -1,6 +1,6 @@
 @if (space; as format) {
   <article [attr.data-placement]="placement" [style.aspect-ratio]="format.width + ' / ' + format.height"
-           [style.max-width.px]="format.width" [class.column]="format.width === 300"
+           [style.max-width.px]="placement === 'header_banner' ? null : format.width" [class.column]="format.width === 300"
            [class.tall]="format.height === 600" [class.wide]="format.height >= 200">
     <div class="unit">
       @if (ad.video_url) {

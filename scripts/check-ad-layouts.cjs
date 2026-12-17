@@ -44,14 +44,16 @@ async function verify(browser) {
       const frames = await page.locator('article[data-placement]:visible').evaluateAll(elements =>
         elements.map(el => {
           const rect = el.getBoundingClientRect();
-          return { key: el.dataset.placement, preview: !!el.closest('details'), w: rect.width, h: rect.height };
+          return { key: el.dataset.placement, preview: !!el.closest('details'), left: rect.left, w: rect.width, h: rect.height };
         })
       );
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), path + ' overflow');
-      for (const { key, preview, w, h } of frames) {
+      for (const { key, preview, w, h, left } of frames) {
         const [x, y] = sizes[key];
-        assert.ok(w > 0 && w <= x && Math.abs(h - w * y / x) < 0.05, key + ' ratio at ' + width);
-        if (width === 2100) assert.deepEqual([w, h], [x, y], key + ' full size');
+        const header = key === 'header_banner';
+        if (header && !preview) assert.deepEqual([left, w], [0, width], 'Full-width header');
+        assert.ok(w > 0 && (header || w <= x) && Math.abs(h - w * y / x) < 0.05, key + ' ratio at ' + width);
+        if (!header && width === 2100) assert.deepEqual([w, h], [x, y], key + ' full size');
         (preview ? samples : live).add(key);
       }
     }

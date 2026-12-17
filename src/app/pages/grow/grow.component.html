@@ -128,7 +128,7 @@
       <div>
         <span class="tag">Placements</span>
         <h2>Where your ads appear</h2>
-        <p>Choose one of {{ totalPlacements() }} placements per campaign. Sizes are shown at full width. Ads scale proportionally on smaller screens.</p>
+        <p>Choose one of {{ totalPlacements() }} placements per campaign. Sizes are artwork dimensions. Ads scale down to fit smaller screens. The header scales to the full page width.</p>
       </div>
       <label class="placement-filter">Find a placement
         <input type="search" placeholder="Page, position or size" [value]="placementQuery()" (input)="placementQuery.set($any($event.target).value)" />

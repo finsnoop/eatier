@@ -99,7 +99,7 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     position: 'header',
     pageLocation: 'any',
     label: 'Header Banner',
-    description: 'Displayed below the main navigation.',
+    description: 'Full width below the main navigation. The 728 x 90 artwork scales proportionally to the page width.',
     appearsOn: 'Above content on pages with site navigation',
     width: 728,
     height: 90,
