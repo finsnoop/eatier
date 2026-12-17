@@ -41,7 +41,7 @@
     display: block; min-height: 100svh; background: linear-gradient(165deg, #e6dccb, #f6f2eb 56%, #dce3e6);
     .account-top { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 5%; border-bottom: 1px solid #cfc5b6; }
     .account-top a { color: var(--yum-ink); text-underline-offset: 4px; }
-    .yum-wordmark { text-decoration: none; }
+    .account-top { padding-block: .65rem; }
     .auth-form-wrapper { padding: clamp(1rem, 4vh, 3rem) 4%; max-height: none; height: auto; overflow: visible; }
     .auth-form-container { max-width: 32rem; padding: 0; }
     &.register .auth-form-container { max-width: 46rem; }

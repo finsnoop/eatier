@@ -1637,3 +1637,7 @@ $nyt-dark-gray: #333333;
     }
   }
 }
+
+.navbar app-brand-logo.logo-image, app-brand-logo.auth-modal-logo {
+  width: auto; box-shadow: none; border-radius: 0;
+}

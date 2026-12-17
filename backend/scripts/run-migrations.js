@@ -8,7 +8,7 @@ const pool = new Pool({
   user: process.env.DB_USER || 'itiyum_user',
   host: process.env.DB_HOST || 'localhost',
   database: process.env.DB_NAME || 'itiyum_platform',
-  password: process.env.DB_PASSWORD || 'itiyum_secure_password_2024',
+  password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT || 5432,
 });
 
@@ -48,7 +48,8 @@ async function runMigrations() {
     
     // Step 3: Create admin user with proper password hash
     console.log('📋 Step 3: Creating admin user...');
-    const adminPassword = 'REDACTED';
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminPassword) throw new Error('ADMIN_PASSWORD is required to seed the admin account');
     const passwordHash = await bcrypt.hash(adminPassword, 10);
     
     // Get platform tenant ID
@@ -66,7 +67,6 @@ async function runMigrations() {
     
     console.log('✅ Admin user created');
     console.log('   Email: admin@itiyum.com');
-    console.log('   Password: REDACTED\n');
     
     // Step 4: Refresh materialized view
     console.log('📋 Step 4: Refreshing admin statistics...');

@@ -1,3 +1,4 @@
+import { BrandLogoComponent } from '../shared/brand-logo.component';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideAngularModule, Search, ShoppingCart, Bell, User as UserIcon, Key, UserPlus, Hand, LayoutDashboard, Settings, LogOut, MessageSquare, HelpCircle, Lock, Megaphone } from 'lucide-angular';
@@ -30,6 +31,7 @@ interface NavItem {
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.scss',
   imports: [
+    BrandLogoComponent,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,

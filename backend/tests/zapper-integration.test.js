@@ -22,7 +22,7 @@ const https = require('https');
 
 const BASE_URL = process.env.API_URL || 'http://localhost:5001';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@itiyum.com';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'REDACTED';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 let passed = 0;
 let failed = 0;
@@ -266,7 +266,7 @@ async function testWebhookSignatureVerification() {
       userMessage: 'Payment successful'
     };
 
-    const apiKey = process.env.ZAPPER_SITE_API_KEY || process.env.ZAPPER_MERCHANT_API_KEY || 'test-key';
+    const apiKey = process.env.ZAPPER_SITE_API_KEY || process.env.ZAPPER_MERCHANT_API_KEY;
     
     const input = [
       apiKey,

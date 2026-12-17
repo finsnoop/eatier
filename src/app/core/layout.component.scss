@@ -629,10 +629,8 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   .footer-brand {
     .footer-logo {
-      height: 60px;
-      width: auto;
-      object-fit: contain;
-      margin-bottom: 1rem;
+      --logo-height: 64px;
+      margin-bottom: .65rem;
     }
 
     .footer-desc {
@@ -1564,7 +1562,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 .navbar .navbar-actions .icon-btn { border-color: transparent; box-shadow: none; }
 @media (max-width: 768px) {
   .navbar:not(.scrolled) { padding: .45rem 0; }
-  .navbar-brand .yum-wordmark { font-size: clamp(1.48rem, 6vw, 1.85rem); }
+  .navbar-brand { --logo-height: clamp(38px, 11vw, 48px); }
 }
 
 .footer-ad-overlay:has(.empty-state) { margin-top: 0; }

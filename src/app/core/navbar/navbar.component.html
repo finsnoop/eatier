@@ -1,7 +1,7 @@
 <!-- ========== LAYER 1: LOGO CONTAINER - Fixed top-left, completely independent ========== -->
 <div class="logo-container">
   <a routerLink="/" class="logo-link" (click)="closeMenus()">
-    <img src="assets/images/itiyum-logo.jpeg" alt="Itiyum" class="logo-image" />
+    <app-brand-logo class="logo-image" />
   </a>
 </div>
 
@@ -219,7 +219,7 @@
 
       <!-- Modal Header -->
       <div class="auth-modal-header">
-        <img src="assets/images/itiyum-logo.jpeg" alt="Itiyum" class="auth-modal-logo" />
+        <app-brand-logo class="auth-modal-logo" />
         <h2 class="auth-modal-title">
           {{ authModalMode() === 'login' ? 'Welcome Back' : 'Create Account' }}
         </h2>

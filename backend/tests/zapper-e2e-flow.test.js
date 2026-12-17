@@ -12,7 +12,7 @@ const crypto = require('crypto');
 
 const BASE_URL = process.env.API_URL || 'http://localhost:3001';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@itiyum.com';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'REDACTED';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 let authToken = null;
 let testSessionId = null;
@@ -182,7 +182,7 @@ async function testVerifyEndpoint() {
 async function simulateWebhook() {
   console.log('📨 Step 6: Simulate Webhook (Signature Test)');
   
-  const apiKey = process.env.ZAPPER_SITE_API_KEY || process.env.ZAPPER_MERCHANT_API_KEY || 'test-key';
+  const apiKey = process.env.ZAPPER_SITE_API_KEY || process.env.ZAPPER_MERCHANT_API_KEY;
   
   const notification = {
     sessionId: testSessionId || 'test-session-123',

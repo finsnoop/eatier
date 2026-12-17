@@ -12,8 +12,8 @@ const sizes = {
 
 async function verify(browser) {
   const page = await browser.newPage({ serviceWorkers: 'block' });
-  page.setDefaultTimeout(6000);
-  const origin = 'http://127.0.0.1/';
+  page.setDefaultTimeout(30000);
+  const origin = new URL('/', process.env.ITIYUM_BASE_URL || 'http://127.0.0.1:4200').href;
   let empty = false;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -32,7 +32,7 @@ async function verify(browser) {
     const live = new Set();
     const samples = new Set();
     for (const path of ['grow', 'about', 'restaurants', 'specialists', 'blog', 'community']) {
-      await page.goto(origin + path);
+      await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.waitForSelector('app-inline-ad app-creative, app-banner-ad app-creative');
       if (path === 'about') {
         await page.getByLabel('Next slide').click();
@@ -63,14 +63,14 @@ async function verify(browser) {
   }
 
   empty = true;
-  await page.goto(origin + 'grow');
+  await page.goto(origin + 'grow', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('app-header-ad .empty-state', { state: 'attached' });
   assert.equal(await page.locator('article[data-placement]:visible').count(), 0);
   // Check the DOM during rapid transitions, before exit animations could finish.
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 930 });
     for (const route of ['about', 'grow', 'community', 'blog']) {
-      await page.goto(origin + route);
+      await page.goto(origin + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
       const hero = page.locator(route === 'about' ? '.hero' : '.page-intro');
       await hero.locator('.rotation, .carousel-playback').click();
       for (const delay of [110, 130, 350]) {

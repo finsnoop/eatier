@@ -835,13 +835,6 @@ body :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   }
 }
 
-.yum-wordmark {
-  font: 800 2rem/1.15 'Playfair Display', Georgia, serif;
-  letter-spacing: -.055em;
-  color: var(--yum-ink);
-}
-.yum-wordmark::after { content: '.'; color: var(--yum-spice); }
-
 // Editorial emphasis uses weight instead of slanted text.
 body :is(em, cite, address, blockquote, i, h1, h2, h3, h4, p, a, span, button, input, textarea, li) {
   font-style: normal !important;

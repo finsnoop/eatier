@@ -1,3 +1,4 @@
+import { BrandLogoComponent } from '../../shared/brand-logo.component';
 import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { Notification, NotificationService } from '../services/notification.service';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -12,7 +13,7 @@ import { UserRole } from '../../shared/models/user.model';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, FormsModule],
+  imports: [BrandLogoComponent, CommonModule, RouterLink, RouterLinkActive, FormsModule],
   templateUrl: './navbar.component.html',
   styleUrls: ['./navbar.component.scss']
 })
