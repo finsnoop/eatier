@@ -48,7 +48,7 @@
                 formControlName="layout"
               />
               <div class="option-content">
-                <span class="option-icon">{{ layout.preview }}</span>
+
                 <span class="option-label">{{ layout.label }}</span>
               </div>
             </label>
@@ -105,7 +105,7 @@
       <!-- Actions -->
       <div class="customization-actions">
         <button type="button" class="primary-btn" (click)="saveCustomization()">
-          💾 Save Customization
+          Save Customization
         </button>
         <button type="button" class="secondary-btn" (click)="generateQRCode()" [disabled]="isGenerating()">
           @if (isGenerating()) {

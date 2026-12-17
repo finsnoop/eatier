@@ -472,14 +472,14 @@ export class AdminAnalyticsComponent implements OnInit {
 
   getDonutColor(index: number): string {
     const colors = [
-      '#3b82f6', // blue
-      '#8b5cf6', // purple
-      '#ec4899', // pink
-      '#f59e0b', // amber
-      '#10b981', // emerald
-      '#06b6d4', // cyan
-      '#f97316', // orange
-      '#6366f1'  // indigo
+      '#415f77', // blue
+      '#785632', // purple
+      '#805539', // pink
+      '#785632', // amber
+      '#456478', // emerald
+      '#647d91', // cyan
+      '#415f77', // orange
+      '#647d91'  // indigo
     ];
     return colors[index % colors.length];
   }
@@ -537,20 +537,20 @@ export class AdminAnalyticsComponent implements OnInit {
   // Status color mapping
   getStatusColor(status: string): string {
     const colors: { [key: string]: string } = {
-      'pending': '#f59e0b',
-      'confirmed': '#10b981',
-      'cancelled': '#ef4444',
-      'completed': '#3b82f6',
-      'no_show': '#6b7280'
+      'pending': '#785632',
+      'confirmed': '#456478',
+      'cancelled': '#805539',
+      'completed': '#415f77',
+      'no_show': '#526271'
     };
-    return colors[status.toLowerCase()] || '#737373';
+    return colors[status.toLowerCase()] || '#526271';
   }
 
   // Business type color mapping
   getBusinessTypeColor(index: number): string {
     const colors = [
-      '#0284c7', '#7c3aed', '#db2777', '#ea580c',
-      '#059669', '#0891b2', '#4f46e5', '#be123c'
+      '#647d91', '#897050', '#897050', '#785632',
+      '#456478', '#647d91', '#647d91', '#897050'
     ];
     return colors[index % colors.length];
   }

@@ -4,23 +4,23 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans
 $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 $font-mono: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
 
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
 $orange-medium: rgba($orange, 0.15);
 
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 $radius-sm: 0.5rem;
 $radius-md: 0.75rem;
@@ -80,7 +80,7 @@ $space-2xl: 48px;
   .btn-primary {
     padding: 10px 20px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid $black;
     border-radius: $radius-md;
     font-size: 0.875rem;
@@ -142,7 +142,7 @@ $space-2xl: 48px;
   transition: all 0.25s;
 
   &:hover {
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 20px rgba(50, 72, 89, 0.06);
   }
 
   .stat-accent {
@@ -152,7 +152,7 @@ $space-2xl: 48px;
     &.total-accent { background: $orange; }
     &.active-accent { background: #50697b; }
     &.draft-accent { background: $orange; }
-    &.paused-accent { background: #9b470f; }
+    &.paused-accent { background: #785632; }
     &.spend-accent { background: #785a36; }
     &.impressions-accent { background: $orange; }
     &.clicks-accent { background: #50697b; }
@@ -178,7 +178,7 @@ $space-2xl: 48px;
 
       &.active-icon { background: rgba(#50697b, 0.1); color: #50697b; }
       &.draft-icon { background: $orange-light; color: $orange; }
-      &.paused-icon { background: rgba(#9b470f, 0.1); color: #92400e; }
+      &.paused-icon { background: rgba(#785632, 0.1); color: #785632; }
       &.spend-icon { background: rgba(#785a36, 0.1); color: #785a36; }
       &.impressions-icon { background: $orange-light; color: $orange; }
       &.clicks-icon { background: rgba(#50697b, 0.1); color: #50697b; }
@@ -392,7 +392,7 @@ $space-2xl: 48px;
 
     &.dot-draft { background: $orange; }
     &.dot-active { background: #50697b; }
-    &.dot-paused { background: #9b470f; }
+    &.dot-paused { background: #785632; }
     &.dot-completed { background: $color-text-muted; }
     &.dot-cancelled { background: #785a36; }
   }
@@ -410,9 +410,9 @@ $space-2xl: 48px;
   }
 
   &.status-paused {
-    background: rgba(#9b470f, 0.08);
-    color: #92400e;
-    border-color: rgba(#9b470f, 0.2);
+    background: rgba(#785632, 0.08);
+    color: #785632;
+    border-color: rgba(#785632, 0.2);
   }
 
   &.status-completed {
@@ -547,7 +547,7 @@ $space-2xl: 48px;
   .btn-primary {
     padding: 10px 24px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid $black;
     border-radius: $radius-md;
     font-size: 0.875rem;
@@ -609,7 +609,7 @@ $space-2xl: 48px;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -734,7 +734,7 @@ $space-2xl: 48px;
   .btn-primary {
     padding: 10px 20px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid $black;
     border-radius: $radius-md;
     font-size: 0.8125rem;
@@ -767,7 +767,7 @@ $space-2xl: 48px;
   .btn-success {
     padding: 10px 20px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid $black;
     border-radius: $radius-md;
     font-size: 0.8125rem;
@@ -803,7 +803,7 @@ $space-2xl: 48px;
   .btn-danger {
     padding: 10px 20px;
     background: #785a36;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid #785a36;
     border-radius: $radius-md;
     font-size: 0.8125rem;

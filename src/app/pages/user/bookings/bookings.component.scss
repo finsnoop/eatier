@@ -1,11 +1,11 @@
 @use 'sass:color';
 
-$black: #0F172A;
-$orange: #F97316;
-$border-color: #E2E8F0;
-$text-muted: #64748B;
-$bg-light: #F8FAFC;
-$white: #FFFFFF;
+$black: #344b5d;
+$orange: #415f77;
+$border-color: #dbd5ca;
+$text-muted: #526271;
+$bg-light: #f5f2ec;
+$white: #fffdf9;
 $font-serif: 'Playfair Display', Georgia, serif;
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -163,7 +163,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4rem 2rem;
   text-align: center;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
 
   p {
     font-family: $font-sans;
@@ -182,7 +182,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4rem 2rem;
   text-align: center;
   border: 1px dashed $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
 
   .empty-icon {
     color: $border-color;
@@ -217,12 +217,12 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 .booking-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 1.5rem;
   transition: box-shadow 0.2s ease;
 
   &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 4px 12px rgba(50, 72, 89, 0.05);
   }
 }
 
@@ -293,23 +293,23 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   white-space: nowrap;
 
   &.status-pending {
-    background: #FFF7ED;
-    color: #EA580C;
+    background: #f4ebdc;
+    color: #785632;
   }
 
   &.status-confirmed {
-    background: #F0FDF4;
-    color: #16A34A;
+    background: #e6edf0;
+    color: #456478;
   }
 
   &.status-completed {
-    background: #EFF6FF;
-    color: #2563EB;
+    background: #e6edf0;
+    color: #415f77;
   }
 
   &.status-cancelled {
-    background: #FEF2F2;
-    color: #DC2626;
+    background: #f4ebdc;
+    color: #805539;
   }
 
   &.status-no-show {
@@ -438,7 +438,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 1.25rem;
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   margin-top: 1.5rem;
 
   .pagination-info {
@@ -553,7 +553,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -564,12 +564,12 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 .modal {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   max-width: 500px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 16px 48px rgba(50, 72, 89, 0.1);
 
   .modal-header {
     display: flex;

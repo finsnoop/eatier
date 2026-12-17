@@ -2,21 +2,21 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -46,7 +46,7 @@ $radius-xl: 20px;
   padding: 6px 14px;
   background: $orange-light;
   color: $orange;
-  border-radius: 20px;
+  border-radius: 12px;
   font-family: $font-sans;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -54,7 +54,7 @@ $radius-xl: 20px;
 }
 
 .availability-management {
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 // ===================================
@@ -111,7 +111,7 @@ $radius-xl: 20px;
       align-items: center;
       gap: 8px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       padding: 10px 20px;
       border: 1px solid $black;
       border-radius: $radius-md;
@@ -135,7 +135,7 @@ $radius-xl: 20px;
         width: 16px;
         height: 16px;
         border: 2px solid rgba(255,255,255,0.3);
-        border-top-color: #fff;
+        border-top-color: #fffdf9;
         border-radius: 50%;
         animation: spin 0.6s linear infinite;
       }
@@ -180,7 +180,7 @@ $radius-xl: 20px;
     &.active {
       background: $bg-white;
       color: $color-text;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      box-shadow: 0 1px 3px rgba(50, 72, 89,0.08);
       font-weight: 600;
     }
   }
@@ -191,7 +191,6 @@ $radius-xl: 20px;
 // ===================================
 
 .tab-content {
-  animation: fadeIn 0.3s ease-out;
 
   .content-header {
     margin-bottom: 20px;
@@ -223,7 +222,7 @@ $radius-xl: 20px;
       align-items: center;
       gap: 6px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       padding: 8px 16px;
       border: 1px solid $black;
       border-radius: $radius-sm;
@@ -279,7 +278,7 @@ $radius-xl: 20px;
     align-items: center;
     gap: 6px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     padding: 10px 20px;
     border: 1px solid $black;
     border-radius: $radius-sm;
@@ -313,7 +312,7 @@ $radius-xl: 20px;
     transition: box-shadow 0.2s;
 
     &:hover {
-      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      box-shadow: 0 4px 20px rgba(50, 72, 89,0.06);
     }
 
     &.disabled {
@@ -359,7 +358,7 @@ $radius-xl: 20px;
             left: 0;
             right: 0;
             bottom: 0;
-            background: #CBD5E1;
+            background: #dbd5ca;
             transition: all 0.3s;
             border-radius: 26px;
 
@@ -373,7 +372,7 @@ $radius-xl: 20px;
               background: white;
               transition: all 0.3s;
               border-radius: 50%;
-              box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+              box-shadow: 0 1px 3px rgba(50, 72, 89,0.15);
             }
           }
         }
@@ -445,7 +444,7 @@ $radius-xl: 20px;
 
         &:hover {
           background: $bg-white;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+          box-shadow: 0 2px 8px rgba(50, 72, 89,0.04);
         }
 
         &.unavailable {
@@ -470,7 +469,7 @@ $radius-xl: 20px;
             &:focus {
               outline: none;
               border-color: $black;
-              box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+              box-shadow: 0 0 0 3px rgba(50, 72, 89, 0.08);
             }
           }
 
@@ -511,15 +510,15 @@ $radius-xl: 20px;
           }
 
           .toggle-availability-btn:not(.available):hover {
-            background: rgba(239,68,68,0.08);
-            border-color: #EF4444;
-            color: #EF4444;
+            background: rgba(129, 91, 49,0.08);
+            border-color: #805539;
+            color: #805539;
           }
 
           .remove-slot-btn:hover {
-            background: rgba(239,68,68,0.08);
-            border-color: #EF4444;
-            color: #EF4444;
+            background: rgba(129, 91, 49,0.08);
+            border-color: #805539;
+            color: #805539;
           }
         }
       }
@@ -533,7 +532,7 @@ $radius-xl: 20px;
       p {
         font-family: $font-sans;
         font-size: 0.875rem;
-        font-style: italic;
+        font-style: normal;
         margin: 0;
       }
     }
@@ -560,11 +559,11 @@ $radius-xl: 20px;
     align-items: center;
 
     &:hover {
-      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      box-shadow: 0 4px 20px rgba(50, 72, 89,0.06);
     }
 
     &.type-unavailable {
-      border-left: 4px solid #EF4444;
+      border-left: 4px solid #805539;
     }
 
     &.type-special_hours {
@@ -572,7 +571,7 @@ $radius-xl: 20px;
     }
 
     &.type-holiday {
-      border-left: 4px solid #22C55E;
+      border-left: 4px solid #456478;
     }
 
     .date-info {
@@ -583,7 +582,7 @@ $radius-xl: 20px;
 
       .date-display {
         background: $black;
-        color: #fff;
+        color: #fffdf9;
         border-radius: $radius-md;
         padding: 12px;
         text-align: center;
@@ -639,13 +638,13 @@ $radius-xl: 20px;
             font-size: 0.6875rem;
             font-weight: 600;
             padding: 2px 10px;
-            border-radius: 20px;
+            border-radius: 12px;
             text-transform: uppercase;
             letter-spacing: 0.3px;
 
             &.type-unavailable {
-              background: rgba(239,68,68,0.08);
-              color: #EF4444;
+              background: rgba(129, 91, 49,0.08);
+              color: #805539;
             }
 
             &.type-special_hours {
@@ -654,8 +653,8 @@ $radius-xl: 20px;
             }
 
             &.type-holiday {
-              background: rgba(34,197,94,0.08);
-              color: #22C55E;
+              background: rgba(50, 72, 89,0.08);
+              color: #456478;
             }
           }
 
@@ -677,7 +676,7 @@ $radius-xl: 20px;
             background: $orange-light;
             color: $orange;
             padding: 2px 10px;
-            border-radius: 20px;
+            border-radius: 12px;
           }
         }
       }
@@ -708,9 +707,9 @@ $radius-xl: 20px;
         }
 
         &.delete:hover {
-          background: rgba(239,68,68,0.08);
-          border-color: #EF4444;
-          color: #EF4444;
+          background: rgba(129, 91, 49,0.08);
+          border-color: #805539;
+          color: #805539;
         }
       }
     }
@@ -737,7 +736,7 @@ $radius-xl: 20px;
     align-items: center;
 
     &:hover {
-      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      box-shadow: 0 4px 20px rgba(50, 72, 89,0.06);
     }
 
     &.disabled {
@@ -789,7 +788,7 @@ $radius-xl: 20px;
             left: 0;
             right: 0;
             bottom: 0;
-            background: #CBD5E1;
+            background: #dbd5ca;
             transition: all 0.3s;
             border-radius: 22px;
 
@@ -803,7 +802,7 @@ $radius-xl: 20px;
               background: white;
               transition: all 0.3s;
               border-radius: 50%;
-              box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+              box-shadow: 0 1px 3px rgba(50, 72, 89,0.15);
             }
           }
         }
@@ -820,7 +819,7 @@ $radius-xl: 20px;
           background: $bg-muted;
           color: $color-text-secondary;
           padding: 2px 10px;
-          border-radius: 20px;
+          border-radius: 12px;
         }
 
         .rule-value {
@@ -830,7 +829,7 @@ $radius-xl: 20px;
           background: $orange-light;
           color: $orange;
           padding: 2px 10px;
-          border-radius: 20px;
+          border-radius: 12px;
         }
       }
     }
@@ -860,9 +859,9 @@ $radius-xl: 20px;
         }
 
         &.delete:hover {
-          background: rgba(239,68,68,0.08);
-          border-color: #EF4444;
-          color: #EF4444;
+          background: rgba(129, 91, 49,0.08);
+          border-color: #805539;
+          color: #805539;
         }
       }
     }
@@ -977,10 +976,10 @@ $radius-xl: 20px;
 
         &.today {
           background: $black;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+          box-shadow: 0 2px 8px rgba(50, 72, 89,0.15);
 
           .day-number {
-            color: #fff;
+            color: #fffdf9;
             font-weight: 700;
           }
         }
@@ -999,15 +998,15 @@ $radius-xl: 20px;
         }
 
         &.unavailable {
-          background: rgba(239,68,68,0.06);
+          background: rgba(129, 91, 49,0.06);
           border: 1px solid transparent;
 
           .day-number {
-            color: rgba(239,68,68,0.7);
+            color: rgba(129, 91, 49,0.7);
           }
 
           &:hover {
-            border-color: rgba(239,68,68,0.4);
+            border-color: rgba(129, 91, 49,0.4);
           }
         }
 
@@ -1020,20 +1019,20 @@ $radius-xl: 20px;
           }
 
           &.type-unavailable {
-            background: rgba(239,68,68,0.08);
-            border-color: #EF4444;
+            background: rgba(129, 91, 49,0.08);
+            border-color: #805539;
 
             .day-number {
-              color: #EF4444;
+              color: #805539;
             }
           }
 
           &.type-holiday {
-            background: rgba(34,197,94,0.08);
-            border-color: #22C55E;
+            background: rgba(50, 72, 89,0.08);
+            border-color: #456478;
 
             .day-number {
-              color: #22C55E;
+              color: #456478;
             }
           }
         }
@@ -1066,8 +1065,8 @@ $radius-xl: 20px;
         }
 
         &.unavailable {
-          background: rgba(239,68,68,0.06);
-          border: 1px solid rgba(239,68,68,0.4);
+          background: rgba(129, 91, 49,0.06);
+          border: 1px solid rgba(129, 91, 49,0.4);
         }
 
         &.special {
@@ -1096,19 +1095,18 @@ $radius-xl: 20px;
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 16px;
-  animation: fadeIn 0.2s ease-out;
 
   .modal-content {
     background: $bg-white;
     border: 1px solid $border-color;
     border-radius: $radius-xl;
-    box-shadow: 0 20px 40px rgba(0,0,0,0.12);
+    box-shadow: 0 20px 40px rgba(50, 72, 89,0.12);
     width: 100%;
     max-width: 500px;
     max-height: 90vh;
@@ -1184,7 +1182,7 @@ $radius-xl: 20px;
             outline: none;
             background: $bg-white;
             border-color: $black;
-            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+            box-shadow: 0 0 0 3px rgba(50, 72, 89, 0.08);
           }
 
           &::placeholder {
@@ -1243,7 +1241,7 @@ $radius-xl: 20px;
           align-items: center;
           gap: 6px;
           background: $black;
-          color: #fff;
+          color: #fffdf9;
           padding: 10px 20px;
           border: 1px solid $black;
           border-radius: $radius-sm;

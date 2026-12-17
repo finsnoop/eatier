@@ -131,8 +131,8 @@ export class UserProfileComponent implements OnInit {
             createdAt: profileData.createdAt ? new Date(profileData.createdAt) : new Date(),
             updatedAt: profileData.updatedAt ? new Date(profileData.updatedAt) : new Date(),
             businessCardCustomization: {
-              primaryColor: '#667eea',
-              secondaryColor: '#764ba2',
+              primaryColor: '#415f77',
+              secondaryColor: '#648299',
               layout: 'professional',
               includeQR: true,
               includeContact: true,

@@ -2,21 +2,21 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -38,7 +38,7 @@ $radius-xl: 20px;
   padding: 32px clamp(16px, 3vw, 48px);
   min-height: 100vh;
   background: $bg-white;
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 // ===================================
@@ -94,7 +94,7 @@ $radius-xl: 20px;
       align-items: center;
       gap: 8px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       padding: 10px 20px;
       border: 1px solid $black;
       border-radius: $radius-md;
@@ -120,8 +120,8 @@ $radius-xl: 20px;
   margin-bottom: 24px;
   padding: 16px 24px;
   background: $bg-white;
-  border: 1px solid #FECACA;
-  border-left: 4px solid #EF4444;
+  border: 1px solid #d7bd96;
+  border-left: 4px solid #805539;
   border-radius: $radius-md;
   display: flex;
   align-items: center;
@@ -129,7 +129,7 @@ $radius-xl: 20px;
 
   .error-icon {
     flex-shrink: 0;
-    color: #EF4444;
+    color: #805539;
   }
 
   .error-content {
@@ -202,7 +202,7 @@ $radius-xl: 20px;
     transition: box-shadow 0.2s;
 
     &:hover {
-      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      box-shadow: 0 4px 20px rgba(50, 72, 89,0.06);
     }
 
     .stat-icon {
@@ -411,7 +411,7 @@ $radius-xl: 20px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #fff;
+      color: #fffdf9;
       background: $black;
       padding: 4px 8px;
       border-radius: 4px;
@@ -440,7 +440,7 @@ $radius-xl: 20px;
 
       &:hover {
         background: $black;
-        color: #fff;
+        color: #fffdf9;
         border-style: solid;
         border-color: $black;
       }
@@ -832,7 +832,7 @@ $radius-xl: 20px;
   gap: 12px;
   text-align: center;
 
-  .error-icon { color: #EF4444; }
+  .error-icon { color: #805539; }
 
   p {
     font-size: 0.875rem;
@@ -891,7 +891,7 @@ $radius-xl: 20px;
     align-items: center;
     gap: 6px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     padding: 10px 24px;
     border: 1px solid $black;
     border-radius: $radius-md;

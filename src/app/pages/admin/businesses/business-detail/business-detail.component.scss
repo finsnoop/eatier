@@ -1,18 +1,18 @@
 @use 'sass:color';
 
 // NYT Editorial Design Variables
-$font-serif: 'Noto Serif', Georgia, serif;
-$font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
-$color-black: #000;
-$color-white: #fff;
-$color-dark-gray: #333;
-$color-medium-gray: #666;
-$color-light-gray: #999;
-$color-border: #e0e0e0;
-$color-bg-light: #f7f7f7;
-$color-success: #2e7d32;
-$color-warning: #f57c00;
-$color-danger: #c62828;
+$font-serif: 'Playfair Display', Georgia, serif;
+$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+$color-black: #344b5d;
+$color-white: #fffdf9;
+$color-dark-gray: #344b5d;
+$color-medium-gray: #526271;
+$color-light-gray: #526271;
+$color-border: #dbd5ca;
+$color-bg-light: #f5f2ec;
+$color-success: #456478;
+$color-warning: #785632;
+$color-danger: #805539;
 $border-thin: 1px solid $color-border;
 $border-medium: 2px solid $color-black;
 

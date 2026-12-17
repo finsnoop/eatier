@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../shared/avatar-initials';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -540,12 +541,11 @@ export class UserSocialComponent implements OnInit {
   }
 
   getActorAvatarUrl(name: string): string {
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50`;
+    return avatarInitials(name);
   }
 
   getUserAvatarUrl(user: UserToFollow): string {
-    const seed = user.id || `${user.first_name || ''}${user.last_name || ''}`;
-    return this.getActorAvatarUrl(seed);
+    return avatarInitials(this.getUserFullName(user));
   }
 
   getUserFullName(user: UserToFollow): string {

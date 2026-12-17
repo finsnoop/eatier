@@ -4,16 +4,16 @@
 // ===================================
 
 // Design Variables
-$color-black: #121212;
-$color-dark-gray: #333333;
-$color-medium-gray: #666666;
-$color-light-gray: #999999;
-$color-border: #e0e0e0;
-$color-bg-light: #f7f7f7;
-$color-white: #ffffff;
+$color-black: #344b5d;
+$color-dark-gray: #344b5d;
+$color-medium-gray: #526271;
+$color-light-gray: #526271;
+$color-border: #dbd5ca;
+$color-bg-light: #f5f2ec;
+$color-white: #fffdf9;
 
-$font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
-$font-sans: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
 $border-thin: 1px solid $color-border;
 $border-medium: 2px solid $color-black;
@@ -527,7 +527,7 @@ $border-medium: 2px solid $color-black;
             }
 
             &.delete:hover {
-              color: #c00;
+              color: #805539;
             }
           }
         }
@@ -586,7 +586,7 @@ $border-medium: 2px solid $color-black;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(50, 72, 89, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -667,7 +667,7 @@ $border-medium: 2px solid $color-black;
             margin-bottom: 0.375rem;
 
             .required {
-              color: #c00;
+              color: #805539;
             }
           }
 
@@ -841,7 +841,7 @@ $border-medium: 2px solid $color-black;
                   transition: color 0.15s ease;
 
                   &:hover {
-                    color: #c00;
+                    color: #805539;
                   }
                 }
               }
@@ -1120,8 +1120,8 @@ $border-medium: 2px solid $color-black;
           }
 
           &.danger {
-            border-color: #c00;
-            color: #c00;
+            border-color: #805539;
+            color: #805539;
           }
         }
 
@@ -1145,7 +1145,7 @@ $border-medium: 2px solid $color-black;
           line-height: 1.5;
 
           &.danger {
-            color: #c00;
+            color: #805539;
             font-weight: 600;
           }
         }

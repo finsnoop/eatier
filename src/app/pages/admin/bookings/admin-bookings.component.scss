@@ -1,17 +1,17 @@
 // NYT Editorial Design Variables
-$font-serif: 'Noto Serif', Georgia, serif;
-$font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
-$color-black: #000;
-$color-white: #fff;
-$color-dark-gray: #333;
-$color-medium-gray: #666;
-$color-light-gray: #999;
-$color-border: #e0e0e0;
-$color-bg-light: #f7f7f7;
-$color-success: #2e7d32;
-$color-warning: #f57c00;
-$color-danger: #c62828;
-$color-info: #1565c0;
+$font-serif: 'Playfair Display', Georgia, serif;
+$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+$color-black: #344b5d;
+$color-white: #fffdf9;
+$color-dark-gray: #344b5d;
+$color-medium-gray: #526271;
+$color-light-gray: #526271;
+$color-border: #dbd5ca;
+$color-bg-light: #f5f2ec;
+$color-success: #456478;
+$color-warning: #785632;
+$color-danger: #805539;
+$color-info: #415f77;
 $border-thin: 1px solid $color-border;
 $border-medium: 2px solid $color-black;
 
@@ -869,13 +869,13 @@ $border-medium: 2px solid $color-black;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(50, 72, 89, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
-  animation: fadeIn 0.15s ease;
+
 }
 
 @keyframes fadeIn {
@@ -894,7 +894,6 @@ $border-medium: 2px solid $color-black;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  animation: slideUp 0.2s ease;
 
   &.details-modal {
     max-width: 700px;
@@ -1180,10 +1179,10 @@ $border-medium: 2px solid $color-black;
       content: 'Swipe to see more →';
       display: block;
       padding: 0.5rem 1rem;
-      background: #f5f5f5;
-      border-bottom: 1px solid #e5e5e5;
+      background: #f5f2ec;
+      border-bottom: 1px solid #dbd5ca;
       font-size: 0.75rem;
-      color: #737373;
+      color: #526271;
       text-align: center;
     }
 

@@ -96,19 +96,19 @@
         </div>
         <div class="bookings-grid">
           <div class="booking-stat">
-            <span class="bs-value" style="color: #2471a3">{{ formatNumber(data()!.bookings.confirmed) }}</span>
+            <span class="bs-value" style="color: #415f77">{{ formatNumber(data()!.bookings.confirmed) }}</span>
             <span class="bs-label">Confirmed</span>
           </div>
           <div class="booking-stat">
-            <span class="bs-value" style="color: #10b981">{{ formatNumber(data()!.bookings.completed) }}</span>
+            <span class="bs-value" style="color: #456478">{{ formatNumber(data()!.bookings.completed) }}</span>
             <span class="bs-label">Completed</span>
           </div>
           <div class="booking-stat">
-            <span class="bs-value" style="color: #c0392b">{{ formatNumber(data()!.bookings.cancelled) }}</span>
+            <span class="bs-value" style="color: #805539">{{ formatNumber(data()!.bookings.cancelled) }}</span>
             <span class="bs-label">Cancelled</span>
           </div>
           <div class="booking-stat">
-            <span class="bs-value" style="color: #d97706">{{ data()!.bookings.avgPartySize }}</span>
+            <span class="bs-value" style="color: #785632">{{ data()!.bookings.avgPartySize }}</span>
             <span class="bs-label">Avg Party</span>
           </div>
         </div>
@@ -224,7 +224,7 @@
           @for (c of insights()!.demographics.topCountries; track c.country) {
             <div class="demo-row">
               <span class="demo-label">{{ c.country }}</span>
-              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="(c.count / insights()!.demographics.topCountries[0].count) * 100" style="background: #89C4D9"></div></div>
+              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="(c.count / insights()!.demographics.topCountries[0].count) * 100" style="background: #b1c6d1"></div></div>
               <span class="demo-num">{{ formatNumber(c.count) }}</span>
             </div>
           }
@@ -237,7 +237,7 @@
           @for (d of insights()!.demographics.deviceTypes; track d.type) {
             <div class="demo-row">
               <span class="demo-label">{{ d.type }}</span>
-              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="d.percentage" style="background: #8FC9A3"></div></div>
+              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="d.percentage" style="background: #b1c6d1"></div></div>
               <span class="demo-num">{{ d.percentage }}%</span>
             </div>
           }
@@ -250,7 +250,7 @@
           @for (s of insights()!.demographics.referralSources; track s.source) {
             <div class="demo-row">
               <span class="demo-label">{{ s.source }}</span>
-              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="(s.count / insights()!.demographics.referralSources[0].count) * 100" style="background: #FFB88C"></div></div>
+              <div class="demo-bar-bg"><div class="demo-bar-fill" [style.width.%]="(s.count / insights()!.demographics.referralSources[0].count) * 100" style="background: #d7bd96"></div></div>
               <span class="demo-num">{{ formatNumber(s.count) }}</span>
             </div>
           }
@@ -268,8 +268,8 @@
         <span class="section-badge">vs previous period</span>
       </div>
       <div class="growth-grid three-col">
-        <div class="growth-card" style="--accent: #89C4D9">
-          <div class="gc-icon" style="background: rgba(137,196,217,0.12); color: #3F8DB0">
+        <div class="growth-card" style="--accent: #b1c6d1">
+          <div class="gc-icon" style="background: rgba(137,196,217,0.12); color: #415f77">
             <lucide-icon [img]="Eye" [size]="20"></lucide-icon>
           </div>
           <h4>Views Growth</h4>
@@ -277,8 +277,8 @@
             {{ formatPercentage(insights()!.growth.viewsGrowth) }}
           </span>
         </div>
-        <div class="growth-card" style="--accent: #8FC9A3">
-          <div class="gc-icon" style="background: rgba(143,201,163,0.12); color: #4A9E65">
+        <div class="growth-card" style="--accent: #b1c6d1">
+          <div class="gc-icon" style="background: rgba(143,201,163,0.12); color: #456478">
             <lucide-icon [img]="Activity" [size]="20"></lucide-icon>
           </div>
           <h4>Engagement Growth</h4>
@@ -286,8 +286,8 @@
             {{ formatPercentage(insights()!.growth.engagementGrowth) }}
           </span>
         </div>
-        <div class="growth-card" style="--accent: #F0B5BA">
-          <div class="gc-icon" style="background: rgba(240,181,186,0.12); color: #C77A82">
+        <div class="growth-card" style="--accent: #d7bd96">
+          <div class="gc-icon" style="background: rgba(240,181,186,0.12); color: #805539">
             <lucide-icon [img]="User" [size]="20"></lucide-icon>
           </div>
           <h4>Customer Growth</h4>
@@ -310,7 +310,7 @@
         <div class="trend-chart">
           @for (day of data()!.dailyData; track day.date) {
             <div class="trend-col" [title]="day.date + ': ' + day.views + ' views'">
-              <div class="trend-bar" [style.height.%]="(day.views / getMaxViews(data()!.dailyData)) * 100" style="background: linear-gradient(180deg, #000000, #A8D8EA)"></div>
+              <div class="trend-bar" [style.height.%]="(day.views / getMaxViews(data()!.dailyData)) * 100" style="background: linear-gradient(180deg, #344b5d, #b1c6d1)"></div>
             </div>
           }
         </div>

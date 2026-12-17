@@ -11,7 +11,7 @@
     <!-- Stats Cards -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon">🏪</div>
+
         <div class="stat-content">
           <div class="stat-value">{{ businessStats().total }}</div>
           <div class="stat-label">Total Businesses</div>
@@ -19,7 +19,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">✅</div>
+
         <div class="stat-content">
           <div class="stat-value">{{ businessStats().active }}</div>
           <div class="stat-label">Active</div>
@@ -43,7 +43,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">📅</div>
+
         <div class="stat-content">
           <div class="stat-value">{{ businessStats().totalBookings }}</div>
           <div class="stat-label">Total Bookings</div>
@@ -204,7 +204,7 @@
       </div>
     } @else if (filteredBusinesses().length === 0) {
       <div class="empty-state">
-        <div class="empty-icon">🏪</div>
+
         <h3>No businesses found</h3>
         @if (hasActiveFilters()) {
           <p>Try adjusting your filters or search terms.</p>
@@ -628,7 +628,7 @@
 
         <div class="modal-body">
           <div class="delete-warning">
-            <div class="warning-icon">⚠️</div>
+
             <div class="warning-content">
               <h4>Are you sure you want to delete this business?</h4>
               <p><strong>{{ selectedBusiness()!.name }}</strong></p>

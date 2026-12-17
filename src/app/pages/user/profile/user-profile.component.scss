@@ -2,17 +2,17 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
-$black: #0F172A;
-$border-color: #E2E8F0;
-$white: #FFFFFF;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
-$text-muted: #64748B;
-$text-secondary: #475569;
+$orange: #415f77;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$white: #fffdf9;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
+$text-muted: #526271;
+$text-secondary: #526271;
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-xl: 20px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -27,7 +27,7 @@ $radius-xl: 20px;
   padding: 48px 24px;
   background: $bg-white;
   min-height: 100vh;
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 .section-inner {
@@ -90,15 +90,15 @@ $radius-xl: 20px;
   margin-bottom: 24px;
 
   &.success {
-    background: #F0FDF4;
-    color: #16A34A;
-    border: 1px solid #BBF7D0;
+    background: #e6edf0;
+    color: #456478;
+    border: 1px solid #b1c6d1;
   }
 
   &.error {
-    background: #FEF2F2;
-    color: #DC2626;
-    border: 1px solid #FECACA;
+    background: #f4ebdc;
+    color: #805539;
+    border: 1px solid #d7bd96;
   }
 }
 
@@ -229,11 +229,11 @@ $radius-xl: 20px;
     }
 
     &.error {
-      border-color: #DC2626;
+      border-color: #805539;
     }
 
     &::placeholder {
-      color: #94A3B8;
+      color: #526271;
     }
   }
 
@@ -244,7 +244,7 @@ $radius-xl: 20px;
 
   .field-error {
     display: block;
-    color: #DC2626;
+    color: #805539;
     font-size: 12px;
     margin-top: 4px;
   }
@@ -264,7 +264,7 @@ $radius-xl: 20px;
   margin-top: 4px;
 
   &.warning {
-    color: #DC2626;
+    color: #805539;
     font-weight: 600;
   }
 }
@@ -340,8 +340,8 @@ $radius-xl: 20px;
   padding: 0;
 
   &:hover {
-    background: #FEE2E2;
-    color: #DC2626;
+    background: #f4ebdc;
+    color: #805539;
   }
 }
 
@@ -421,7 +421,7 @@ $radius-xl: 20px;
   transition: background 0.15s ease;
 
   &:hover {
-    background: #DC2626;
+    background: #805539;
   }
 }
 

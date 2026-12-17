@@ -1,7 +1,8 @@
+import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown } from 'lucide-angular';
+import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 
@@ -10,7 +11,7 @@ import { NotificationService } from '../../../core/services/notification.service
   standalone: true,
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule]
+  imports: [BrandLogoComponent, CommonModule, RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule]
 })
 export class DashboardComponent implements OnInit {
   private authService = inject(AuthService);
@@ -35,6 +36,13 @@ export class DashboardComponent implements OnInit {
 
   // State
   mobileMenuOpen = signal(false);
+  compact = signal(false);
+  readonly Menu = Menu;
+  readonly X = X;
+  readonly PanelLeft = PanelLeft;
+  readonly CircleHelp = CircleHelp;
+  readonly MessageSquare = MessageSquare;
+  readonly ShoppingBag = ShoppingBag;
   currentUser = this.authService.currentUser;
   unreadCount = this.notificationService.unreadCount;
 

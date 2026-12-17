@@ -1,11 +1,11 @@
 @use 'sass:color';
 
-$black: #0F172A;
-$orange: #F97316;
-$border-color: #E2E8F0;
-$text-muted: #64748B;
-$bg-light: #F8FAFC;
-$white: #FFFFFF;
+$black: #344b5d;
+$orange: #415f77;
+$border-color: #dbd5ca;
+$text-muted: #526271;
+$bg-light: #f5f2ec;
+$white: #fffdf9;
 $font-serif: 'Playfair Display', Georgia, serif;
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -77,7 +77,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4rem 2rem;
   text-align: center;
   border: 1px dashed $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
 
   .empty-icon {
     color: $border-color;
@@ -110,12 +110,12 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 .promo-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   overflow: hidden;
   transition: box-shadow 0.2s ease;
 
   &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 4px 12px rgba(50, 72, 89, 0.05);
   }
 }
 
@@ -156,7 +156,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     &.urgent {
-      color: #DC2626;
+      color: #805539;
     }
 
     &.expired {
@@ -272,8 +272,8 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       }
 
       &.copied {
-        background: #16A34A;
-        border-color: #16A34A;
+        background: #456478;
+        border-color: #456478;
       }
     }
   }
@@ -281,7 +281,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
 .how-it-works {
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 2rem;
 
   h2 {

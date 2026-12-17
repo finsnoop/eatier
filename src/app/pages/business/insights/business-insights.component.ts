@@ -77,12 +77,12 @@ export class BusinessInsightsComponent implements OnInit, OnDestroy {
     const i = this.insights();
     if (!i) return [];
     return [
-      { value: this.formatNumber(i.metrics.totalViews), label: 'Total Views', icon: this.Eye, growth: i.growth.viewsGrowth, accent: '#89C4D9' },
-      { value: this.formatNumber(i.metrics.uniqueVisitors), label: 'Unique Visitors', icon: this.User, growth: i.growth.customerGrowth, accent: '#8FC9A3' },
-      { value: this.formatNumber(i.metrics.menuViews), label: 'Menu Views', icon: this.UtensilsCrossed, growth: null, accent: '#000000' },
-      { value: this.formatNumber(i.metrics.contactClicks), label: 'Contact Clicks', icon: this.Phone, growth: null, accent: '#F0B5BA' },
-      { value: this.formatNumber(i.metrics.qrScans), label: 'QR Scans', icon: this.QrCode, growth: null, accent: '#000000' },
-      { value: this.formatNumber(i.metrics.shareCount), label: 'Shares', icon: this.Share2, growth: null, accent: '#A8D8EA' },
+      { value: this.formatNumber(i.metrics.totalViews), label: 'Total Views', icon: this.Eye, growth: i.growth.viewsGrowth, accent: '#b1c6d1' },
+      { value: this.formatNumber(i.metrics.uniqueVisitors), label: 'Unique Visitors', icon: this.User, growth: i.growth.customerGrowth, accent: '#b1c6d1' },
+      { value: this.formatNumber(i.metrics.menuViews), label: 'Menu Views', icon: this.UtensilsCrossed, growth: null, accent: '#344b5d' },
+      { value: this.formatNumber(i.metrics.contactClicks), label: 'Contact Clicks', icon: this.Phone, growth: null, accent: '#d7bd96' },
+      { value: this.formatNumber(i.metrics.qrScans), label: 'QR Scans', icon: this.QrCode, growth: null, accent: '#344b5d' },
+      { value: this.formatNumber(i.metrics.shareCount), label: 'Shares', icon: this.Share2, growth: null, accent: '#b1c6d1' },
     ];
   });
 

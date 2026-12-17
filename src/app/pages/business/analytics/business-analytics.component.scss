@@ -2,22 +2,22 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
-$color-error: #DC2626;
-$color-success: #16A34A;
+$orange: #415f77;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
+$color-error: #805539;
+$color-success: #456478;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -36,7 +36,7 @@ $radius-xl: 20px;
 .section {
   background: $bg-white;
   min-height: 100vh;
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 .section-inner {
@@ -127,7 +127,7 @@ $radius-xl: 20px;
       gap: 8px;
       padding: 10px 24px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border: 1px solid $black;
       border-radius: $radius-md;
       font-family: $font-sans;
@@ -165,7 +165,7 @@ $radius-xl: 20px;
   padding: 24px;
   transition: box-shadow 0.2s;
 
-  &:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  &:hover { box-shadow: 0 4px 20px rgba(50, 72, 89,0.06); }
 
   .stat-header {
     display: flex;
@@ -240,7 +240,7 @@ $radius-xl: 20px;
     width: 44px;
     height: 44px;
     border-radius: $radius-md;
-    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background: linear-gradient(90deg, #f5f2ec 25%, #dbd5ca 50%, #f5f2ec 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
   }
@@ -251,7 +251,7 @@ $radius-xl: 20px;
     .skeleton-line {
       height: 12px;
       border-radius: 6px;
-      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background: linear-gradient(90deg, #f5f2ec 25%, #dbd5ca 50%, #f5f2ec 75%);
       background-size: 200% 100%;
       animation: shimmer 1.5s infinite;
       margin-bottom: 8px;
@@ -295,7 +295,7 @@ $radius-xl: 20px;
     gap: 8px;
     padding: 10px 24px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: 1px solid $black;
     border-radius: $radius-md;
     font-family: $font-sans;
@@ -330,7 +330,7 @@ $radius-xl: 20px;
   padding: 24px;
   transition: box-shadow 0.2s;
 
-  &:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  &:hover { box-shadow: 0 4px 20px rgba(50, 72, 89,0.06); }
 
   .card-header {
     margin-bottom: 12px;
@@ -519,7 +519,7 @@ $radius-xl: 20px;
     &.rank-1 { background: rgba($orange, 0.15); color: $orange; }
     &.rank-2 { background: rgba($color-text-muted, 0.15); color: $color-text-secondary; }
     &.rank-3 { background: rgba($color-text-muted, 0.1); color: $color-text-muted; }
-    &:not(.rank-1):not(.rank-2):not(.rank-3) { background: rgba(0, 0, 0, 0.04); color: $color-text-muted; }
+    &:not(.rank-1):not(.rank-2):not(.rank-3) { background: rgba(50, 72, 89, 0.04); color: $color-text-muted; }
   }
 
   .item-info {
@@ -740,7 +740,7 @@ $radius-xl: 20px;
 
   &:hover {
     border-color: $black;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    box-shadow: 0 4px 16px rgba(50, 72, 89,0.06);
 
     h3 { color: $black; }
   }

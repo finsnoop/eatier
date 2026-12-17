@@ -2,23 +2,23 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
-$color-error: #DC2626;
-$color-success: #16A34A;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
+$color-error: #805539;
+$color-success: #456478;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -32,7 +32,7 @@ $radius-xl: 20px;
 .section {
   background: $bg-white;
   min-height: 100vh;
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 .section-inner {
@@ -198,7 +198,7 @@ $radius-xl: 20px;
       &.active {
         background: $black;
         border-color: $black;
-        color: #fff;
+        color: #fffdf9;
       }
 
       .btn-icon { flex-shrink: 0; }
@@ -206,7 +206,7 @@ $radius-xl: 20px;
 
     .filter-badge {
       background: $orange;
-      color: #fff;
+      color: #fffdf9;
       font-size: 0.625rem;
       font-weight: 700;
       padding: 2px 6px;
@@ -322,7 +322,7 @@ $radius-xl: 20px;
       transition: box-shadow 0.2s;
       cursor: pointer;
 
-      &:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+      &:hover { box-shadow: 0 4px 20px rgba(50, 72, 89,0.06); }
 
       .collection-cover {
         height: 120px;
@@ -337,7 +337,7 @@ $radius-xl: 20px;
       }
 
       &:hover .collection-cover img {
-        transform: scale(1.05);
+
       }
 
       .collection-info {
@@ -507,7 +507,7 @@ $radius-xl: 20px;
 
     .btn-primary {
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border: 1px solid $black;
 
       &:hover {
@@ -560,7 +560,7 @@ $radius-xl: 20px;
     overflow: hidden;
     transition: box-shadow 0.2s;
 
-    &:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+    &:hover { box-shadow: 0 4px 20px rgba(50, 72, 89,0.06); }
 
     .restaurant-image {
       position: relative;
@@ -577,7 +577,7 @@ $radius-xl: 20px;
       .image-overlay {
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0, 0, 0, 0.6);
+        background: rgba(50, 72, 89, 0.6);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -833,7 +833,7 @@ $radius-xl: 20px;
 .modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -957,7 +957,7 @@ $radius-xl: 20px;
 
       .btn-primary {
         background: $black;
-        color: #fff;
+        color: #fffdf9;
         border-color: $black;
 
         &:hover { background: color.adjust($black, $lightness: 20%); border-color: color.adjust($black, $lightness: 20%); }
@@ -965,7 +965,7 @@ $radius-xl: 20px;
 
       .btn-danger {
         background: $color-error;
-        color: #fff;
+        color: #fffdf9;
         border-color: $color-error;
 
         &:hover { background: color.adjust($color-error, $lightness: -10%); border-color: color.adjust($color-error, $lightness: -10%); }

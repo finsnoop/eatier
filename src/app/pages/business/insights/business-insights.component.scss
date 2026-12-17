@@ -3,25 +3,25 @@
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
 
-$pastel-green: #a8e6cf;
-$pastel-green-dark: #3d8b6e;
-$pastel-blue: #a8d8ea;
-$pastel-blue-dark: #2471a3;
-$pastel-orange: #000000;
-$pastel-orange-dark: #1a1a1a;
-$pastel-red: #ffb3b3;
-$pastel-red-dark: #c0392b;
-$pastel-yellow: #fff3b0;
-$pastel-yellow-dark: #b8860b;
+$pastel-green: #b1c6d1;
+$pastel-green-dark: #456478;
+$pastel-blue: #b1c6d1;
+$pastel-blue-dark: #415f77;
+$pastel-orange: #344b5d;
+$pastel-orange-dark: #344b5d;
+$pastel-red: #d7bd96;
+$pastel-red-dark: #805539;
+$pastel-yellow: #d7bd96;
+$pastel-yellow-dark: #785632;
 
-$color-text: #111827;
-$color-text-secondary: #374151;
-$color-text-muted: #6b7280;
+$color-text: #344b5d;
+$color-text-secondary: #344b5d;
+$color-text-muted: #526271;
 
 $glass-bg: rgba(255, 255, 255, 0.6);
 $glass-bg-strong: rgba(255, 255, 255, 0.75);
-$glass-border: rgba(0, 0, 0, 0.06);
-$glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+$glass-border: rgba(50, 72, 89, 0.06);
+$glass-shadow: 0 4px 24px rgba(50, 72, 89, 0.06);
 $glass-blur: blur(16px);
 
 .insights-page {
@@ -29,7 +29,7 @@ $glass-blur: blur(16px);
   margin: 0 auto;
   padding: 1.5rem;
   min-height: calc(100vh - 80px);
-  background: #F8FAFC;
+  background: #f5f2ec;
 }
 
 /* ===================== HEADER ===================== */
@@ -46,7 +46,7 @@ $glass-blur: blur(16px);
       font-family: $font-serif;
       font-size: 1.75rem;
       font-weight: 700;
-      color: #1E293B;
+      color: #344b5d;
       margin: 0 0 0.25rem;
       letter-spacing: -0.02em;
     }
@@ -99,7 +99,7 @@ $glass-blur: blur(16px);
     backdrop-filter: $glass-blur;
     -webkit-backdrop-filter: $glass-blur;
     border: 1px solid $glass-border;
-    border-radius: 16px;
+    border-radius: 12px;
     padding: 1rem 1.25rem;
     box-shadow: $glass-shadow;
 
@@ -201,13 +201,13 @@ $glass-blur: blur(16px);
   background: $glass-bg-strong;
   backdrop-filter: $glass-blur;
   border: 1px solid $glass-border;
-  border-radius: 20px;
+  border-radius: 12px;
   box-shadow: $glass-shadow;
 
   .spinner {
     width: 36px; height: 36px;
     margin: 0 auto 1rem;
-    border: 3px solid rgba(0,0,0,0.06);
+    border: 3px solid rgba(50, 72, 89,0.06);
     border-top-color: $pastel-orange-dark;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
@@ -224,9 +224,9 @@ $glass-blur: blur(16px);
 .error-card {
   text-align: center;
   padding: 3rem 2rem;
-  background: rgba(255, 179, 179, 0.12);
+  background: rgba(129, 91, 49, 0.12);
   border: 1px solid rgba(192, 57, 43, 0.15);
-  border-radius: 20px;
+  border-radius: 12px;
 
   p {
     font-family: $font-sans;
@@ -287,14 +287,14 @@ $glass-blur: blur(16px);
   background: $glass-bg-strong;
   backdrop-filter: $glass-blur;
   border: 1px solid $glass-border;
-  border-radius: 16px;
+  border-radius: 12px;
   padding: 1.25rem;
   box-shadow: $glass-shadow;
   transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
 
   &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 12px 32px -8px rgba(0,0,0,0.1);
+
+    box-shadow: 0 12px 32px -8px rgba(50, 72, 89,0.1);
   }
 
   .stat-top {
@@ -322,8 +322,8 @@ $glass-blur: blur(16px);
     font-size: 0.7rem;
     font-weight: 600;
 
-    &.positive { background: rgba(16,185,129,0.1); color: #059669; }
-    &.negative { background: rgba(239,68,68,0.1); color: #dc2626; }
+    &.positive { background: rgba(50, 72, 89,0.1); color: #456478; }
+    &.negative { background: rgba(129, 91, 49,0.1); color: #805539; }
     &.neutral { background: rgba(107,114,128,0.08); color: $color-text-muted; }
   }
 
@@ -331,7 +331,7 @@ $glass-blur: blur(16px);
     font-family: $font-serif;
     font-size: 1.5rem;
     font-weight: 700;
-    color: #1E293B;
+    color: #344b5d;
     margin-bottom: 0.2rem;
     letter-spacing: -0.02em;
   }
@@ -360,7 +360,7 @@ $glass-blur: blur(16px);
   background: $glass-bg-strong;
   backdrop-filter: $glass-blur;
   border: 1px solid $glass-border;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 1.5rem;
   box-shadow: $glass-shadow;
   margin-bottom: 1.25rem;
@@ -381,7 +381,7 @@ $glass-blur: blur(16px);
       font-family: $font-serif;
       font-size: 1.05rem;
       font-weight: 700;
-      color: #1E293B;
+      color: #344b5d;
       margin: 0;
     }
   }
@@ -390,7 +390,7 @@ $glass-blur: blur(16px);
     font-family: $font-sans;
     font-size: 0.75rem;
     color: $color-text-muted;
-    background: rgba(0,0,0,0.04);
+    background: rgba(50, 72, 89,0.04);
     padding: 0.25rem 0.75rem;
     border-radius: 8px;
   }
@@ -455,7 +455,7 @@ $glass-blur: blur(16px);
     font-family: $font-serif;
     font-size: 1.1rem;
     font-weight: 700;
-    color: #1E293B;
+    color: #344b5d;
   }
 }
 
@@ -477,7 +477,7 @@ $glass-blur: blur(16px);
     font-family: $font-serif;
     font-size: 2.5rem;
     font-weight: 700;
-    color: #1E293B;
+    color: #344b5d;
     line-height: 1;
     margin-bottom: 0.25rem;
   }
@@ -487,8 +487,8 @@ $glass-blur: blur(16px);
     gap: 2px;
 
     lucide-icon {
-      color: #D1D5DB;
-      &.filled { color: #F59E0B; }
+      color: #dbd5ca;
+      &.filled { color: #785632; }
     }
   }
 }
@@ -514,7 +514,7 @@ $glass-blur: blur(16px);
     .rb-bar {
       flex: 1;
       height: 8px;
-      background: rgba(0,0,0,0.06);
+      background: rgba(50, 72, 89,0.06);
       border-radius: 4px;
       overflow: hidden;
 
@@ -532,7 +532,7 @@ $glass-blur: blur(16px);
       font-family: $font-sans;
       font-size: 0.85rem;
       font-weight: 600;
-      color: #1E293B;
+      color: #344b5d;
       min-width: 30px;
       text-align: right;
     }
@@ -569,7 +569,7 @@ $glass-blur: blur(16px);
     font-family: $font-serif;
     font-size: 1.35rem;
     font-weight: 700;
-    color: #1E293B;
+    color: #344b5d;
     margin-bottom: 0.5rem;
   }
 
@@ -581,10 +581,10 @@ $glass-blur: blur(16px);
     font-size: 0.7rem;
     font-weight: 600;
 
-    &.excellent { background: rgba(16,185,129,0.1); color: #059669; }
-    &.good { background: rgba(59,130,246,0.1); color: #2563eb; }
-    &.average { background: rgba(245,158,11,0.1); color: #d97706; }
-    &.poor { background: rgba(239,68,68,0.1); color: #dc2626; }
+    &.excellent { background: rgba(50, 72, 89,0.1); color: #456478; }
+    &.good { background: rgba(59,130,246,0.1); color: #415f77; }
+    &.average { background: rgba(245,158,11,0.1); color: #785632; }
+    &.poor { background: rgba(129, 91, 49,0.1); color: #805539; }
   }
 }
 
@@ -700,7 +700,7 @@ $glass-blur: blur(16px);
     .demo-bar-bg {
       flex: 1;
       height: 6px;
-      background: rgba(0,0,0,0.05);
+      background: rgba(50, 72, 89,0.05);
       border-radius: 3px;
       overflow: hidden;
 
@@ -715,7 +715,7 @@ $glass-blur: blur(16px);
       font-family: $font-sans;
       font-size: 0.8rem;
       font-weight: 600;
-      color: #1E293B;
+      color: #344b5d;
       min-width: 35px;
       text-align: right;
     }
@@ -736,12 +736,12 @@ $glass-blur: blur(16px);
   padding: 1.5rem 1rem;
   background: rgba(255,255,255,0.4);
   border: 1px solid $glass-border;
-  border-radius: 16px;
+  border-radius: 12px;
   transition: all 0.3s;
 
   &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+
+    box-shadow: 0 8px 24px rgba(50, 72, 89,0.06);
     border-color: var(--accent);
   }
 
@@ -767,17 +767,17 @@ $glass-blur: blur(16px);
     font-size: 1.4rem;
     font-weight: 700;
 
-    &.positive { color: #059669; }
-    &.negative { color: #dc2626; }
+    &.positive { color: #456478; }
+    &.negative { color: #805539; }
     &.neutral { color: $color-text-muted; }
   }
 }
 
 /* ===================== TREND CHART ===================== */
 .trend-section-card {
-  background: #ffffff !important;
+  background: #fffdf9 !important;
   backdrop-filter: none !important;
-  border-color: #e5e7eb !important;
+  border-color: #dbd5ca !important;
   box-shadow: none !important;
 }
 

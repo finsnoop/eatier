@@ -3,23 +3,23 @@
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
 $orange-medium: rgba($orange, 0.15);
 
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 $space-xs: 4px;
 $space-sm: 8px;
@@ -93,13 +93,13 @@ $space-2xl: 48px;
 }
 
 .alert-success {
-  border-left: 4px solid #22C55E;
-  color: #16A34A;
+  border-left: 4px solid #456478;
+  color: #456478;
 }
 
 .alert-error {
-  border-left: 4px solid #EF4444;
-  color: #DC2626;
+  border-left: 4px solid #805539;
+  color: #805539;
 }
 
 // ===================================
@@ -174,7 +174,7 @@ $space-2xl: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
+    color: #fffdf9;
     font-family: $font-sans;
     font-weight: 600;
     font-size: 0.65rem;
@@ -182,17 +182,17 @@ $space-2xl: 48px;
     letter-spacing: 0.06em;
 
     span {
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      text-shadow: 0 1px 3px rgba(50, 72, 89, 0.4);
     }
 
     &:hover {
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 4px 12px rgba(50, 72, 89, 0.12);
     }
 
     &.active {
       border-color: $black;
-      box-shadow: 0 0 0 2px #fff, 0 0 0 4px $black;
+      box-shadow: 0 0 0 2px #fffdf9, 0 0 0 4px $black;
     }
   }
 }
@@ -228,7 +228,7 @@ $space-2xl: 48px;
     border: 2px solid $border-color;
     border-radius: $radius-md;
     cursor: pointer;
-    background: #fff;
+    background: #fffdf9;
     padding: 2px;
     transition: all 0.2s ease;
 
@@ -285,7 +285,7 @@ $space-2xl: 48px;
   &.active {
     background: $black;
     border-color: $black;
-    color: #fff;
+    color: #fffdf9;
   }
 }
 
@@ -366,7 +366,7 @@ $space-2xl: 48px;
 
 .btn-primary {
   background: $black;
-  color: #fff;
+  color: #fffdf9;
   border: 1px solid $black;
 
   &:hover:not(:disabled) {
@@ -389,7 +389,7 @@ $space-2xl: 48px;
   width: 16px;
   height: 16px;
   border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+  border-top-color: #fffdf9;
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
 }
@@ -472,7 +472,7 @@ $space-2xl: 48px;
   margin-bottom: $space-lg;
   overflow: hidden;
   min-height: 280px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 32px rgba(50, 72, 89, 0.1);
 
   .card-background {
     position: absolute;
@@ -495,7 +495,7 @@ $space-2xl: 48px;
       border-radius: 50%;
       overflow: hidden;
       border: 3px solid rgba(255, 255, 255, 0.5);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 2px 8px rgba(50, 72, 89, 0.15);
 
       img {
         width: 100%;
@@ -510,7 +510,7 @@ $space-2xl: 48px;
         font-size: 1.5rem;
         font-weight: 700;
         margin: 0 0 $space-sm;
-        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        text-shadow: 0 1px 3px rgba(50, 72, 89, 0.3);
       }
 
       .info-row {
@@ -557,10 +557,10 @@ $space-2xl: 48px;
       img {
         width: 80px;
         height: 80px;
-        background: #fff;
+        background: #fffdf9;
         padding: 4px;
         border-radius: $radius-sm;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 2px 8px rgba(50, 72, 89, 0.1);
       }
 
       .qr-label {
@@ -662,7 +662,7 @@ $space-2xl: 48px;
   width: 100%;
   padding: 10px 24px;
   background: $black;
-  color: #fff;
+  color: #fffdf9;
   border: 1px solid $black;
   border-radius: $radius-md;
   font-weight: 600;

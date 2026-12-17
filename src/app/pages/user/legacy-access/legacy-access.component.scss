@@ -35,7 +35,7 @@
 
     &:hover {
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
+      box-shadow: 0 4px 12px rgba(129, 91, 49, 0.3);
     }
   }
 }
@@ -77,8 +77,8 @@
     .loading-spinner.large {
       width: 3rem;
       height: 3rem;
-      border: 3px solid #e5e7eb;
-      border-top: 3px solid #99410d;
+      border: 3px solid #dbd5ca;
+      border-top: 3px solid #785632;
       border-radius: 50%;
       animation: spin 1s linear infinite;
       margin-bottom: 1rem;
@@ -93,9 +93,9 @@
     text-align: center;
     padding: 4rem 2rem;
     background: white;
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(50, 72, 89, 0.1);
+    border: 1px solid #dbd5ca;
 
     .empty-icon {
       font-size: 4rem;
@@ -125,7 +125,7 @@
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
+        box-shadow: 0 4px 12px rgba(129, 91, 49, 0.3);
       }
     }
   }
@@ -137,15 +137,15 @@
 
     .access-card {
       background: white;
-      border-radius: 16px;
+      border-radius: 12px;
       padding: 2rem;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-      border: 1px solid #e5e7eb;
+      box-shadow: 0 2px 8px rgba(50, 72, 89, 0.1);
+      border: 1px solid #dbd5ca;
       transition: all 0.2s ease;
 
       &.inactive {
         opacity: 0.7;
-        background: #f8fafc;
+        background: #f5f2ec;
       }
 
       &.expired {
@@ -174,7 +174,7 @@
           }
 
           .access-level {
-            background: #99410d;
+            background: #785632;
             color: white;
             padding: 0.25rem 0.75rem;
             border-radius: 12px;
@@ -186,7 +186,7 @@
         .access-status {
           .status-badge {
             padding: 0.5rem 1rem;
-            border-radius: 20px;
+            border-radius: 12px;
             font-size: 0.75rem;
             font-weight: 600;
 
@@ -196,7 +196,7 @@
             }
 
             &.inactive {
-              background: #f3f4f6;
+              background: #f5f2ec;
               color: var(--clr-grey-700);
             }
 
@@ -206,8 +206,8 @@
             }
 
             &.warning {
-              background: #fef3c7;
-              color: #92400e;
+              background: #f4ebdc;
+              color: #785632;
             }
           }
         }
@@ -236,7 +236,7 @@
 
           .expiry-warning {
             font-size: 0.75rem;
-            color: #f59e0b;
+            color: #785632;
             font-weight: 600;
           }
         }
@@ -263,8 +263,8 @@
             gap: 0.5rem;
             padding: 0.5rem;
             border-radius: 6px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: #f5f2ec;
+            border: 1px solid #dbd5ca;
 
             &.enabled {
               background: #e5ebed;
@@ -315,12 +315,12 @@
           font-size: 0.875rem;
 
           &.toggle {
-            background: #f59e0b;
+            background: #785632;
             color: white;
             border: none;
 
             &:hover {
-              background: #d97706;
+              background: #785632;
             }
           }
 
@@ -346,7 +346,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -356,7 +356,7 @@
 
 .modal-content {
   background: white;
-  border-radius: 16px;
+  border-radius: 12px;
   width: 100%;
   max-width: 600px;
   max-height: 90vh;
@@ -367,7 +367,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1.5rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid #dbd5ca;
 
     h3 {
       font-size: 1.25rem;
@@ -385,7 +385,7 @@
       border-radius: 50%;
 
       &:hover {
-        background: #f3f4f6;
+        background: #f5f2ec;
       }
     }
   }
@@ -408,15 +408,15 @@
     input, textarea {
       width: 100%;
       padding: 0.75rem;
-      border: 2px solid #e1e5e9;
+      border: 2px solid #dbd5ca;
       border-radius: 8px;
       font-size: 0.875rem;
       background: white;
 
       &:focus {
         outline: none;
-        border-color: #99410d;
-        box-shadow: 0 0 0 3px rgba(153, 65, 13, 0.1);
+        border-color: #785632;
+        box-shadow: 0 0 0 3px rgba(129, 91, 49, 0.1);
       }
 
       &.error {
@@ -444,14 +444,14 @@
       .access-level-option {
         display: block;
         cursor: pointer;
-        border: 2px solid #e5e7eb;
+        border: 2px solid #dbd5ca;
         border-radius: 8px;
         padding: 1rem;
         transition: all 0.2s ease;
 
         &:hover {
-          border-color: #99410d;
-          background: rgba(153, 65, 13, 0.05);
+          border-color: #785632;
+          background: rgba(129, 91, 49, 0.05);
         }
 
         input[type="radio"] {
@@ -460,7 +460,7 @@
 
         input[type="radio"]:checked + .option-content {
           .option-title {
-            color: #99410d;
+            color: #785632;
             font-weight: 600;
           }
         }
@@ -530,11 +530,11 @@
     .secondary-btn {
       background: white;
       color: var(--clr-grey-700);
-      border: 2px solid #e5e7eb;
+      border: 2px solid #dbd5ca;
 
       &:hover {
-        background: #f3f4f6;
-        border-color: #d1d5db;
+        background: #f5f2ec;
+        border-color: #dbd5ca;
       }
     }
 
@@ -544,7 +544,7 @@
 
       &:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
+        box-shadow: 0 4px 12px rgba(129, 91, 49, 0.3);
       }
     }
 
@@ -570,15 +570,15 @@
 }
 
 .revoke-warning {
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
+  background: #f4ebdc;
+  border: 1px solid #785632;
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 1.5rem;
 
   p {
     margin-bottom: 0.5rem;
-    color: #92400e;
+    color: #785632;
   }
 }
 

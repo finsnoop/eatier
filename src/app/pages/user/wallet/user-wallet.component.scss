@@ -1,12 +1,12 @@
 @use 'sass:color';
 
-$black: #0F172A;
-$orange: #F97316;
-$border-color: #E2E8F0;
-$bg-light: #F8FAFC;
-$text-muted: #64748B;
-$text-dark: #1E293B;
-$white: #FFFFFF;
+$black: #344b5d;
+$orange: #415f77;
+$border-color: #dbd5ca;
+$bg-light: #f5f2ec;
+$text-muted: #526271;
+$text-dark: #344b5d;
+$white: #fffdf9;
 
 .section {
   padding: 48px 24px;
@@ -112,7 +112,7 @@ $white: #FFFFFF;
   padding: 20px 24px;
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   margin-bottom: 32px;
 }
 
@@ -180,7 +180,7 @@ $white: #FFFFFF;
 .stat-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 24px;
   text-align: center;
 }
@@ -259,7 +259,7 @@ $white: #FFFFFF;
 .balance-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -312,7 +312,7 @@ $white: #FFFFFF;
 .payout-hint {
   font-size: 12px;
   color: $text-muted;
-  font-style: italic;
+  font-style: normal;
 }
 
 // ===================================
@@ -361,7 +361,7 @@ $white: #FFFFFF;
 .conversion-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 28px;
   margin-bottom: 40px;
 }
@@ -440,7 +440,7 @@ $white: #FFFFFF;
     font-family: 'Playfair Display', Georgia, serif;
     font-size: 24px;
     font-weight: 700;
-    color: #16A34A;
+    color: #456478;
   }
 }
 
@@ -461,7 +461,7 @@ $white: #FFFFFF;
 .earn-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 24px;
   text-align: center;
 }
@@ -494,7 +494,7 @@ $white: #FFFFFF;
 .section-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 28px;
   margin-bottom: 32px;
 }
@@ -593,11 +593,11 @@ $white: #FFFFFF;
   white-space: nowrap;
 
   &.transaction-credit {
-    color: #16A34A;
+    color: #456478;
   }
 
   &.transaction-debit {
-    color: #DC2626;
+    color: #805539;
   }
 }
 
@@ -800,15 +800,15 @@ $white: #FFFFFF;
   border-radius: 6px;
 
   &.badge-success {
-    background: #F0FDF4;
-    color: #16A34A;
-    border: 1px solid #BBF7D0;
+    background: #e6edf0;
+    color: #456478;
+    border: 1px solid #b1c6d1;
   }
 
   &.badge-pending {
-    background: #FFFBEB;
-    color: #D97706;
-    border: 1px solid #FDE68A;
+    background: #f4ebdc;
+    color: #785632;
+    border: 1px solid #d7bd96;
   }
 }
 
@@ -825,7 +825,7 @@ $white: #FFFFFF;
 .current-tier-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 28px;
   text-align: center;
   display: flex;
@@ -850,27 +850,27 @@ $white: #FFFFFF;
   border: 1px solid;
 
   &.tier-bronze {
-    color: #92400E;
-    border-color: #92400E;
-    background: #FFFBEB;
+    color: #785632;
+    border-color: #785632;
+    background: #f4ebdc;
   }
 
   &.tier-silver {
-    color: #374151;
-    border-color: #374151;
-    background: #F3F4F6;
+    color: #344b5d;
+    border-color: #344b5d;
+    background: #f5f2ec;
   }
 
   &.tier-gold {
-    color: #92400E;
-    border-color: #D97706;
-    background: #FEF3C7;
+    color: #785632;
+    border-color: #785632;
+    background: #f4ebdc;
   }
 
   &.tier-platinum {
-    color: #1E3A8A;
-    border-color: #1E3A8A;
-    background: #DBEAFE;
+    color: #415f77;
+    border-color: #415f77;
+    background: #e6edf0;
   }
 }
 
@@ -889,7 +889,7 @@ $white: #FFFFFF;
 .tier-card {
   background: $white;
   border: 1px solid $border-color;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 24px;
   display: flex;
   flex-direction: column;

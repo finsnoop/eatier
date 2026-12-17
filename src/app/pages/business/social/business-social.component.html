@@ -111,7 +111,7 @@
       @for (su of storyUsers(); track su.user.id) {
         <div class="story-item" role="button" tabindex="0">
           <div class="story-ring">
-            <img [src]="su.user.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + su.user.id + '&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50'" [alt]="su.user.firstName" class="story-avatar-img">
+            <img [src]="su.user.avatar || avatarInitials(su.user.firstName)" [alt]="su.user.firstName" class="story-avatar-img">
           </div>
           <span class="story-name">{{ su.user.firstName }}</span>
         </div>
@@ -178,7 +178,7 @@
             <div class="activity-card glass-card-hover">
               <div class="activity-header-row">
                 <div class="activity-avatar-wrap">
-                  <img [src]="'https://api.dicebear.com/7.x/avataaars/svg?seed=' + enc(activity.actorName) + '&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50'" alt="" class="activity-avatar">
+                  <img [src]="avatarInitials(activity.actorName)" alt="" class="activity-avatar">
                 </div>
                 <div class="activity-meta">
                   <span class="actor-name">{{ activity.actorName }}</span>

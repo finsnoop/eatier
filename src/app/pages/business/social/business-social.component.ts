@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../shared/avatar-initials';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -126,7 +127,8 @@ export class BusinessSocialComponent implements OnInit {
     return this.followers().filter(u => this.getUserFullName(u).toLowerCase().includes(q));
   });
 
-  private currentUserAvatarSeed = signal(`user_${Date.now()}`);
+  readonly avatarInitials = avatarInitials;
+  private currentAvatar = signal(avatarInitials('Me'));
 
   ngOnInit(): void {
     this.loadActivityFeed();
@@ -278,14 +280,11 @@ export class BusinessSocialComponent implements OnInit {
     if (user.profile_image_url || user.avatar_url) {
       return user.profile_image_url || user.avatar_url || '';
     }
-    const seed = user.id || this.getUserFullName(user);
-    const encodedSeed = encodeURIComponent(seed);
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodedSeed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50`;
+    return avatarInitials(this.getUserFullName(user));
   }
 
   getCurrentUserAvatar(): string {
-    const seed = encodeURIComponent(this.currentUserAvatarSeed());
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50`;
+    return this.currentAvatar();
   }
 
   openAvatarUpload(): void {
@@ -293,7 +292,7 @@ export class BusinessSocialComponent implements OnInit {
   }
 
   onAvatarUploaded(avatarUrl: string): void {
-    this.currentUserAvatarSeed.set(`user_${Date.now()}`);
+    this.currentAvatar.set(avatarUrl || avatarInitials('Me'));
     const currentTab = this.activeTab();
     if (currentTab === 'feed') this.loadActivityFeed();
     else if (currentTab === 'discover') this.loadDiscoverUsers();

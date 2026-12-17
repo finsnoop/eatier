@@ -4,17 +4,17 @@
 // ===================================
 
 // Design Variables
-$color-black: #121212;
-$color-dark-gray: #333333;
-$color-medium-gray: #666666;
-$color-light-gray: #999999;
-$color-border: #e0e0e0;
+$color-black: #344b5d;
+$color-dark-gray: #344b5d;
+$color-medium-gray: #526271;
+$color-light-gray: #526271;
+$color-border: #dbd5ca;
 $color-border-dark: #cccccc;
-$color-bg-light: #f7f7f7;
-$color-white: #ffffff;
+$color-bg-light: #f5f2ec;
+$color-white: #fffdf9;
 
-$font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
-$font-sans: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
 $border-thin: 1px solid $color-border;
 $border-medium: 2px solid $color-black;
@@ -71,7 +71,7 @@ $border-thick: 3px solid $color-black;
     .greeting .page-subtitle {
       font-family: $font-serif;
       font-size: 1rem;
-      font-style: italic;
+      font-style: normal;
       color: $color-medium-gray;
       margin: 0;
     }

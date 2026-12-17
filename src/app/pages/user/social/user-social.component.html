@@ -407,7 +407,7 @@
             <img [src]="storyPreview()" alt="Story preview" style="width: 100%; max-height: 300px; object-fit: contain; display: block;">
           </div>
         } @else {
-          <div style="margin-bottom: 1rem; padding: 3rem; background: #F1F5F9; border-radius: 12px; text-align: center; color: #94A3B8;">
+          <div style="margin-bottom: 1rem; padding: 3rem; background: #f5f2ec; border-radius: 12px; text-align: center; color: #526271;">
             <lucide-icon [img]="Camera" [size]="32"></lucide-icon>
             <p style="margin: 0.5rem 0 0;">Select an image or video</p>
           </div>
@@ -416,21 +416,21 @@
         <input type="file" id="storyFileInput" accept="image/*,video/*" (change)="onStoryFileSelected($event)" style="display: none;">
 
         @if (storyError()) {
-          <div style="background: #FEF2F2; color: #DC2626; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.875rem;">{{ storyError() }}</div>
+          <div style="background: #f4ebdc; color: #805539; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.875rem;">{{ storyError() }}</div>
         }
 
         <div style="display: flex; gap: 0.75rem;">
-          <button type="button" style="flex: 1; padding: 0.7rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #F1F5F9; color: #334155;" (click)="triggerStoryFileInput()" [disabled]="creatingStory()">
+          <button type="button" style="flex: 1; padding: 0.7rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #f5f2ec; color: #344b5d;" (click)="triggerStoryFileInput()" [disabled]="creatingStory()">
             Select Media
           </button>
           @if (storyFile()) {
-            <button type="button" style="flex: 1; padding: 0.7rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #FF8C00; color: white;" (click)="createStory()" [disabled]="creatingStory()">
+            <button type="button" style="flex: 1; padding: 0.7rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #415f77; color: white;" (click)="createStory()" [disabled]="creatingStory()">
               {{ creatingStory() ? 'Posting...' : 'Post Story' }}
             </button>
           }
         </div>
 
-        <p style="font-size: 0.8rem; color: #94A3B8; margin-top: 1rem;">Stories expire after 24 hours. Max 20MB.</p>
+        <p style="font-size: 0.8rem; color: #526271; margin-top: 1rem;">Stories expire after 24 hours. Max 20MB.</p>
       </div>
     </div>
   </div>

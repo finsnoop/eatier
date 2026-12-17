@@ -1,13 +1,13 @@
 @use 'sass:color';
 
-$black: #0F172A;
-$white: #FFFFFF;
-$orange: #F97316;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$red: #EF4444;
-$green: #22C55E;
-$text-secondary: #64748B;
+$black: #344b5d;
+$white: #fffdf9;
+$orange: #415f77;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$red: #805539;
+$green: #456478;
+$text-secondary: #526271;
 $radius: 20px;
 
 .font-serif {
@@ -384,7 +384,7 @@ $radius: 20px;
       transition: border-color 0.2s;
 
       &:hover {
-        border-color: #CBD5E1;
+        border-color: #dbd5ca;
       }
 
       &.status-published {
@@ -393,7 +393,7 @@ $radius: 20px;
 
       &.status-draft {
         border-left: 4px solid $orange;
-        background: #FFF7ED;
+        background: #f4ebdc;
       }
 
       &.status-archived {
@@ -403,7 +403,7 @@ $radius: 20px;
 
       &.status-flagged {
         border-left: 4px solid $red;
-        background: #FEF2F2;
+        background: #f4ebdc;
       }
 
       .review-header {
@@ -463,11 +463,11 @@ $radius: 20px;
             border-radius: 12px;
             min-width: 64px;
 
-            &.excellent { background: #F0FDF4; }
-            &.good { background: #EFF6FF; }
-            &.average { background: #FFF7ED; }
-            &.poor { background: #FFF1F2; }
-            &.terrible { background: #FEF2F2; }
+            &.excellent { background: #e6edf0; }
+            &.good { background: #e6edf0; }
+            &.average { background: #f4ebdc; }
+            &.poor { background: #f4ebdc; }
+            &.terrible { background: #f4ebdc; }
 
             .rating-number {
               font-size: 22px;
@@ -523,7 +523,7 @@ $radius: 20px;
           align-items: center;
           gap: 2px;
           padding: 8px 16px;
-          background: #F8FAFC;
+          background: #f5f2ec;
           border: 1px solid $border-color;
           border-radius: 8px;
 
@@ -554,7 +554,7 @@ $radius: 20px;
           align-items: center;
           gap: 6px;
           padding: 6px 12px;
-          background: #F8FAFC;
+          background: #f5f2ec;
           border: 1px solid $border-color;
           border-radius: 8px;
           font-size: 12px;
@@ -577,12 +577,12 @@ $radius: 20px;
           border-radius: 8px;
 
           &.positive {
-            background: #F0FDF4;
+            background: #e6edf0;
             color: $green;
           }
 
           &.negative {
-            background: #FEF2F2;
+            background: #f4ebdc;
             color: $red;
           }
         }
@@ -620,22 +620,22 @@ $radius: 20px;
           border-radius: 999px;
 
           &.status-published {
-            background: #F0FDF4;
+            background: #e6edf0;
             color: $green;
           }
 
           &.status-draft {
-            background: #FFF7ED;
+            background: #f4ebdc;
             color: $orange;
           }
 
           &.status-archived {
-            background: #F1F5F9;
+            background: #f5f2ec;
             color: $text-secondary;
           }
 
           &.status-flagged {
-            background: #FEF2F2;
+            background: #f4ebdc;
             color: $red;
           }
         }
@@ -645,7 +645,7 @@ $radius: 20px;
           align-items: center;
           gap: 4px;
           padding: 4px 12px;
-          background: #F0FDF4;
+          background: #e6edf0;
           color: $green;
           font-size: 10px;
           font-weight: 700;
@@ -657,7 +657,7 @@ $radius: 20px;
         .helpful-count {
           font-size: 12px;
           color: $text-secondary;
-          background: #F8FAFC;
+          background: #f5f2ec;
           padding: 6px 12px;
           border-radius: 8px;
           white-space: nowrap;
@@ -759,7 +759,7 @@ $radius: 20px;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -771,7 +771,7 @@ $radius: 20px;
   background: $white;
   border: 1px solid $border-color;
   border-radius: $radius;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 16px 48px rgba(50, 72, 89, 0.1);
   max-width: 90vw;
   max-height: 90vh;
   overflow-y: auto;
@@ -808,7 +808,7 @@ $radius: 20px;
       transition: all 0.2s;
 
       &:hover {
-        background: #F1F5F9;
+        background: #f5f2ec;
         color: $black;
       }
     }
@@ -933,7 +933,7 @@ $radius: 20px;
         gap: 10px;
         cursor: pointer;
         padding: 12px 16px;
-        background: #F8FAFC;
+        background: #f5f2ec;
         border: 1px solid $border-color;
         border-radius: 8px;
         transition: border-color 0.2s;
@@ -957,7 +957,7 @@ $radius: 20px;
   }
 
   .form-errors {
-    background: #FEF2F2;
+    background: #f4ebdc;
     border: 1px solid $red;
     border-radius: 8px;
     padding: 16px;

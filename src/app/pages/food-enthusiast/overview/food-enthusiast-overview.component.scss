@@ -1,13 +1,13 @@
 @use 'sass:color';
 
-$black: #0F172A;
-$white: #FFFFFF;
-$orange: #F97316;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$red: #EF4444;
-$green: #22C55E;
-$text-secondary: #64748B;
+$black: #344b5d;
+$white: #fffdf9;
+$orange: #415f77;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$red: #805539;
+$green: #456478;
+$text-secondary: #526271;
 $radius: 20px;
 
 .font-serif {
@@ -224,7 +224,7 @@ $radius: 20px;
     transition: background 0.2s;
 
     &:hover {
-      background: #F8FAFC;
+      background: #f5f2ec;
     }
 
     .restaurant-image {
@@ -338,7 +338,7 @@ $radius: 20px;
 
         .specialty-tag {
           font-size: 10px;
-          background: #F1F5F9;
+          background: #f5f2ec;
           color: $text-secondary;
           padding: 2px 8px;
           border-radius: 4px;
@@ -354,7 +354,7 @@ $radius: 20px;
     transition: background 0.2s;
 
     &:hover {
-      background: #F8FAFC;
+      background: #f5f2ec;
     }
 
     .dish-image {
@@ -411,7 +411,7 @@ $radius: 20px;
       .cuisine-type {
         font-size: 11px;
         color: $text-secondary;
-        font-style: italic;
+        font-style: normal;
         margin: 0 0 4px;
       }
 
@@ -438,7 +438,7 @@ $radius: 20px;
     }
 
     &:hover {
-      background: #F8FAFC;
+      background: #f5f2ec;
     }
 
     .review-header {
@@ -534,11 +534,11 @@ $radius: 20px;
     }
 
     &:hover {
-      background: #F8FAFC;
+      background: #f5f2ec;
     }
 
     &.bookmarked {
-      background: #FFF7ED;
+      background: #f4ebdc;
     }
 
     .event-image {

@@ -1,6 +1,7 @@
+import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
-import { LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle, Crown } from 'lucide-angular';
+import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle, Crown } from 'lucide-angular';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -15,7 +16,7 @@ interface NavigationItem {
 @Component({
   selector: 'app-user-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterModule, LucideAngularModule],
+  imports: [BrandLogoComponent, CommonModule, RouterOutlet, RouterModule, LucideAngularModule],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
@@ -53,6 +54,13 @@ export class UserDashboardComponent {
 
   // Mobile menu state
   mobileMenuOpen = signal(false);
+  compact = signal(false);
+  readonly Menu = Menu;
+  readonly X = X;
+  readonly PanelLeft = PanelLeft;
+  readonly CircleHelp = CircleHelp;
+  readonly MessageSquare = MessageSquare;
+  readonly ShoppingBag = ShoppingBag;
 
   currentUser = this.authService.currentUser;
   userRole = this.authService.userRole;
@@ -65,12 +73,13 @@ export class UserDashboardComponent {
       case 'itiyum_admin':
         return [
           { path: 'overview', label: 'Overview', icon: this.BarChart3 },
-          { path: '/about', label: 'Site', icon: this.Globe, isAbsolute: true },
+          { path: '/about', label: 'Explore Itiyum', icon: this.Globe, isAbsolute: true },
+          { path: 'messages', label: 'Messages', icon: this.MessageSquare },
           { path: 'users', label: 'Users', icon: this.Users },
           { path: 'businesses', label: 'Businesses', icon: this.Store },
           { path: 'bookings', label: 'Bookings', icon: this.Calendar },
           { path: 'blog', label: 'Blog', icon: this.FileText },
-          { path: 'ads', label: 'Manage My Ads', icon: this.Megaphone },
+          { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'social', label: 'Social', icon: this.Users },
           { path: 'analytics', label: 'Analytics', icon: this.TrendingUp },
           { path: 'reports', label: 'Reports', icon: this.ClipboardList },
@@ -80,38 +89,46 @@ export class UserDashboardComponent {
       case 'specialist':
         return [
           { path: 'overview', label: 'Overview', icon: this.BarChart3 },
-          { path: '/about', label: 'Site', icon: this.Globe, isAbsolute: true },
+          { path: '/about', label: 'Explore Itiyum', icon: this.Globe, isAbsolute: true },
+          { path: 'services', label: 'Services', icon: this.ClipboardList },
           { path: 'portfolio', label: 'Portfolio', icon: this.Camera },
           { path: 'availability', label: 'Availability', icon: this.Calendar },
           { path: 'bookings', label: 'Bookings', icon: this.ClipboardList },
           { path: 'wallet', label: 'Earnings', icon: this.Wallet },
-          { path: 'ads', label: 'Manage My Ads', icon: this.Megaphone },
+          { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'social', label: 'Social', icon: this.Users },
           { path: 'messages', label: 'Messages', icon: this.MessageCircle },
-          { path: 'profile', label: 'Profile', icon: this.User }
+          { path: 'profile', label: 'Profile', icon: this.User },
+          { path: 'insights', label: 'Insights', icon: this.TrendingUp },
+          { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
+          { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
 
       case 'food_enthusiast':
         return [
           { path: 'overview', label: 'Overview', icon: this.BarChart3 },
-          { path: '/about', label: 'Site', icon: this.Globe, isAbsolute: true },
+          { path: '/about', label: 'Explore Itiyum', icon: this.Globe, isAbsolute: true },
           { path: 'orders', label: 'Order History', icon: this.Package },
           { path: 'profile', label: 'Profile', icon: this.User },
           { path: 'favorites', label: 'Favorites', icon: this.Heart },
           { path: 'reviews', label: 'My Reviews', icon: this.Star },
-          { path: 'ads', label: 'Manage My Ads', icon: this.Megaphone },
+          { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'social', label: 'Social', icon: this.Users },
           { path: 'messages', label: 'Messages', icon: this.MessageCircle },
           { path: 'insights', label: 'Insights', icon: this.TrendingUp },
           { path: 'bookings', label: 'Bookings', icon: this.ClipboardList },
-          { path: 'specialist-bookings', label: 'Chef Bookings', icon: this.ChefHat }
+          { path: 'specialist-bookings', label: 'Chef Bookings', icon: this.ChefHat },
+          { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
+          { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
 
       case 'normal_user':
       default:
         return [
           { path: 'overview', label: 'Overview', icon: this.BarChart3 },
-          { path: '/about', label: 'Site', icon: this.Globe, isAbsolute: true },
+          { path: '/about', label: 'Explore Itiyum', icon: this.Globe, isAbsolute: true },
           { path: 'favorites', label: 'Favorites', icon: this.Heart },
           { path: 'orders', label: 'Order History', icon: this.Package },
           { path: 'bookings', label: 'Bookings', icon: this.Calendar },
@@ -121,8 +138,13 @@ export class UserDashboardComponent {
           { path: 'wallet', label: 'Wallet', icon: this.CreditCard },
           { path: 'social', label: 'Social', icon: this.Users },
           { path: 'messages', label: 'Messages', icon: this.MessageCircle },
+          { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'preferences', label: 'Preferences', icon: this.Target },
-          { path: 'profile', label: 'Profile', icon: this.User }
+          { path: 'profile', label: 'Profile', icon: this.User },
+          { path: 'insights', label: 'Insights', icon: this.TrendingUp },
+          { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
+          { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
     }
   });

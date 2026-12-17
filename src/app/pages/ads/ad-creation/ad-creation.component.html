@@ -29,7 +29,7 @@
         </div>
         <div class="step-dots">
           @for (step of [1, 2, 3, 4, 5, 6]; track step) {
-            <div class="step-dot" [class.active]="step === currentStep()" [class.done]="step < currentStep()" (click)="goToStep(step)">
+            <div class="step-dot" role="button" tabindex="0" (keydown.enter)="goToStep(step)" (keydown.space)="$event.preventDefault(); goToStep(step)" [class.active]="step === currentStep()" [class.done]="step < currentStep()" (click)="goToStep(step)">
               <span class="dot-num">{{ step }}</span>
               <span class="dot-label">{{ getStepTitle(step) }}</span>
             </div>

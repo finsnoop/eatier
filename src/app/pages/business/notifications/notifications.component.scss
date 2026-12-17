@@ -1,23 +1,23 @@
 $font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 $font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-$pastel-green: #a8e6cf;
-$pastel-green-dark: #3d8b6e;
-$pastel-red: #ffb3b3;
-$pastel-red-dark: #c0392b;
-$pastel-yellow: #fff3b0;
-$pastel-yellow-dark: #b8860b;
-$pastel-blue: #a8d8ea;
-$pastel-blue-dark: #2471a3;
+$pastel-green: #b1c6d1;
+$pastel-green-dark: #456478;
+$pastel-red: #d7bd96;
+$pastel-red-dark: #805539;
+$pastel-yellow: #d7bd96;
+$pastel-yellow-dark: #785632;
+$pastel-blue: #b1c6d1;
+$pastel-blue-dark: #415f77;
 
-$color-text: #111827;
-$color-text-secondary: #374151;
-$color-text-muted: #6b7280;
+$color-text: #344b5d;
+$color-text-secondary: #344b5d;
+$color-text-muted: #526271;
 
 $glass-bg: rgba(255, 255, 255, 0.6);
 $glass-bg-strong: rgba(255, 255, 255, 0.75);
-$glass-border: rgba(0, 0, 0, 0.06);
-$glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+$glass-border: rgba(50, 72, 89, 0.06);
+$glass-shadow: 0 4px 24px rgba(50, 72, 89, 0.06);
 $glass-blur: blur(16px);
 
 $radius-sm: 0.5rem;
@@ -44,7 +44,7 @@ $space-2xl: 3rem;
   align-items: center;
   margin-bottom: $space-xl;
   padding-bottom: $space-lg;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid rgba(50, 72, 89, 0.06);
 
   h1 {
     font-family: $font-heading;
@@ -164,9 +164,9 @@ $space-2xl: 3rem;
   position: relative;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: $glass-shadow, 0 8px 30px rgba(0, 0, 0, 0.08);
-    border-color: rgba(0, 0, 0, 0.1);
+
+    box-shadow: $glass-shadow, 0 8px 30px rgba(50, 72, 89, 0.08);
+    border-color: rgba(50, 72, 89, 0.1);
   }
 
   &.unread {
@@ -245,7 +245,7 @@ $space-2xl: 3rem;
 
   .btn-icon {
     background: rgba(255, 255, 255, 0.9);
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    border: 1px solid rgba(50, 72, 89, 0.08);
     cursor: pointer;
     padding: $space-sm;
     opacity: 0.5;
@@ -267,7 +267,7 @@ $space-2xl: 3rem;
       border-color: rgba($pastel-green, 0.3);
       color: $pastel-green-dark;
       transform: translateY(-1px);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 2px 8px rgba(50, 72, 89, 0.06);
     }
 
     &.btn-delete:hover {
@@ -361,6 +361,6 @@ $space-2xl: 3rem;
     width: 100%;
     justify-content: flex-end;
     padding-top: $space-sm;
-    border-top: 1px solid rgba(0, 0, 0, 0.04);
+    border-top: 1px solid rgba(50, 72, 89, 0.04);
   }
 }

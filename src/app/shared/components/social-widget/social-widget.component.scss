@@ -1,10 +1,10 @@
 @use 'sass:color';
 
-$orange: #F97316;
-$black: #0F172A;
-$border-color: #E2E8F0;
+$accent: #405f77;
+$black: #344b5d;
+$border-color: #dcd6cb;
 $bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$bg-muted: #f7f4ef;
 $text-muted: #64748B;
 $text-secondary: #475569;
 
@@ -71,7 +71,7 @@ $radius-sm: 8px;
     }
 
     &.active {
-      color: $orange;
+      color: $accent;
       font-weight: 600;
     }
 
@@ -82,7 +82,7 @@ $radius-sm: 8px;
       display: inline-block;
 
       &.active {
-        background: #10b981;
+        background: #56738a;
       }
     }
   }
@@ -102,7 +102,7 @@ $radius-sm: 8px;
     height: 36px;
     margin: 0 auto 12px;
     border: 2px solid $border-color;
-    border-top-color: $orange;
+    border-top-color: $accent;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
@@ -185,7 +185,7 @@ $radius-sm: 8px;
     .user-status {
       margin: 2px 0 0;
       font-size: 11px;
-      color: #10b981;
+      color: #56738a;
       font-weight: 500;
     }
   }
@@ -213,7 +213,7 @@ $radius-sm: 8px;
     }
 
     &:hover:not(:disabled) {
-      border-color: $orange;
+      border-color: $accent;
     }
 
     &:disabled {
@@ -222,13 +222,13 @@ $radius-sm: 8px;
     }
 
     &.chat-btn:hover:not(:disabled) {
-      border-color: $orange;
-      color: $orange;
+      border-color: $accent;
+      color: $accent;
     }
 
     &.poke-btn:hover:not(:disabled) {
-      border-color: $orange;
-      color: $orange;
+      border-color: $accent;
+      color: $accent;
     }
   }
 
@@ -253,8 +253,8 @@ $radius-sm: 8px;
 
   .unfollow-btn {
     &:hover {
-      border-color: #ef4444;
-      color: #ef4444;
+      border-color: #886338;
+      color: #886338;
     }
   }
 }
@@ -265,14 +265,14 @@ $radius-sm: 8px;
   text-align: center;
 
   .view-all-link {
-    color: $orange;
+    color: $accent;
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
     transition: color 0.2s;
 
     &:hover {
-      color: color.adjust($orange, $lightness: -10%);
+      color: color.adjust($accent, $lightness: -10%);
     }
   }
 }

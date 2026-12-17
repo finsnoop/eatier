@@ -2,22 +2,22 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
-$color-error: #DC2626;
-$color-success: #16A34A;
+$orange: #415f77;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
+$color-error: #805539;
+$color-success: #456478;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -31,7 +31,7 @@ $radius-xl: 20px;
 .section {
   background: $bg-white;
   min-height: 100vh;
-  animation: fadeIn 0.3s ease-out;
+
 }
 
 .section-inner {
@@ -102,15 +102,15 @@ $radius-xl: 20px;
   border: 1px solid;
 
   &.frozen {
-    background: #FFFBEB;
-    border-color: #FDE68A;
+    background: #f4ebdc;
+    border-color: #d7bd96;
 
-    .alert-icon.orange { color: #F59E0B; }
+    .alert-icon.orange { color: #785632; }
   }
 
   &.deletion {
-    background: #FEF2F2;
-    border-color: #FECACA;
+    background: #f4ebdc;
+    border-color: #d7bd96;
 
     .alert-icon.error { color: $color-error; }
   }
@@ -139,7 +139,7 @@ $radius-xl: 20px;
       gap: 8px;
       padding: 8px 20px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border: 1px solid $black;
       border-radius: $radius-md;
       font-family: $font-sans;
@@ -168,16 +168,16 @@ $radius-xl: 20px;
   font-weight: 500;
 
   &.success {
-    background: #F0FDF4;
-    border: 1px solid #BBF7D0;
-    color: #166534;
+    background: #e6edf0;
+    border: 1px solid #b1c6d1;
+    color: #456478;
 
     lucide-icon { color: $color-success; }
   }
 
   &.error {
-    background: #FEF2F2;
-    border: 1px solid #FECACA;
+    background: #f4ebdc;
+    border: 1px solid #d7bd96;
     color: $color-error;
 
     lucide-icon { color: $color-error; }
@@ -212,7 +212,7 @@ $radius-xl: 20px;
     &.active {
       background: $bg-white;
       color: $color-text;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      box-shadow: 0 1px 3px rgba(50, 72, 89,0.06);
       font-weight: 600;
     }
   }
@@ -276,7 +276,7 @@ $radius-xl: 20px;
         margin: 0;
 
         &.active { color: $color-success; font-weight: 600; }
-        &.frozen { color: #F59E0B; font-weight: 600; }
+        &.frozen { color: #785632; font-weight: 600; }
         &.pending_deletion { color: $color-error; font-weight: 600; }
       }
     }
@@ -322,17 +322,17 @@ $radius-xl: 20px;
     }
 
     &.warning {
-      border-color: #FDE68A;
-      color: #D97706;
+      border-color: #d7bd96;
+      color: #785632;
 
-      &:hover:not(:disabled) { background: #FFFBEB; }
+      &:hover:not(:disabled) { background: #f4ebdc; }
     }
 
     &.danger {
-      border-color: #FECACA;
+      border-color: #d7bd96;
       color: $color-error;
 
-      &:hover:not(:disabled) { background: #FEF2F2; }
+      &:hover:not(:disabled) { background: #f4ebdc; }
     }
   }
 }
@@ -340,7 +340,7 @@ $radius-xl: 20px;
 .loading-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(0,0,0,0.3);
+  border: 2px solid rgba(50, 72, 89,0.3);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -435,7 +435,7 @@ $radius-xl: 20px;
       gap: 8px;
       padding: 10px 24px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border: 1px solid $black;
       border-radius: $radius-md;
       font-family: $font-sans;
@@ -606,7 +606,7 @@ $radius-xl: 20px;
   .send-code-btn {
     padding: 8px 16px;
     background: $black;
-    color: #fff;
+    color: #fffdf9;
     border: none;
     border-radius: $radius-sm;
     font-family: $font-sans;
@@ -626,7 +626,7 @@ $radius-xl: 20px;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -683,8 +683,8 @@ $radius-xl: 20px;
 }
 
 .warning-box {
-  background: #FFFBEB;
-  border: 1px solid #FDE68A;
+  background: #f4ebdc;
+  border: 1px solid #d7bd96;
   border-radius: $radius-md;
   padding: 16px;
   margin: 20px 24px 0;
@@ -692,7 +692,7 @@ $radius-xl: 20px;
   p {
     font-family: $font-sans;
     margin: 0 0 8px;
-    color: #92400E;
+    color: #785632;
 
     strong { font-weight: 600; }
 
@@ -701,7 +701,7 @@ $radius-xl: 20px;
 
   ul {
     margin: 0 0 0 16px;
-    color: #92400E;
+    color: #785632;
 
     li {
       font-family: $font-sans;
@@ -771,7 +771,7 @@ $radius-xl: 20px;
     .send-code-btn {
       padding: 10px 16px;
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border: none;
       border-radius: $radius-md;
       font-family: $font-sans;
@@ -865,7 +865,7 @@ $radius-xl: 20px;
 
     .btn-primary {
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border-color: $black;
 
       &:hover:not(:disabled) {
@@ -875,7 +875,7 @@ $radius-xl: 20px;
 
     .btn-danger {
       background: $color-error;
-      color: #fff;
+      color: #fffdf9;
       border-color: $color-error;
 
       &:hover:not(:disabled) {
@@ -936,37 +936,37 @@ $radius-xl: 20px;
 
 /* ===== Subscription & upgrade ===== */
 .upgrade-section { margin-bottom: 1.5rem; }
-.upgrade-head { h2 { color: #1E293B; margin: 0 0 0.25rem; } p { color: #64748B; font-size: 0.9rem; margin: 0 0 0.75rem; } }
+.upgrade-head { h2 { color: #344b5d; margin: 0 0 0.25rem; } p { color: #526271; font-size: 0.9rem; margin: 0 0 0.75rem; } }
 .upgrade-billing { display: flex; gap: 0.5rem; margin-bottom: 1rem;
-  button { padding: 0.4rem 1rem; border: 1px solid #E2E8F0; border-radius: 999px; background: #fff; color: #64748B; font-weight: 600; cursor: pointer;
-    &.active { background: #ff8c00; color: #fff; border-color: #ff8c00; } } }
+  button { padding: 0.4rem 1rem; border: 1px solid #dbd5ca; border-radius: 999px; background: #fffdf9; color: #526271; font-weight: 600; cursor: pointer;
+    &.active { background: #415f77; color: #fffdf9; border-color: #415f77; } } }
 .upgrade-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
-.upgrade-card { position: relative; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.5rem; background: #fff; display: flex; flex-direction: column;
-  &.popular { border-color: #ff8c00; box-shadow: 0 8px 24px rgba(255,140,0,0.12); }
-  .up-badge { position: absolute; top: -10px; left: 1.25rem; background: #ff8c00; color: #fff; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
-  h3 { color: #1E293B; margin: 0 0 0.5rem; font-size: 1.05rem; }
-  .up-price { font-size: 1.6rem; font-weight: 700; color: #1E293B; margin-bottom: 0.75rem;
-    span { font-size: 0.85rem; color: #94A3B8; font-weight: 500; } }
+.upgrade-card { position: relative; border: 1px solid #dbd5ca; border-radius: 12px; padding: 1.5rem; background: #fffdf9; display: flex; flex-direction: column;
+  &.popular { border-color: #415f77; box-shadow: 0 8px 24px rgba(255,140,0,0.12); }
+  .up-badge { position: absolute; top: -10px; left: 1.25rem; background: #415f77; color: #fffdf9; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
+  h3 { color: #344b5d; margin: 0 0 0.5rem; font-size: 1.05rem; }
+  .up-price { font-size: 1.6rem; font-weight: 700; color: #344b5d; margin-bottom: 0.75rem;
+    span { font-size: 0.85rem; color: #526271; font-weight: 500; } }
   ul { list-style: none; padding: 0; margin: 0 0 1.25rem; flex: 1;
-    li { padding: 0.3rem 0; color: #475569; font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; }
-    li::before { content: "✓"; color: #ff8c00; font-weight: 700; } }
-  .upgrade-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.65rem 1rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer;
-    &:hover { background: #e67e00; } } }
+    li { padding: 0.3rem 0; color: #526271; font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; }
+    li::before { content: "✓"; color: #415f77; font-weight: 700; } }
+  .upgrade-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.65rem 1rem; border: none; border-radius: 10px; background: #415f77; color: #fffdf9; font-weight: 600; cursor: pointer;
+    &:hover { background: #785632; } } }
 
 /* Modals */
 .upgrade-modal, .bank-modal { max-width: 460px; padding: 2rem; text-align: left;
-  h2 { color: #1E293B; margin: 0 0 0.5rem; }
-  .upgrade-total { color: #ff8c00; font-size: 1.2rem; font-weight: 700; margin: 0 0 1rem; }
+  h2 { color: #344b5d; margin: 0 0 0.5rem; }
+  .upgrade-total { color: #415f77; font-size: 1.2rem; font-weight: 700; margin: 0 0 1rem; }
   .payment-gateway-selector { display: flex; gap: 0.5rem; margin-bottom: 0.5rem;
-    .gateway-option { flex: 1; padding: 0.6rem 1rem; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; font-weight: 600; color: #64748B; cursor: pointer;
-      &.active { border-color: #ff8c00; color: #ff8c00; background: #FFFBF2; } } }
-  .pay-note { font-size: 0.78rem; color: #94A3B8; margin: 0 0 1rem; }
+    .gateway-option { flex: 1; padding: 0.6rem 1rem; border: 1px solid #dbd5ca; border-radius: 10px; background: #fffdf9; font-weight: 600; color: #526271; cursor: pointer;
+      &.active { border-color: #415f77; color: #415f77; background: #FFFBF2; } } }
+  .pay-note { font-size: 0.78rem; color: #526271; margin: 0 0 1rem; }
   .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end;
-    .btn-primary { padding: 0.7rem 1.25rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer; &:hover { background: #e67e00; } }
-    .btn-outline { padding: 0.7rem 1.25rem; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; color: #475569; font-weight: 600; cursor: pointer; } }
-  .bank-summary { color: #475569; line-height: 1.6; font-size: 0.95rem; strong { color: #ff8c00; } }
-  .bank-reference { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; padding: 0.75rem 1rem; background: #FFFBF2; border: 1px dashed #ff8c00; border-radius: 10px;
-    span { font-size: 0.75rem; color: #94A3B8; text-transform: uppercase; } strong { color: #1E293B; } .copy-btn { margin-left: auto; border: none; background: #ff8c00; color: #fff; padding: 0.35rem 0.7rem; border-radius: 6px; cursor: pointer; } }
-  .bank-row { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid #F1F5F9; span { color: #64748B; font-size: 0.82rem; } strong { color: #1E293B; } }
-  .bank-note { font-size: 0.8rem; color: #64748B; margin: 1rem 0 0; }
-  .bank-done { width: 100%; margin-top: 1rem; padding: 0.8rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer; } }
+    .btn-primary { padding: 0.7rem 1.25rem; border: none; border-radius: 10px; background: #415f77; color: #fffdf9; font-weight: 600; cursor: pointer; &:hover { background: #785632; } }
+    .btn-outline { padding: 0.7rem 1.25rem; border: 1px solid #dbd5ca; border-radius: 10px; background: #fffdf9; color: #526271; font-weight: 600; cursor: pointer; } }
+  .bank-summary { color: #526271; line-height: 1.6; font-size: 0.95rem; strong { color: #415f77; } }
+  .bank-reference { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; padding: 0.75rem 1rem; background: #FFFBF2; border: 1px dashed #415f77; border-radius: 10px;
+    span { font-size: 0.75rem; color: #526271; text-transform: uppercase; } strong { color: #344b5d; } .copy-btn { margin-left: auto; border: none; background: #415f77; color: #fffdf9; padding: 0.35rem 0.7rem; border-radius: 6px; cursor: pointer; } }
+  .bank-row { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid #f5f2ec; span { color: #526271; font-size: 0.82rem; } strong { color: #344b5d; } }
+  .bank-note { font-size: 0.8rem; color: #526271; margin: 1rem 0 0; }
+  .bank-done { width: 100%; margin-top: 1rem; padding: 0.8rem; border: none; border-radius: 10px; background: #415f77; color: #fffdf9; font-weight: 600; cursor: pointer; } }

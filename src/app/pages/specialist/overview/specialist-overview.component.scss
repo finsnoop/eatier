@@ -2,21 +2,21 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #F97316;
+$orange: #415f77;
 $orange-light: rgba($orange, 0.08);
-$black: #0F172A;
-$border-color: #E2E8F0;
-$bg-white: #FFFFFF;
-$bg-muted: #F8FAFC;
+$black: #344b5d;
+$border-color: #dbd5ca;
+$bg-white: #fffdf9;
+$bg-muted: #f5f2ec;
 
-$color-text: #0F172A;
-$color-text-secondary: #475569;
-$color-text-muted: #94A3B8;
+$color-text: #344b5d;
+$color-text-secondary: #526271;
+$color-text-muted: #526271;
 
 $radius-sm: 8px;
 $radius-md: 12px;
-$radius-lg: 16px;
-$radius-xl: 20px;
+$radius-lg: 10px;
+$radius-xl: 12px;
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -43,7 +43,7 @@ $radius-xl: 20px;
     max-width: 1200px;
     margin: 0 auto;
     padding: 32px clamp(16px, 3vw, 48px);
-    animation: fadeIn 0.3s ease-out;
+
   }
 }
 
@@ -57,7 +57,7 @@ $radius-xl: 20px;
   padding: 6px 14px;
   background: $orange-light;
   color: $orange;
-  border-radius: 20px;
+  border-radius: 12px;
   font-family: $font-sans;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -140,7 +140,7 @@ $radius-xl: 20px;
 
 .btn-primary {
   background: $black;
-  color: #fff;
+  color: #fffdf9;
   border: 1px solid $black;
 
   &:hover {
@@ -166,8 +166,8 @@ $radius-xl: 20px;
   margin-bottom: 24px;
   padding: 16px 24px;
   background: $bg-white;
-  border: 1px solid #FCD34D;
-  border-left: 4px solid #F59E0B;
+  border: 1px solid #d7bd96;
+  border-left: 4px solid #785632;
   border-radius: $radius-md;
   display: flex;
   align-items: center;
@@ -175,7 +175,7 @@ $radius-xl: 20px;
 
   .onboarding-icon {
     flex-shrink: 0;
-    color: #F59E0B;
+    color: #785632;
   }
 
   .onboarding-content {
@@ -216,8 +216,8 @@ $radius-xl: 20px;
   margin-bottom: 24px;
   padding: 16px 24px;
   background: $bg-white;
-  border: 1px solid #FECACA;
-  border-left: 4px solid #EF4444;
+  border: 1px solid #d7bd96;
+  border-left: 4px solid #805539;
   border-radius: $radius-md;
   display: flex;
   align-items: center;
@@ -225,7 +225,7 @@ $radius-xl: 20px;
 
   .error-icon {
     flex-shrink: 0;
-    color: #EF4444;
+    color: #805539;
   }
 
   .error-content {
@@ -296,7 +296,7 @@ $radius-xl: 20px;
   transition: box-shadow 0.2s;
 
   &:hover {
-    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    box-shadow: 0 4px 20px rgba(50, 72, 89,0.06);
   }
 
   .stat-icon {
@@ -415,11 +415,11 @@ $radius-xl: 20px;
 
       .count-badge {
         background: $black;
-        color: #fff;
+        color: #fffdf9;
         font-size: 0.6875rem;
         font-weight: 700;
         padding: 2px 8px;
-        border-radius: 20px;
+        border-radius: 12px;
         min-width: 22px;
         height: 22px;
         display: flex;
@@ -484,7 +484,7 @@ $radius-xl: 20px;
   gap: 12px;
   text-align: center;
 
-  .error-icon { color: #EF4444; }
+  .error-icon { color: #805539; }
 
   p {
     font-size: 0.875rem;
@@ -555,7 +555,7 @@ $radius-xl: 20px;
     transition: box-shadow 0.2s;
 
     &:hover {
-      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      box-shadow: 0 2px 12px rgba(50, 72, 89,0.06);
     }
 
     .request-header {
@@ -590,7 +590,7 @@ $radius-xl: 20px;
           font-family: $font-sans;
           font-size: 1rem;
           font-weight: 700;
-          color: #fff;
+          color: #fffdf9;
         }
 
         .client-details {
@@ -647,7 +647,7 @@ $radius-xl: 20px;
         color: $color-text-secondary;
         line-height: 1.5;
         margin: 0;
-        font-style: italic;
+        font-style: normal;
       }
     }
 
@@ -690,7 +690,7 @@ $radius-xl: 20px;
 
     .booking-date {
       background: $black;
-      color: #fff;
+      color: #fffdf9;
       border-radius: $radius-md;
       padding: 12px;
       text-align: center;
@@ -817,16 +817,16 @@ $radius-xl: 20px;
         font-size: 0.6875rem;
         font-weight: 600;
         padding: 2px 8px;
-        border-radius: 20px;
+        border-radius: 12px;
 
         &.status-paid {
-          background: #DCFCE7;
-          color: #16A34A;
+          background: #e6edf0;
+          color: #456478;
         }
 
         &.status-processing {
-          background: #FEF3C7;
-          color: #D97706;
+          background: #f4ebdc;
+          color: #785632;
         }
 
         &.status-pending {
@@ -854,7 +854,7 @@ $radius-xl: 20px;
     transition: box-shadow 0.2s;
 
     &:hover {
-      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      box-shadow: 0 2px 12px rgba(50, 72, 89,0.06);
     }
 
     .review-header {
@@ -889,7 +889,7 @@ $radius-xl: 20px;
           font-family: $font-sans;
           font-size: 0.875rem;
           font-weight: 700;
-          color: #fff;
+          color: #fffdf9;
         }
 
         .client-details {
@@ -937,7 +937,7 @@ $radius-xl: 20px;
         color: $color-text-muted;
         background: $bg-muted;
         padding: 2px 8px;
-        border-radius: 20px;
+        border-radius: 12px;
       }
     }
   }

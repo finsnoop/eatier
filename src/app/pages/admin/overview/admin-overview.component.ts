@@ -930,9 +930,9 @@ export class AdminOverviewComponent implements OnInit {
 
   getBubbleColor(location: GeoLocation): string {
     const metric = this.geoMetric();
-    if (metric === 'businesses') return '#3b82f6'; // Blue
-    if (metric === 'users') return '#10b981'; // Green
-    return '#f59e0b'; // Orange for bookings
+    if (metric === 'businesses') return '#415f77'; // Blue
+    if (metric === 'users') return '#456478'; // Green
+    return '#785632'; // Orange for bookings
   }
 
   showLocationTooltip(location: GeoLocation, event: MouseEvent): void {

@@ -2,7 +2,7 @@
   <!-- Header -->
   <div class="legacy-header">
     <div class="header-content">
-      <h1>👥 Legacy Account Access</h1>
+      <h1>Legacy Account Access</h1>
       <p>Grant trusted individuals access to manage your account</p>
     </div>
 
@@ -11,21 +11,21 @@
       class="grant-access-btn"
       (click)="openGrantModal()"
     >
-      ➕ Grant Access
+      Grant Access
     </button>
   </div>
 
   <!-- Success/Error Messages -->
   @if (successMessage()) {
     <div class="success-message">
-      <span class="success-icon">✅</span>
+
       {{ successMessage() }}
     </div>
   }
 
   @if (errorMessage()) {
     <div class="error-message">
-      <span class="error-icon">⚠️</span>
+
       {{ errorMessage() }}
     </div>
   }
@@ -41,7 +41,7 @@
       </div>
     } @else if (legacyAccesses().length === 0) {
       <div class="empty-state">
-        <span class="empty-icon">👥</span>
+
         <h3>No access grants yet</h3>
         <p>Grant access to trusted individuals to help manage your account</p>
         <button type="button" class="primary-btn" (click)="openGrantModal()">
@@ -104,7 +104,7 @@
               <div class="permissions-grid">
                 @for (permission of Object.keys(access.permissions); track permission) {
                   <div class="permission-item" [class.enabled]="getPermissionValue(access.permissions, permission)">
-                    <span class="permission-icon">{{ getPermissionIcon(permission) }}</span>
+
                     <span class="permission-label">{{ getPermissionLabel(permission) }}</span>
                     @if (getPermissionValue(access.permissions, permission)) {
                       <span class="permission-status">✓</span>
@@ -124,7 +124,7 @@
                   class="action-btn toggle"
                   (click)="toggleAccessStatus(access)"
                 >
-                  ⏸️ Suspend
+                  ⏸Suspend
                 </button>
               } @else if (!isExpired(access)) {
                 <button
@@ -132,7 +132,7 @@
                   class="action-btn toggle"
                   (click)="toggleAccessStatus(access)"
                 >
-                  ▶️ Activate
+                  ▶Activate
                 </button>
               }
 
@@ -141,7 +141,7 @@
                 class="action-btn revoke"
                 (click)="openRevokeModal(access)"
               >
-                🗑️ Revoke
+                Revoke
               </button>
             </div>
           </div>
@@ -156,7 +156,7 @@
   <div class="modal-overlay" (click)="closeGrantModal()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>👥 Grant Legacy Access</h3>
+        <h3>Grant Legacy Access</h3>
         <button type="button" class="close-btn" (click)="closeGrantModal()">✕</button>
       </div>
 
@@ -270,12 +270,12 @@
   <div class="modal-overlay" (click)="closeRevokeModal()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>🗑️ Revoke Access</h3>
+        <h3>Revoke Access</h3>
         <button type="button" class="close-btn" (click)="closeRevokeModal()">✕</button>
       </div>
 
       <div class="revoke-warning">
-        <p><strong>⚠️ Are you sure?</strong></p>
+        <p><strong>!Are you sure?</strong></p>
         <p>You are about to revoke access for <strong>{{ selectedAccess()!.delegateName }}</strong> ({{ selectedAccess()!.delegateEmail }}).</p>
         <p>They will no longer be able to access or manage your account.</p>
       </div>

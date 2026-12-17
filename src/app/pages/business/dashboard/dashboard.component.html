@@ -1,54 +1,44 @@
-<div class="business-dashboard-wrapper" [class.menu-open]="mobileMenuOpen()">
-  <!-- Mobile Header -->
-  <header class="mobile-header">
-    <button type="button" class="menu-toggle" (click)="toggleMobileMenu()" aria-label="Toggle menu">
-      <span class="hamburger" [class.open]="mobileMenuOpen()">
-        <span></span>
-        <span></span>
-        <span></span>
-      </span>
+<div class="workspace" [class.menu-open]="mobileMenuOpen()" [class.compact]="compact()"
+     (keydown.escape)="closeMobileMenu(); menuButton.focus()">
+  <button class="skip" (click)="content.focus()">Skip to content</button>
+  <header class="workspace-bar">
+    <button #menuButton type="button" class="mobile-toggle" aria-controls="workspace-nav" aria-label="Toggle navigation"
+      [attr.aria-expanded]="mobileMenuOpen()" (click)="toggleMobileMenu()">
+      <lucide-icon [img]="mobileMenuOpen() ? X : Menu" [size]="22" />
     </button>
-    <h2 class="mobile-title">Business Dashboard</h2>
-    <div class="mobile-user-avatar">
-      {{ getUserInitials() }}
-    </div>
+    <a class="brand" routerLink="/about" aria-label="Itiyum home"><app-brand-logo /></a>
+    <button class="resize" type="button" aria-label="Compact navigation" [attr.aria-pressed]="compact()" (click)="compact.set(!compact())">
+      <lucide-icon [img]="PanelLeft" [size]="19" />
+    </button>
+    <span class="area">Itiyum for Business</span>
+    <a class="help" routerLink="/help" aria-label="Help centre"><lucide-icon [img]="CircleHelp" [size]="18" /><span>Help centre</span></a>
+    @if (currentUser()) {
+      <div class="identity">
+        <span class="initial">{{ getUserInitials() }}</span>
+        <span class="user-name">{{ getUserDisplayName() }}</span>
+        <span class="user-role">Business Owner</span>
+      </div>
+    }
   </header>
-
-  <!-- Overlay for mobile -->
   @if (mobileMenuOpen()) {
     <div class="nav-overlay" (click)="closeMobileMenu()"></div>
   }
-
-  <!-- Business Sidebar Navigation -->
-  <nav class="business-nav" [class.open]="mobileMenuOpen()">
-    <div class="nav-brand">
-      <h2>Business Dashboard</h2>
-      @if (currentUser()) {
-        <div class="user-info">
-          <div class="user-avatar">
-            {{ getUserInitials() }}
-          </div>
-          <span class="user-name">{{ getUserDisplayName() }}</span>
-          <span class="user-role">Business Owner</span>
-        </div>
-      }
-    </div>
-
+  <nav class="rail" id="workspace-nav" aria-label="Dashboard navigation">
     <ul class="nav-links">
       <li>
-        <a routerLink="/dashboard/business/overview" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/overview" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Overview">
           <lucide-icon [img]="BarChart3" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Overview</span>
         </a>
       </li>
       <li>
-        <a routerLink="/about" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/about" class="nav-link" (click)="closeMobileMenu()" title="Explore Itiyum">
           <lucide-icon [img]="Globe" [size]="20" class="nav-icon"></lucide-icon>
-          <span class="nav-label">Site</span>
+          <span class="nav-label">Explore Itiyum</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/notifications" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/notifications" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Notifications">
           <lucide-icon [img]="Bell" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Notifications</span>
           @if (unreadCount() > 0) {
@@ -57,19 +47,19 @@
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/menu" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/menu" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Menu">
           <lucide-icon [img]="UtensilsCrossed" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Menu</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/bookings" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/bookings" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Bookings">
           <lucide-icon [img]="Calendar" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Bookings</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/reviews" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/reviews" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Reviews">
           <lucide-icon [img]="Star" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Reviews</span>
         </a>
@@ -80,63 +70,69 @@
           address, facilities, media). The route has always existed but was not linked from
           anywhere in the app, so the page was unreachable and owners had no way to find it.
         -->
-        <a routerLink="/dashboard/business/profile" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/profile" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Business Profile">
           <lucide-icon [img]="Settings" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Business Profile</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/digital-card" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/digital-card" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Digital Card">
           <lucide-icon [img]="Store" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Digital Card</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/accounts" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/accounts" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Accounts">
           <lucide-icon [img]="CreditCard" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Accounts</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/analytics" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/analytics" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Analytics">
           <lucide-icon [img]="TrendingUp" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Analytics</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/ads" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/ads" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Ads">
           <lucide-icon [img]="Megaphone" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Ads</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/social" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/social" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Social">
           <lucide-icon [img]="Users" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Social</span>
         </a>
       </li>
       <li>
-        <a routerLink="/dashboard/business/insights" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+        <a routerLink="/dashboard/business/insights" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Insights">
           <lucide-icon [img]="Settings" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Insights</span>
         </a>
       </li>
+      <li><a routerLink="/dashboard/business/orders" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Orders">
+          <lucide-icon [img]="ShoppingBag" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Orders</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/messages" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Messages">
+          <lucide-icon [img]="MessageSquare" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Messages</span>
+        </a></li>
     </ul>
 
     <div class="nav-footer">
-      <a routerLink="/dashboard/business/accounts" class="upgrade-btn" (click)="closeMobileMenu()">
+      <a routerLink="/dashboard/business/accounts" class="upgrade-btn" title="Upgrade plan" (click)="closeMobileMenu()">
         <lucide-icon [img]="Crown" [size]="20" class="nav-icon"></lucide-icon>
         <span class="nav-label">Upgrade Plan</span>
       </a>
-      <button type="button" class="logout-btn" (click)="logout()">
+      <button type="button" class="logout-btn" title="Log out" (click)="logout()">
         <lucide-icon [img]="LogOut" [size]="20" class="nav-icon"></lucide-icon>
         <span class="nav-label">Logout</span>
       </button>
     </div>
   </nav>
-
-  <main class="dashboard">
-    <h1><span class="itiyum-brand">Itiyum</span> for Business</h1>
+  <main #content class="workspace-content" tabindex="-1" (focusin)="closeMobileMenu()">
     <router-outlet></router-outlet>
   </main>
 </div>

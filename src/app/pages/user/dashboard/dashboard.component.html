@@ -1,41 +1,33 @@
-<div class="user-dashboard" [class.menu-open]="mobileMenuOpen()">
-  <!-- Mobile Header -->
-  <header class="mobile-header">
-    <button type="button" class="menu-toggle" (click)="toggleMobileMenu()" aria-label="Toggle menu">
-      <span class="hamburger" [class.open]="mobileMenuOpen()">
-        <span></span>
-        <span></span>
-        <span></span>
-      </span>
+<div class="workspace" [class.menu-open]="mobileMenuOpen()" [class.compact]="compact()"
+     (keydown.escape)="closeMobileMenu(); menuButton.focus()">
+  <button class="skip" (click)="content.focus()">Skip to content</button>
+  <header class="workspace-bar">
+    <button #menuButton type="button" class="mobile-toggle" aria-controls="workspace-nav" aria-label="Toggle navigation"
+      [attr.aria-expanded]="mobileMenuOpen()" (click)="toggleMobileMenu()">
+      <lucide-icon [img]="mobileMenuOpen() ? X : Menu" [size]="22" />
     </button>
-    <h2 class="mobile-title">{{ dashboardTitle() }}</h2>
-    <div class="mobile-user-avatar">
-      {{ getUserDisplayName().charAt(0).toUpperCase() }}
-    </div>
+    <a class="brand" routerLink="/about" aria-label="Itiyum home"><app-brand-logo /></a>
+    <button class="resize" type="button" aria-label="Compact navigation" [attr.aria-pressed]="compact()" (click)="compact.set(!compact())">
+      <lucide-icon [img]="PanelLeft" [size]="19" />
+    </button>
+    <span class="area">{{ dashboardTitle() }}</span>
+    <a class="help" routerLink="/help" aria-label="Help centre"><lucide-icon [img]="CircleHelp" [size]="18" /><span>Help centre</span></a>
+    @if (currentUser()) {
+      <div class="identity">
+        <span class="initial">{{ getUserDisplayName().charAt(0).toUpperCase() }}</span>
+        <span class="user-name">{{ getUserDisplayName() }}</span>
+        <span class="user-role">{{ (userRole() || '').split('_').join(' ') | titlecase }}</span>
+      </div>
+    }
   </header>
-
-  <!-- Overlay for mobile -->
   @if (mobileMenuOpen()) {
     <div class="nav-overlay" (click)="closeMobileMenu()"></div>
   }
-
-  <nav class="user-nav" [class.open]="mobileMenuOpen()">
-    <div class="nav-brand">
-      <h2>{{ dashboardTitle() }}</h2>
-      @if (currentUser()) {
-        <div class="user-info">
-          <div class="user-avatar">
-            {{ getUserDisplayName().charAt(0).toUpperCase() }}
-          </div>
-          <span class="user-name">{{ getUserDisplayName() }}</span>
-          <span class="user-role">{{ userRole() | titlecase }}</span>
-        </div>
-      }
-    </div>
+  <nav class="rail" id="workspace-nav" aria-label="Dashboard navigation">
     <ul class="nav-links">
       @for (item of navigationItems(); track item.path) {
         <li>
-          <a [routerLink]="item.isAbsolute ? item.path : [basePath(), item.path]" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+          <a [routerLink]="item.isAbsolute ? item.path : [basePath(), item.path]" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" [attr.title]="item.label" (click)="closeMobileMenu()">
             <lucide-icon [img]="item.icon" [size]="20" class="nav-icon"></lucide-icon>
             <span class="nav-label">{{ item.label }}</span>
           </a>
@@ -45,19 +37,18 @@
 
     <div class="nav-footer">
       @if (canUpgrade()) {
-        <a [routerLink]="[basePath(), 'accounts']" class="upgrade-btn" (click)="closeMobileMenu()">
+        <a [routerLink]="[basePath(), 'accounts']" class="upgrade-btn" title="Upgrade plan" (click)="closeMobileMenu()">
           <lucide-icon [img]="Crown" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Upgrade Plan</span>
         </a>
       }
-      <button type="button" class="logout-btn" (click)="logout()">
+      <button type="button" class="logout-btn" title="Log out" (click)="logout()">
         <lucide-icon [img]="LogOut" [size]="20" class="nav-icon"></lucide-icon>
         <span class="nav-label">Logout</span>
       </button>
     </div>
   </nav>
-
-  <main class="dashboard-content">
+  <main #content class="workspace-content" tabindex="-1" (focusin)="closeMobileMenu()">
     <router-outlet></router-outlet>
   </main>
 </div>

@@ -25,8 +25,8 @@ export class DigitalCardComponent implements OnInit {
   successMessage = signal<string | null>(null);
 
   // Customization form state
-  primaryColor = signal<string>('#667eea');
-  secondaryColor = signal<string>('#764ba2');
+  primaryColor = signal<string>('#415f77');
+  secondaryColor = signal<string>('#648299');
   logoPosition = signal<'top' | 'center' | 'bottom'>('top');
   includeQR = signal<boolean>(true);
   includeContact = signal<boolean>(true);
@@ -37,12 +37,12 @@ export class DigitalCardComponent implements OnInit {
 
   // Color presets
   readonly colorPresets = [
-    { name: 'Ocean Blue', primary: '#667eea', secondary: '#764ba2' },
-    { name: 'Sunset Orange', primary: '#f093fb', secondary: '#f5576c' },
-    { name: 'Forest Green', primary: '#4facfe', secondary: '#00f2fe' },
-    { name: 'Royal Purple', primary: '#a8edea', secondary: '#fed6e3' },
-    { name: 'Warm Red', primary: '#ff9a9e', secondary: '#fecfef' },
-    { name: 'Cool Gray', primary: '#667eea', secondary: '#764ba2' }
+    { name: 'Harbour blue', primary: '#405e76', secondary: '#648299' },
+    { name: 'Roasted almond', primary: '#705239', secondary: '#987955' },
+    { name: 'Slate', primary: '#465c6b', secondary: '#687988' },
+    { name: 'Sandstone', primary: '#80613d', secondary: '#a48459' },
+    { name: 'Ink', primary: '#364c61', secondary: '#536b80' },
+    { name: 'Bronze', primary: '#675b4b', secondary: '#927957' }
   ];
 
   readonly layoutOptions = [
@@ -92,8 +92,8 @@ export class DigitalCardComponent implements OnInit {
             updatedAt: new Date(),
             qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://itiyum.com/restaurants/${response.business.slug || response.business.id}`,
             businessCardCustomization: {
-              primaryColor: '#667eea',
-              secondaryColor: '#764ba2',
+              primaryColor: '#415f77',
+              secondaryColor: '#648299',
               logoPosition: 'top',
               includeQR: true,
               includeContact: true,
@@ -136,8 +136,8 @@ export class DigitalCardComponent implements OnInit {
   }
 
   private applyCustomization(customization: any): void {
-    this.primaryColor.set(customization.primaryColor || '#667eea');
-    this.secondaryColor.set(customization.secondaryColor || '#764ba2');
+    this.primaryColor.set(customization.primaryColor || '#415f77');
+    this.secondaryColor.set(customization.secondaryColor || '#648299');
     this.logoPosition.set(customization.logoPosition || 'top');
     this.includeQR.set(customization.includeQR ?? true);
     this.includeContact.set(customization.includeContact ?? true);

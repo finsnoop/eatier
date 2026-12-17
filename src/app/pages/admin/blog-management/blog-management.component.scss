@@ -15,13 +15,13 @@
 
   h1 {
     font-size: 1.75rem;
-    color: #333;
+    color: #344b5d;
   }
 }
 
 .btn-primary {
   padding: 0.75rem 1.5rem;
-  background: #99410d;
+  background: #785632;
   color: white;
   border: none;
   border-radius: 8px;
@@ -30,7 +30,7 @@
   transition: background 0.2s;
 
   &:hover:not(:disabled) {
-    background: #5a6fd6;
+    background: #415f77;
   }
 
   &:disabled {
@@ -41,8 +41,8 @@
 
 .btn-secondary {
   padding: 0.75rem 1.5rem;
-  background: #e9ecef;
-  color: #333;
+  background: #f5f2ec;
+  color: #344b5d;
   border: none;
   border-radius: 8px;
   font-weight: 600;
@@ -60,24 +60,24 @@
     background: white;
     padding: 1.25rem;
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    box-shadow: 0 2px 8px rgba(50, 72, 89,0.08);
     text-align: center;
 
     .stat-number {
       display: block;
       font-size: 2rem;
       font-weight: 700;
-      color: #333;
+      color: #344b5d;
     }
 
     .stat-label {
       font-size: 0.85rem;
-      color: #888;
+      color: #526271;
     }
 
     &.published .stat-number { color: #50697b; }
-    &.draft .stat-number { color: #ffc107; }
-    &.views .stat-number { color: #99410d; }
+    &.draft .stat-number { color: #a78046; }
+    &.views .stat-number { color: #785632; }
   }
 }
 
@@ -96,18 +96,18 @@
     input {
       flex: 1;
       padding: 0.75rem 1rem;
-      border: 1px solid #ddd;
+      border: 1px solid #dbd5ca;
       border-radius: 8px 0 0 8px;
       outline: none;
 
       &:focus {
-        border-color: #99410d;
+        border-color: #785632;
       }
     }
 
     button {
       padding: 0.75rem 1rem;
-      background: #99410d;
+      background: #785632;
       color: white;
       border: none;
       border-radius: 0 8px 8px 0;
@@ -117,14 +117,14 @@
 
   select {
     padding: 0.75rem 1rem;
-    border: 1px solid #ddd;
+    border: 1px solid #dbd5ca;
     border-radius: 8px;
     min-width: 150px;
     cursor: pointer;
     outline: none;
 
     &:focus {
-      border-color: #99410d;
+      border-color: #785632;
     }
   }
 }
@@ -133,7 +133,7 @@
 .posts-table-container {
   background: white;
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: 0 2px 8px rgba(50, 72, 89,0.08);
   overflow: hidden;
 }
 
@@ -144,30 +144,30 @@
   th, td {
     padding: 1rem;
     text-align: left;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #f5f2ec;
   }
 
   th {
-    background: #f8f9fa;
+    background: #f5f2ec;
     font-weight: 600;
-    color: #555;
+    color: #526271;
     font-size: 0.85rem;
     text-transform: uppercase;
   }
 
   tbody tr:hover {
-    background: #f8f9fa;
+    background: #f5f2ec;
   }
 
   .title-cell {
     .post-title {
       font-weight: 600;
-      color: #333;
+      color: #344b5d;
     }
 
     .post-slug {
       font-size: 0.8rem;
-      color: #999;
+      color: #526271;
     }
 
     .featured-badge {
@@ -177,7 +177,7 @@
 
   .status-badge {
     padding: 0.25rem 0.75rem;
-    border-radius: 20px;
+    border-radius: 12px;
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: capitalize;
@@ -188,13 +188,13 @@
     }
 
     &.status-draft {
-      background: #fff3cd;
-      color: #856404;
+      background: #f4ebdc;
+      color: #785632;
     }
 
     &.status-archived {
-      background: #e2e3e5;
-      color: #383d41;
+      background: #dbd5ca;
+      color: #344b5d;
     }
   }
 
@@ -206,7 +206,7 @@
 
 .btn-icon {
   padding: 0.5rem;
-  background: #f0f0f0;
+  background: #f5f2ec;
   border: none;
   border-radius: 6px;
   cursor: pointer;
@@ -214,11 +214,11 @@
   transition: background 0.2s;
 
   &:hover {
-    background: #e0e0e0;
+    background: #dbd5ca;
   }
 
   &.danger:hover {
-    background: #fee;
+    background: #f4ebdc;
   }
 }
 
@@ -226,7 +226,7 @@
 .loading-state, .empty-state {
   padding: 3rem;
   text-align: center;
-  color: #888;
+  color: #526271;
 }
 
 // Pagination
@@ -239,7 +239,7 @@
 
   button {
     padding: 0.5rem 1rem;
-    background: #99410d;
+    background: #785632;
     color: white;
     border: none;
     border-radius: 6px;
@@ -256,7 +256,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(50, 72, 89, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -266,7 +266,7 @@
 
 .modal-content {
   background: white;
-  border-radius: 16px;
+  border-radius: 12px;
   width: 100%;
   max-width: 800px;
   max-height: 90vh;
@@ -278,7 +278,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid #f5f2ec;
 
   h2 {
     font-size: 1.25rem;
@@ -289,7 +289,7 @@
     border: none;
     font-size: 1.5rem;
     cursor: pointer;
-    color: #888;
+    color: #526271;
   }
 }
 
@@ -303,19 +303,19 @@
       display: block;
       margin-bottom: 0.5rem;
       font-weight: 600;
-      color: #555;
+      color: #526271;
     }
 
     input, select, textarea {
       width: 100%;
       padding: 0.75rem;
-      border: 1px solid #ddd;
+      border: 1px solid #dbd5ca;
       border-radius: 8px;
       font-size: 1rem;
       outline: none;
 
       &:focus {
-        border-color: #99410d;
+        border-color: #785632;
       }
     }
 
@@ -348,6 +348,6 @@
   justify-content: flex-end;
   gap: 1rem;
   padding: 1.5rem;
-  border-top: 1px solid #eee;
+  border-top: 1px solid #f5f2ec;
 }
 
