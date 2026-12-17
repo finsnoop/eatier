@@ -1,3 +1,4 @@
+import { DiscoverySearch } from '../../../shared/discovery-search';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { PublicSpecialistService, SpecialistListItem } from '../../../core/services/public-specialist.service';
 import {
@@ -62,6 +63,7 @@ export class SpecialistListComponent implements OnInit {
     return pages;
   });
 
+  private readonly discovery = new DiscoverySearch();
   searchQuery = signal('');
   selectedSpecialty = signal('');
   selectedRating = signal('');
@@ -167,7 +169,8 @@ loadSpecialists(): void {
     params.priceRange = this.selectedPriceRange();
   }
 
-    this.publicSpecialistService.getSpecialists(params).subscribe({
+    this.discovery.cancel();
+    this.discovery.request = this.publicSpecialistService.getSpecialists(params).subscribe({
       next: (response) => {
         let filtered = response.specialists;
 
@@ -237,7 +240,7 @@ loadSpecialists(): void {
   onSearchChange(value: string): void {
     this.searchQuery.set(value);
     this.currentPage.set(1);
-    this.loadSpecialists();
+    this.discovery.schedule(this.searchQuery(), () => this.loadSpecialists());
   }
 
   onSpecialtyChange(value: string): void {

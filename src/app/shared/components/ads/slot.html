@@ -1,0 +1,7 @@
+@if (current(); as ad) {
+  <app-creative [class.inline-ad]="placement !== 'header_banner'"
+    [class.banner-ad-container]="true" [class.sidebar-ad-card]="placement.startsWith('sidebar_')"
+    [viewedAd]="ad" [ad]="ad" [placement]="placement"></app-creative>
+} @else {
+  <span hidden class="empty-state"></span>
+}

@@ -117,13 +117,13 @@ $space-2xl: 48px;
   }
 
   &.alert-success {
-    border-left: 4px solid #22C55E;
-    color: #16A34A;
+    border-left: 4px solid #50697b;
+    color: #50697b;
   }
 
   &.alert-error {
-    border-left: 4px solid #EF4444;
-    color: #DC2626;
+    border-left: 4px solid #785a36;
+    color: #785a36;
   }
 }
 
@@ -150,12 +150,12 @@ $space-2xl: 48px;
     width: 100%;
 
     &.total-accent { background: $orange; }
-    &.active-accent { background: #22C55E; }
+    &.active-accent { background: #50697b; }
     &.draft-accent { background: $orange; }
-    &.paused-accent { background: #A855F7; }
-    &.spend-accent { background: #EF4444; }
+    &.paused-accent { background: #9b470f; }
+    &.spend-accent { background: #785a36; }
     &.impressions-accent { background: $orange; }
-    &.clicks-accent { background: #22C55E; }
+    &.clicks-accent { background: #50697b; }
     &.ctr-accent { background: $orange; }
   }
 
@@ -176,12 +176,12 @@ $space-2xl: 48px;
       color: $orange;
       flex-shrink: 0;
 
-      &.active-icon { background: rgba(#22C55E, 0.1); color: #16A34A; }
+      &.active-icon { background: rgba(#50697b, 0.1); color: #50697b; }
       &.draft-icon { background: $orange-light; color: $orange; }
-      &.paused-icon { background: rgba(#A855F7, 0.1); color: #9333EA; }
-      &.spend-icon { background: rgba(#EF4444, 0.1); color: #DC2626; }
+      &.paused-icon { background: rgba(#9b470f, 0.1); color: #92400e; }
+      &.spend-icon { background: rgba(#785a36, 0.1); color: #785a36; }
       &.impressions-icon { background: $orange-light; color: $orange; }
-      &.clicks-icon { background: rgba(#22C55E, 0.1); color: #16A34A; }
+      &.clicks-icon { background: rgba(#50697b, 0.1); color: #50697b; }
       &.ctr-icon { background: $orange-light; color: $orange; }
     }
 
@@ -391,10 +391,10 @@ $space-2xl: 48px;
     flex-shrink: 0;
 
     &.dot-draft { background: $orange; }
-    &.dot-active { background: #22C55E; }
-    &.dot-paused { background: #A855F7; }
+    &.dot-active { background: #50697b; }
+    &.dot-paused { background: #9b470f; }
     &.dot-completed { background: $color-text-muted; }
-    &.dot-cancelled { background: #EF4444; }
+    &.dot-cancelled { background: #785a36; }
   }
 
   &.status-draft {
@@ -404,15 +404,15 @@ $space-2xl: 48px;
   }
 
   &.status-active {
-    background: rgba(#22C55E, 0.08);
-    color: #16A34A;
-    border-color: rgba(#22C55E, 0.2);
+    background: rgba(#50697b, 0.08);
+    color: #50697b;
+    border-color: rgba(#50697b, 0.2);
   }
 
   &.status-paused {
-    background: rgba(#A855F7, 0.08);
-    color: #9333EA;
-    border-color: rgba(#A855F7, 0.2);
+    background: rgba(#9b470f, 0.08);
+    color: #92400e;
+    border-color: rgba(#9b470f, 0.2);
   }
 
   &.status-completed {
@@ -422,9 +422,9 @@ $space-2xl: 48px;
   }
 
   &.status-cancelled {
-    background: rgba(#EF4444, 0.08);
-    color: #DC2626;
-    border-color: rgba(#EF4444, 0.2);
+    background: rgba(#785a36, 0.08);
+    color: #785a36;
+    border-color: rgba(#785a36, 0.2);
   }
 }
 
@@ -478,8 +478,8 @@ $space-2xl: 48px;
     }
 
     &.btn-success:hover {
-      border-color: #16A34A;
-      color: #16A34A;
+      border-color: #50697b;
+      color: #50697b;
     }
 
     &.btn-warning:hover {
@@ -488,8 +488,8 @@ $space-2xl: 48px;
     }
 
     &.btn-danger:hover {
-      border-color: #DC2626;
-      color: #DC2626;
+      border-color: #785a36;
+      color: #785a36;
     }
   }
 }
@@ -717,7 +717,7 @@ $space-2xl: 48px;
   }
 
   .warning-text {
-    color: #DC2626;
+    color: #785a36;
     font-weight: 600;
     margin-top: $space-sm;
     font-size: 0.875rem;
@@ -802,9 +802,9 @@ $space-2xl: 48px;
 
   .btn-danger {
     padding: 10px 20px;
-    background: #DC2626;
+    background: #785a36;
     color: #fff;
-    border: 1px solid #DC2626;
+    border: 1px solid #785a36;
     border-radius: $radius-md;
     font-size: 0.8125rem;
     font-weight: 600;
@@ -812,7 +812,7 @@ $space-2xl: 48px;
     transition: all 0.2s;
     font-family: $font-sans;
 
-    &:hover { background: color.adjust(#DC2626, $lightness: 10%); border-color: color.adjust(#DC2626, $lightness: 10%); }
+    &:hover { background: color.adjust(#785a36, $lightness: 10%); border-color: color.adjust(#785a36, $lightness: 10%); }
   }
 }
 

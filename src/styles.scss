@@ -1,3 +1,4 @@
+@use './styles/public-pages';
 @use './styles/design-system.scss' as *;
 
 // ===================================
@@ -9,9 +10,9 @@
 // GLOBAL BRAND STYLING
 // ===================================
 
-// Orange color for Itiyum brand name everywhere
+// Shared Itiyum wordmark accent
 .itiyum-brand {
-  color: #ff8c00 !important;
+  color: var(--yum-spice) !important;
   font-weight: inherit;
 }
 
@@ -366,7 +367,7 @@ a {
   transition: all var(--transition-normal);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--clr-error) 0%, #dc2626 100%);
+  background: linear-gradient(135deg, var(--clr-error) 0%, #785a36 100%);
   color: var(--clr-neutral-0);
 
   &:disabled {
@@ -381,7 +382,7 @@ a {
   }
 
   &:hover {
-    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    background: linear-gradient(135deg, #785a36 0%, #785a36 100%);
     transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
   }
@@ -445,8 +446,8 @@ a {
   }
 
   &.error {
-    border-color: #dc2626; // Red error border
-    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
+    border-color: #785a36; // Red error border
+    box-shadow: 0 0 0 2px rgba(120, 90, 54, 0.1);
   }
 }
 
@@ -648,9 +649,9 @@ a {
 // Colors - NYT Style
 .text-primary { color: #0284c7; } // NYT blue
 .text-secondary { color: #000000; } // NYT black
-.text-success { color: #16a34a; } // Green
-.text-warning { color: #d97706; } // Orange
-.text-error { color: #dc2626; } // Red
+.text-success { color: #50697b; } // Green
+.text-warning { color: var(--yum-spice); } // Orange
+.text-error { color: #785a36; } // Red
 .text-muted { color: #737373; } // Medium gray
 
 // ===================================
@@ -810,3 +811,39 @@ a {
     transform: scale(1);
   }
 }
+
+:root {
+  --yum-ink: #41464a;
+  --yum-paper: #f1ece3;
+  --yum-sand: #e3d6c2;
+  --yum-mist: #d7dfe2;
+  --yum-spice: #705333;
+  --yum-action: #526b7a;
+  --yum-hover: #435f70;
+}
+html { scroll-padding-top: 6rem; }
+body :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #a7430d;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+.yum-wordmark {
+  font: 800 2rem/1.15 'Playfair Display', Georgia, serif;
+  letter-spacing: -.055em;
+  color: var(--yum-ink);
+}
+.yum-wordmark::after { content: '.'; color: var(--yum-spice); }
+
+// Editorial emphasis uses weight instead of slanted text.
+body :is(em, cite, address, blockquote, i, h1, h2, h3, h4, p, a, span, button, input, textarea, li) {
+  font-style: normal !important;
+}
+body em { font-weight: 600; }

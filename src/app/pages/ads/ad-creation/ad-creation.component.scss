@@ -3,17 +3,17 @@
 $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-$orange: #F97316;
+$orange: #526b7a;
 $orange-light: rgba($orange, 0.08);
 $orange-medium: rgba($orange, 0.15);
-$orange-dark: #C2410C;
+$orange-dark: #435f70;
 
-$black: #0F172A;
+$black: #41464a;
 $border-color: #E2E8F0;
 $bg-white: #FFFFFF;
 $bg-muted: #F8FAFC;
 
-$color-text: #0F172A;
+$color-text: #41464a;
 $color-text-secondary: #475569;
 $color-text-muted: #94A3B8;
 
@@ -1129,14 +1129,14 @@ $space-2xl: 3rem;
 /* ===================== VALIDATION ===================== */
 .validation-box {
   background: $bg-white;
-  border: 1px solid #DC2626;
+  border: 1px solid #79582e;
   border-radius: $radius-sm;
   padding: $space-md;
   margin-top: $space-md;
 
   h4 {
     font-family: $font-sans;
-    color: #DC2626;
+    color: #79582e;
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -1147,7 +1147,7 @@ $space-2xl: 3rem;
   ul {
     margin: 0;
     padding-left: $space-lg;
-    color: #DC2626;
+    color: #79582e;
 
     li {
       font-family: $font-sans;
@@ -1195,4 +1195,18 @@ $space-2xl: 3rem;
   font-size: 0.88rem; font-weight: 500; line-height: 1.5;
   & svg { flex-shrink: 0; }
   .banner-upgrade { margin-left: auto; white-space: nowrap; font-weight: 700; color: #B45309; text-decoration: underline; &:hover { color: #78350F; } }
+}
+
+.ad-creation-page {
+  .tier-grid, .placement-grid {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+    gap: .85rem;
+  }
+  .tier-card, .placement-card {
+    padding: 1rem;
+    overflow-wrap: anywhere;
+    &.selected { background: var(--yum-mist); border-color: var(--yum-action); }
+    &:focus-visible { outline: 3px solid var(--yum-action); outline-offset: 2px; }
+  }
+  .placement-meta, .tier-features { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
 }

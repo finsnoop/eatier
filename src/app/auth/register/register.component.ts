@@ -142,16 +142,6 @@ export class RegisterComponent {
     return descriptions[role] || '';
   }
 
-  getRoleIcon(role: UserRole): string {
-    const icons = {
-      [UserRole.EATIER]: '👑',
-      [UserRole.BUSINESS]: '🏢',
-      [UserRole.FOOD_ENTHUSIAST]: '🍽️',
-      [UserRole.NORMAL_USER]: '🔍',
-      [UserRole.SPECIALIST]: '👨‍🍳'
-    };
-    return icons[role] || '👤';
-  }
 
   private updateFormValidation(role: UserRole): void {
     const businessNameControl = this.registerForm.get('businessName');

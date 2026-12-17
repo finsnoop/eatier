@@ -1,6 +1,9 @@
-import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
+import { ViewedAdDirective, CreativeComponent } from '../../shared/components/ads/creative.component';
+import { InlineAdComponent } from '../../shared/components/ads/inline-ad/inline-ad.component';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnInit, afterNextRender, inject, signal } from '@angular/core';
 
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { PublicStatsService } from '../../core/services/public-stats.service';
 import { AdServingService, Ad } from '../../core/services/ad-serving.service';
 import { RouterModule } from '@angular/router';
@@ -12,9 +15,6 @@ interface UserGroup {
   icon: any;
   description: string;
   features: string[];
-  color: string;
-  colorDark: string;
-  glassBg: string;
 }
 
 interface CarouselSlide {
@@ -22,7 +22,8 @@ interface CarouselSlide {
   label: string;
   title: string;
   subtitle: string;
-  overlay: string;
+  link?: string;
+  action?: string;
   isAd?: boolean;
   ad?: Ad;
 }
@@ -30,18 +31,52 @@ interface CarouselSlide {
 @Component({
   selector: 'app-about',
   standalone: true,
-  imports: [CommonModule, RouterModule, LucideAngularModule],
+  imports: [ViewedAdDirective, CreativeComponent, InlineAdComponent, CommonModule, RouterModule, LucideAngularModule],
   templateUrl: './about.component.html',
   styleUrl: './about.component.scss'
 })
-export class AboutComponent implements OnInit, OnDestroy {
+export class AboutComponent implements OnInit {
   private publicStatsService = inject(PublicStatsService);
   private adServing = inject(AdServingService);
-  private platformId = inject(PLATFORM_ID);
 
   currentSlide = signal<number>(0);
-  private carouselInterval: any;
-  private trackedAds = new Set<string>();
+  readonly paused = signal(false);
+
+  private slideTimer?: number;
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const updateTimer = () => this.scheduleSlide();
+      document.addEventListener('visibilitychange', updateTimer);
+      updateTimer();
+      destroy.onDestroy(() => {
+        window.clearTimeout(this.slideTimer);
+        document.removeEventListener('visibilitychange', updateTimer);
+      });
+    });
+  }
+
+  togglePlayback(): void {
+    this.paused.update(value => !value);
+    this.scheduleSlide();
+  }
+
+  private scheduleSlide(): void {
+    window.clearTimeout(this.slideTimer);
+    if (!this.paused() && !document.hidden) {
+      const ad = this.carouselSlides[this.currentSlide()]?.ad;
+      const duration = ad ? Number(ad.placement_rotation_interval_ms) || 10000 : 6000;
+      this.slideTimer = window.setTimeout(() => this.nextSlide(), duration);
+    }
+  }
+
+  readonly journeys = [
+    { title: 'Restaurants', detail: 'Browse menus and book a table', link: '/restaurants', icon: UtensilsCrossed },
+    { title: 'Chefs & specialists', detail: 'Plan a private dinner or event', link: '/specialists', icon: ChefHat },
+    { title: 'For businesses', detail: 'Reach more diners', link: '/grow', icon: Store }
+  ];
+
 
   // Lucide Icons
   readonly CheckCircle = CheckCircle;
@@ -69,67 +104,54 @@ export class AboutComponent implements OnInit, OnDestroy {
   readonly Send = Send;
 
   // Stats will be populated from database
-  stats = signal<Array<{ value: string; label: string }>>([
-    { value: '0', label: 'Active Users' },
-    { value: '0', label: 'Restaurants' },
-    { value: '0', label: 'Reviews' },
-    { value: '0', label: 'Specialists' }
-  ]);
+  stats = signal<Array<{ value: string; label: string }>>([]);
 
   // Original editorial slides, kept so ads can be re-interleaved without duplication
   private readonly contentSlides: CarouselSlide[] = [
     {
-      image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
-      label: 'For Restaurants',
-      title: 'Digitise your restaurant',
-      subtitle: 'Manage menus, accept bookings, connect with customers, and grow your online presence — all from one platform.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.4) 50%, rgba(0,0,0,0.6) 100%)'
+      image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&h=900&fit=crop',
+      label: 'The Itiyum dining guide',
+      title: 'Find your next table',
+      subtitle: 'Explore local menus, read diner reviews and book a restaurant for your next meal.',
     },
     {
-      image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&h=900&fit=crop',
-      label: 'For Food Lovers',
-      title: 'Discover your next meal',
-      subtitle: 'Browse local restaurants, read honest reviews, and find dishes you\'ll love — curated just for you.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(30,41,59,0.35) 50%, rgba(0,0,0,0.55) 100%)'
+      image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
+      label: 'For Restaurants', link: '/grow', action: 'Grow your business',
+      title: 'Digitise your restaurant',
+      subtitle: 'Manage menus, accept bookings, connect with customers, and grow your online presence — all from one platform.',
     },
     {
       image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1600&h=900&fit=crop',
-      label: 'For Professionals',
+      label: 'For Professionals', link: '/specialists', action: 'Meet the specialists',
       title: 'Showcase your craft',
       subtitle: 'Chefs, caterers, and culinary specialists — build your portfolio, set your rates, and get booked by clients.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.3) 50%, rgba(0,0,0,0.6) 100%)'
     },
     {
       image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1600&h=900&fit=crop',
-      label: 'For Businesses',
+      label: 'For Businesses', link: '/grow', action: 'Explore advertising',
       title: 'Grow your brand',
       subtitle: 'Run targeted ad campaigns, get detailed analytics, and turn casual diners into loyal regulars.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.6) 0%, rgba(15,23,42,0.35) 50%, rgba(0,0,0,0.55) 100%)'
     },
     {
       image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1600&h=900&fit=crop',
       label: 'For Enthusiasts',
       title: 'Savour every flavour',
       subtitle: 'Write reviews, create collections, earn badges, and become a trusted voice in your local food scene.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(30,41,59,0.3) 50%, rgba(0,0,0,0.55) 100%)'
     },
     {
       image: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=1600&h=900&fit=crop',
-      label: 'Community',
+      label: 'Community', link: '/community', action: 'Explore the community',
       title: 'Join the table',
       subtitle: 'Connect with thousands of food lovers, share experiences, and be part of a growing culinary community.',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.35) 50%, rgba(0,0,0,0.6) 100%)'
     }
   ];
 
   // Slides rendered by the carousel: editorial content plus client adverts
   carouselSlides: CarouselSlide[] = [...this.contentSlides];
 
-  // Adverts keyed by placement so the carousel can be rebuilt when any fetch resolves
-  private adsByPlacement = new Map<string, Ad[]>();
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.startCarousel();
     this.loadStatistics();
     this.loadCarouselAds();
   }
@@ -154,45 +176,19 @@ export class AboutComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Load client adverts and merge them into the carousel slides.
-   *
-   * `header_banner` serves every homepage top-of-page banner (basic through to
-   * the R75/day Featured tier), so an advertiser's own creative is shown no
-   * matter which header tier they booked. `homepage_banner` covers the hero
-   * banner. An ad's own image is used, falling back to the default only when the
-   * advertiser supplied no creative.
-   */
+  // Header campaigns belong to the site header, not to the separately sold hero.
   loadCarouselAds(): void {
-    const placements = ['header_banner', 'homepage_banner'];
-
-    placements.forEach(placement => {
-      this.adServing.getAdsByPlacement(placement, 4).subscribe(ads => {
-        this.adsByPlacement.set(placement, ads);
-        this.rebuildCarousel();
-      });
-    });
+    this.adServing.getAdsByPlacement('homepage_banner', 4)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(ads => this.rebuildCarousel(ads));
   }
 
-  /**
-   * Rebuild the carousel from the editorial content plus every loaded advert.
-   * Rebuilding from `contentSlides` keeps this idempotent across the multiple
-   * emissions of each placement's cached observable.
-   */
-  private rebuildCarousel(): void {
-    const ads: Ad[] = [
-      ...(this.adsByPlacement.get('header_banner') || []),
-      ...(this.adsByPlacement.get('homepage_banner') || [])
-    ];
-
-    if (!ads.length) return;
-
+  private rebuildCarousel(ads: Ad[]): void {
     const adSlides: CarouselSlide[] = ads.map(ad => ({
       image: ad.image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
       label: ad.advertiser_name || 'Sponsored',
       title: ad.headline || ad.title,
       subtitle: ad.body_text || ad.description || '',
-      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.4) 50%, rgba(0,0,0,0.6) 100%)',
       isAd: true,
       ad
     }));
@@ -245,83 +241,36 @@ export class AboutComponent implements OnInit, OnDestroy {
     return `${(num / 1000000).toFixed(1)}M+`;
   }
 
-  ngOnDestroy(): void {
-    this.stopCarousel();
-  }
-
-  startCarousel(): void {
-    // Browser-only: an interval would keep the app unstable during prerender
-    if (!isPlatformBrowser(this.platformId)) return;
-    // Never stack timers (mouseenter/mouseleave can fire repeatedly)
-    this.stopCarousel();
-    this.carouselInterval = setInterval(() => {
-      this.nextSlide();
-    }, 5000); // Change slide every 5 seconds
-  }
-
-  stopCarousel(): void {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-      this.carouselInterval = null;
-    }
-  }
-
   nextSlide(): void {
-    const total = this.carouselSlides.length;
-    if (total === 0) return;
-
-    const next = (this.currentSlide() + 1) % total;
-    this.currentSlide.set(next);
-    // Track outside the signal update so a tracking failure can never halt rotation
-    this.trackAdIfActive(next);
+    this.goToSlide((this.currentSlide() + 1) % this.carouselSlides.length);
   }
 
   prevSlide(): void {
-    const total = this.carouselSlides.length;
-    if (total === 0) return;
-
-    const prev = (this.currentSlide() - 1 + total) % total;
-    this.currentSlide.set(prev);
-    this.trackAdIfActive(prev);
+    const count = this.carouselSlides.length;
+    this.goToSlide((this.currentSlide() + count - 1) % count);
   }
 
   goToSlide(index: number): void {
+    if (!this.carouselSlides[index]) return;
     this.currentSlide.set(index);
-    this.trackAdIfActive(index);
+
+    this.scheduleSlide();
   }
 
-  private trackAdIfActive(index: number): void {
-    try {
-      const slide = this.carouselSlides[index];
-      if (slide?.isAd && slide.ad && !this.trackedAds.has(slide.ad.id)) {
-        this.trackedAds.add(slide.ad.id);
-        this.adServing.trackImpression(slide.ad.id);
-      }
-    } catch (error) {
-      console.error('Failed to track ad impression:', error);
-    }
-  }
-
-  onAdClick(ad: Ad): void {
-    this.adServing.trackClick(ad.id);
-  }
 
   userGroups: UserGroup[] = [
     {
-      id: 'itiyum',
-      title: 'Itiyum Admins',
-      icon: Zap,
-      description: 'Platform administrators with full control and oversight of the entire Itiyum ecosystem.',
+      id: 'normal_user',
+      title: 'Regular Users',
+      icon: User,
+      description: 'Everyday users looking for great places to eat, make reservations, and enjoy seamless dining experiences.',
       features: [
-        'Complete platform oversight and management',
-        'User and business verification',
-        'Analytics and reporting dashboard',
-        'Content moderation and quality control',
-        'System configuration and settings'
+        'Browse and search restaurants',
+        'View menus and pricing',
+        'Make table reservations',
+        'Read reviews and ratings',
+        'Save favorite places'
       ],
-      color: '#89C4D9',
-      colorDark: '#3F8DB0',
-      glassBg: 'linear-gradient(135deg, rgba(137,196,217,0.3) 0%, rgba(63,141,176,0.15) 100%)'
     },
     {
       id: 'business',
@@ -335,9 +284,6 @@ export class AboutComponent implements OnInit, OnDestroy {
         'Advertising and promotional campaigns',
         'Review management and reputation building'
       ],
-      color: '#8FC9A3',
-      colorDark: '#4A9E65',
-      glassBg: 'linear-gradient(135deg, rgba(143,201,163,0.3) 0%, rgba(74,158,101,0.15) 100%)'
     },
     {
       id: 'food_enthusiast',
@@ -351,25 +297,6 @@ export class AboutComponent implements OnInit, OnDestroy {
         'Connect with other food lovers',
         'Get personalized recommendations'
       ],
-      color: '#FFB88C',
-      colorDark: '#D97C46',
-      glassBg: 'linear-gradient(135deg, rgba(255,184,140,0.3) 0%, rgba(217,124,70,0.15) 100%)'
-    },
-    {
-      id: 'normal_user',
-      title: 'Regular Users',
-      icon: User,
-      description: 'Everyday users looking for great places to eat, make reservations, and enjoy seamless dining experiences.',
-      features: [
-        'Browse and search restaurants',
-        'View menus and pricing',
-        'Make table reservations',
-        'Read reviews and ratings',
-        'Save favorite places'
-      ],
-      color: '#F5D760',
-      colorDark: '#C4A830',
-      glassBg: 'linear-gradient(135deg, rgba(245,215,96,0.3) 0%, rgba(196,168,48,0.15) 100%)'
     },
     {
       id: 'specialist',
@@ -383,9 +310,19 @@ export class AboutComponent implements OnInit, OnDestroy {
         'Build your professional reputation',
         'Connect with clients for events'
       ],
-      color: '#F0B5BA',
-      colorDark: '#C77A82',
-      glassBg: 'linear-gradient(135deg, rgba(240,181,186,0.3) 0%, rgba(199,122,130,0.15) 100%)'
-    }
+    },
+    {
+      id: 'itiyum',
+      title: 'Itiyum Admins',
+      icon: Zap,
+      description: 'Platform administrators with full control and oversight of the entire Itiyum ecosystem.',
+      features: [
+        'Complete platform oversight and management',
+        'User and business verification',
+        'Analytics and reporting dashboard',
+        'Content moderation and quality control',
+        'System configuration and settings'
+      ],
+    },
   ];
 }

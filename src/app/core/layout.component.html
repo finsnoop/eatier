@@ -1,17 +1,18 @@
 <div class="layout-container" (click)="closeAllMenus()">
   <!-- Premium Glassmorphic Navigation Bar -->
-  <nav class="navbar" [class.scrolled]="isScrolled()">
+  <a class="skip-link" href="#main-content" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
+  <nav aria-label="Main" (keydown.escape)="closeAllMenus(); menuButton.focus()" class="navbar" [class.scrolled]="isScrolled()">
     <div class="navbar-content">
       <!-- Brand / Logo - Prominent on far left -->
       <a routerLink="/" class="navbar-brand">
-        <img src="assets/images/itiyum-logo.jpeg" alt="Itiyum" class="brand-logo-image" />
+        <span class="yum-wordmark">Itiyum</span>
       </a>
 
       <!-- Navigation Links - Centered -->
-      <ul class="navbar-nav" [class.mobile-open]="showMobileMenu()">
+      <ul id="site-navigation" class="navbar-nav" [class.mobile-open]="showMobileMenu()">
         @for (navItem of navigationItems(); track navItem.route) {
           <li class="nav-item">
-            <a [routerLink]="navItem.route" routerLinkActive="active" class="nav-link">
+            <a [routerLink]="navItem.route" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link">
               {{ navItem.label }}
             </a>
           </li>
@@ -94,7 +95,7 @@
       </div>
 
       <!-- Mobile Menu Toggle -->
-      <button type="button" class="hamburger-btn" [class.open]="showMobileMenu()" (click)="toggleMobileMenu(); $event.stopPropagation()" aria-label="Menu">
+      <button type="button" class="hamburger-btn" [class.open]="showMobileMenu()" (click)="toggleMobileMenu(); $event.stopPropagation()" #menuButton aria-controls="site-navigation" [attr.aria-expanded]="showMobileMenu()" aria-label="Menu">
         <div class="hamburger-box">
           <span class="hamburger-inner"></span>
         </div>
@@ -275,7 +276,7 @@
     }
 
     <!-- Main Content -->
-    <main class="main-wrapper" [class.full-width]="!hasSidebarAds()">
+    <main #main id="main-content" tabindex="-1" class="main-wrapper" [class.full-width]="!hasSidebarAds()">
       <router-outlet></router-outlet>
     </main>
 
@@ -311,6 +312,7 @@
           <a routerLink="/careers" class="footer-link">Careers</a>
           <a routerLink="/contact" class="footer-link">Contact</a>
           <a routerLink="/grow" class="footer-link">Grow</a>
+          <button type="button" class="footer-link advertise-link" (click)="onAdvertiseNow()">Advertise on Itiyum</button>
         </div>
 
         <div class="footer-col">
@@ -361,9 +363,4 @@
   <!-- Cart Drawer -->
   <app-cart-drawer></app-cart-drawer>
 
-  <!-- Global Advertise Now entry point (all pages) -->
-  <button type="button" class="advertise-now-fab" (click)="onAdvertiseNow()" aria-label="Advertise on Itiyum">
-    <lucide-icon [img]="Megaphone" [size]="18"></lucide-icon>
-    <span>Advertise Now</span>
-  </button>
 </div>

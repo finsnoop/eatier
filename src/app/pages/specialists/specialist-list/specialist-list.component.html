@@ -1,12 +1,12 @@
 <div class="specialist-page">
   <!-- Hero -->
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <span class="hero-label">Find Your Expert</span>
-      <h1 class="hero-title">Specialists &amp; Chefs</h1>
-      <p class="hero-subtitle">Connect with top culinary professionals for private dining, catering, classes, and more</p>
+  <section class="page-intro">
+    <div class="intro-bg"></div>
+    <div class="intro-overlay"></div>
+    <div class="intro-content directory-search">
+      <span class="intro-label">Private dining and events</span>
+      <h1 class="intro-title">Chefs and specialists</h1>
+      <p class="intro-subtitle">Find a private chef, caterer or instructor for your next occasion.</p>
 
       <div class="search-bar">
         <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -15,20 +15,20 @@
         </svg>
         <input
           type="text"
-          placeholder="Search by name, specialty, or service..."
+          placeholder="Name, specialty or service"
           [value]="searchQuery()"
           (input)="onSearchChange($any($event.target).value)"
-          class="search-input"
+          aria-label="Search specialists" (keydown.escape)="onSearchChange('')" class="search-input"
         />
         @if (searchQuery()) {
-          <button type="button" class="clear-search" (click)="onSearchChange('')">
+          <button type="button" class="clear-search" aria-label="Clear search" (click)="onSearchChange('')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         }
       </div>
     </div>
 
-    <div class="hero-stats">
+    <div class="intro-stats">
       <div class="stats-bar">
         <div class="stat-item">
           <span class="stat-value">{{ stats().totalSpecialists }}</span>
@@ -151,7 +151,11 @@
             </select>
           </div>
           <span class="results-info">
-            {{ ((currentPage() - 1) * pageSize()) + 1 }}&ndash;{{ minValue(currentPage() * pageSize(), totalItems()) }} of {{ totalItems() }}
+            @if (totalItems() > 0) {
+              {{ ((currentPage() - 1) * pageSize()) + 1 }}&ndash;{{ minValue(currentPage() * pageSize(), totalItems()) }} of {{ totalItems() }}
+            } @else {
+              0 results
+            }
           </span>
         </div>
       </div>
@@ -182,7 +186,7 @@
         </div>
       } @else if (specialists().length === 0) {
         <div class="state-message empty">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#62676b" stroke-width="1.5">
             <circle cx="11" cy="11" r="8"></circle>
             <path d="m21 21-4.35-4.35"></path>
           </svg>
@@ -200,7 +204,7 @@
               <a [routerLink]="['/specialists', specialist.id]" class="profile-card" [style.--card-delay]="i * 0.08 + 's'">
                 <div class="card-image">
                   @if (specialist.profilePhoto && !imageErrors().has(specialist.id)) {
-                    <img
+                    <img loading="lazy" decoding="async"
                       [src]="specialist.profilePhoto"
                       [alt]="specialist.fullName"
                       (error)="onImageError(specialist.id)"
@@ -252,7 +256,7 @@
               <a [routerLink]="['/specialists', specialist.id]" class="list-card" [style.--card-delay]="i * 0.06 + 's'">
                 <div class="list-image">
                   @if (specialist.profilePhoto && !imageErrors().has(specialist.id)) {
-                    <img
+                    <img loading="lazy" decoding="async"
                       [src]="specialist.profilePhoto"
                       [alt]="specialist.fullName"
                       (error)="onImageError(specialist.id)"
@@ -308,7 +312,7 @@
               <a [routerLink]="['/specialists', specialist.id]" class="gallery-card" [style.--card-delay]="i * 0.06 + 's'">
                 <div class="gallery-image">
                   @if (specialist.profilePhoto && !imageErrors().has(specialist.id)) {
-                    <img
+                    <img loading="lazy" decoding="async"
                       [src]="specialist.profilePhoto"
                       [alt]="specialist.fullName"
                       (error)="onImageError(specialist.id)"

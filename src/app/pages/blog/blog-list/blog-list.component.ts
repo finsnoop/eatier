@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { InlineAdComponent } from '../../../shared/components/ads/inline-ad/inline-ad.component';
 import { RouterModule, ActivatedRoute } from '@angular/router';
@@ -142,6 +142,14 @@ export class BlogListComponent implements OnInit, OnDestroy {
   currentPage = signal(1);
   totalPages = signal(1);
   totalPosts = signal(0);
+  readonly showFeatured = computed(() =>
+    this.featuredPosts().length > 0 && !this.selectedCategory() && !this.searchQuery() && this.currentPage() === 1
+  );
+  readonly latestPosts = computed(() => {
+    if (!this.showFeatured()) return this.posts();
+    const featured = new Set(this.featuredPosts().map(post => post.id));
+    return this.posts().filter(post => !featured.has(post.id));
+  });
   
   ngOnInit(): void {
     this.startCarousel();
@@ -335,9 +343,9 @@ export class BlogListComponent implements OnInit, OnDestroy {
   }
 
   onImageError(event: Event): void {
-    // Hide the broken image - the CSS gradient background will show instead
+    // Keep the category and article text in flow when a photo is unavailable.
     const img = event.target as HTMLImageElement;
-    img.style.display = 'none';
+    img.hidden = true;
   }
 
   // Helper method to get category icon

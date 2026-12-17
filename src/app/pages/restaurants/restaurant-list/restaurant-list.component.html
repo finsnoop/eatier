@@ -1,12 +1,12 @@
 <div class="restaurants-page">
   <!-- Hero -->
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <span class="hero-label">Explore</span>
-      <h1 class="hero-title">Discover Restaurants</h1>
-      <p class="hero-subtitle">Find the finest dining experiences curated for you</p>
+  <section class="page-intro">
+    <div class="intro-bg"></div>
+    <div class="intro-overlay"></div>
+    <div class="intro-content directory-search">
+      <span class="intro-label">Dining guide</span>
+      <h1 class="intro-title">Restaurants</h1>
+      <p class="intro-subtitle">Search by restaurant, cuisine or city. Narrow the results by price and location.</p>
 
       <div class="search-bar">
         <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -15,20 +15,25 @@
         </svg>
         <input
           type="text"
-          placeholder="Search restaurants, cuisines, or locations..."
+          placeholder="Restaurant, cuisine or city"
           [value]="searchQuery()"
           (input)="onSearchChange($any($event.target).value)"
-          class="search-input"
+          aria-label="Search restaurants" (keydown.escape)="onSearchChange('')" class="search-input"
         />
         @if (searchQuery()) {
-          <button type="button" class="clear-search" (click)="onSearchChange('')">
+          <button type="button" class="clear-search" aria-label="Clear search" (click)="onSearchChange('')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         }
       </div>
+      <div class="browse-shortcuts" aria-label="Quick searches">
+        @for (term of ['Italian', 'Seafood', 'Mediterranean']; track term) {
+          <button type="button" [attr.aria-pressed]="searchQuery() === term" (click)="onSearchChange(searchQuery() === term ? '' : term)">{{ term }}</button>
+        }
+      </div>
     </div>
 
-    <div class="hero-stats">
+    <div class="intro-stats">
       <div class="stats-bar">
         <div class="stat-item">
           <span class="stat-value">{{ stats().restaurants }}</span>
@@ -123,7 +128,7 @@
           <button type="button" class="clear-btn" (click)="clearAllFilters()">Clear Filters</button>
         }
       </div>
-      <span class="results-count">
+      <span class="results-count" role="status">
         @if (loading()) {
           Searching&hellip;
         } @else {
@@ -144,8 +149,9 @@
       <article class="restaurant-card" [style.--card-delay]="i * 0.08 + 's'">
         <a [routerLink]="['/restaurants', restaurant.id]" class="card-link">
           <div class="card-image-wrap">
-            <img [src]="restaurant.image" [alt]="restaurant.name" class="card-img" />
-            <div class="card-img-overlay"></div>
+            <img loading="lazy" decoding="async" [src]="restaurant.image" [alt]="restaurant.name" class="card-img" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = false" />
+            <span class="image-initial" aria-hidden="true">{{ restaurant.name.slice(0, 1) }}</span>
+              <div class="card-img-overlay"></div>
 
             <div class="card-badge status" [class.open]="restaurant.isOpen" [class.closed]="!restaurant.isOpen">
               <span class="dot"></span>

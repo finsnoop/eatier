@@ -1,0 +1,21 @@
+@mixin browse {
+  .restaurant-grid, .specialists-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: clamp(1rem, 1.6vw, 1.75rem);
+  }
+  .restaurant-grid, .content-area, .filters-bar .filters-inner {
+    max-width: 96rem; padding-inline: clamp(.75rem, 2vw, 2rem);
+  }
+  .filters-card { margin-top: 1rem; }
+  .filters-bar .filters-inner .filter-selects {
+    display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem),1fr));
+    .filter-group { min-width: 0; width: 100%; }
+    .filter-select { width: 100%; min-width: 0; min-height: 44px; }
+  }
+  .restaurant-card, .profile-card { min-width: 0; border-radius: 1.1rem; overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    .filters-bar .filters-inner .filter-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters-card { padding: 1rem; }
+    .filter-select { font-size: 16px; }
+  }
+}

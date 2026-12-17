@@ -158,7 +158,6 @@
   flex: 1;
   position: relative;
   z-index: 1;
-  animation: fadeIn 0.8s ease-out 0.2s both;
   min-height: calc(100vh - 200px);
   padding: var(--space-6) var(--space-4);
   background: #ffffff;
@@ -185,8 +184,8 @@
 // PREMIUM NAVIGATION BAR
 // ===================================
 
-$orange: #ff8c00;
-$slate-800: #1E293B;
+$orange: #785c39;
+$slate-800: #392b22;
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
 .navbar {
@@ -208,7 +207,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   &:not(.scrolled) {
-    background: rgba(255,255,255,0.85);
+    background: rgba(248,246,242,0.98);
     backdrop-filter: blur(16px) saturate(160%);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     border-bottom: 1px solid rgba(255,255,255,0.15);
@@ -242,7 +241,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       border-radius: 10px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 
-      @media (max-width: 1024px) { height: 52px; }
+      @media (max-width: 1199px) { height: 52px; }
       @media (max-width: 480px)  { height: 44px; }
     }
   }
@@ -260,7 +259,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     justify-content: center;
     overflow: hidden;
 
-    @media (max-width: 1024px) {
+    @media (max-width: 1199px) {
       display: none;
     }
 
@@ -294,7 +293,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
         &:hover {
           color: $orange;
-          background: rgba(255,140,0,0.06);
+          background: rgba(120,92,57,0.06);
 
           &::after { width: 50%; }
         }
@@ -302,7 +301,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         &.active {
           color: $orange;
           font-weight: 600;
-          background: rgba(255,140,0,0.08);
+          background: rgba(120,92,57,0.08);
 
           &::after { width: 60%; }
         }
@@ -329,13 +328,13 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      color: #64748B;
+      color: #68584c;
       transition: all 0.2s ease;
       position: relative;
 
       &:hover {
-        background: rgba(255,140,0,0.1);
-        border-color: rgba(255,140,0,0.25);
+        background: rgba(120,92,57,0.1);
+        border-color: rgba(120,92,57,0.25);
         color: $orange;
         transform: translateY(-1px);
       }
@@ -361,12 +360,12 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
 
     .cart-badge {
-      background: linear-gradient(135deg, $orange, #e67e00);
+      background: linear-gradient(135deg, $orange, #526b7a);
       color: #fff;
     }
 
     .notification-badge {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
+      background: linear-gradient(135deg, #785a36, #785a36);
       color: #fff;
     }
 
@@ -386,7 +385,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           width: 100%;
           height: 100%;
           border-radius: 50%;
-          background: linear-gradient(135deg, $orange, #e67e00);
+          background: linear-gradient(135deg, $orange, #526b7a);
           color: #fff;
           display: flex;
           align-items: center;
@@ -422,7 +421,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             gap: 0.2rem;
             padding: 0.75rem 1rem;
             margin-bottom: 0.25rem;
-            background: rgba(255,140,0,0.04);
+            background: rgba(120,92,57,0.04);
             border-radius: 10px;
 
             .user-greeting {
@@ -468,7 +467,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           }
 
           &:hover {
-            background: rgba(255,140,0,0.08);
+            background: rgba(120,92,57,0.08);
             color: $orange;
 
             svg {
@@ -478,14 +477,14 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           }
 
           &.logout-btn {
-            color: #ef4444;
+            color: #785a36;
 
-            svg { color: #ef4444; }
+            svg { color: #785a36; }
 
             &:hover {
-              background: rgba(239,68,68,0.08);
-              color: #dc2626;
-              svg { color: #dc2626; }
+              background: rgba(120, 90, 54,0.08);
+              color: #785a36;
+              svg { color: #785a36; }
             }
           }
         }
@@ -515,11 +514,11 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     justify-content: center;
 
     &:hover {
-      background: rgba(255,140,0,0.1);
-      border-color: rgba(255,140,0,0.25);
+      background: rgba(120,92,57,0.1);
+      border-color: rgba(120,92,57,0.25);
     }
 
-    @media (max-width: 1024px) {
+    @media (max-width: 1199px) {
       display: flex;
     }
 
@@ -577,7 +576,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 .footer {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(160deg, #0B1324 0%, #1E293B 100%);
+  background: var(--yum-mist);
   margin-top: 0;
   width: 100%;
   max-width: 100%;
@@ -601,7 +600,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
   .footer-blob-1 {
     width: 500px; height: 500px;
-    background: radial-gradient(circle, #89C4D9, transparent);
+    background: radial-gradient(circle, #daa254, transparent);
     top: -200px; left: -150px;
   }
   .footer-blob-2 {
@@ -640,7 +639,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       font-family: 'Inter', sans-serif;
       font-size: 0.85rem;
       line-height: 1.7;
-      color: rgba(255,255,255,0.5);
+      color: var(--yum-ink);
       margin: 0;
       max-width: 300px;
     }
@@ -657,18 +656,18 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: rgba(255,255,255,0.35);
+      color: var(--yum-ink);
       margin: 0 0 0.35rem;
     }
 
     .footer-link {
       font-family: 'Inter', sans-serif;
       font-size: 0.85rem;
-      color: rgba(255,255,255,0.6);
+      color: var(--yum-ink);
       text-decoration: none;
       transition: color 0.2s ease;
 
-      &:hover { color: #ff8c00; }
+      &:hover { color: #785c39; }
     }
   }
 
@@ -689,16 +688,16 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255,255,255,0.35);
+      color: var(--yum-ink);
       background: rgba(255,255,255,0.04);
       border: 1px solid rgba(255,255,255,0.06);
       text-decoration: none;
       transition: all 0.3s ease;
 
       &:hover {
-        color: #fff;
-        background: rgba(255,140,0,0.15);
-        border-color: rgba(255,140,0,0.3);
+        color: var(--yum-ink);
+        background: rgba(82,107,122,0.15);
+        border-color: rgba(82,107,122,0.3);
         transform: translateY(-2px);
       }
     }
@@ -707,7 +706,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   .footer-copyright {
     font-family: 'Inter', sans-serif;
     font-size: 0.78rem;
-    color: rgba(255,255,255,0.3);
+    color: var(--yum-ink);
     margin: 0;
   }
 }
@@ -717,7 +716,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 // ===================================
 
 // Tablet breakpoint - mobile dropdown nav
-@media (max-width: 1024px) {
+@media (max-width: 1199px) {
   .navbar .navbar-content .navbar-nav {
     position: absolute;
     top: calc(100% + 0.5rem);
@@ -759,7 +758,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         &::after { display: none; }
 
         &.active {
-          background: rgba(255,140,0,0.1);
+          background: rgba(120,92,57,0.1);
           color: $orange;
         }
       }
@@ -778,11 +777,11 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   .main-wrapper {
     padding: 1rem;
-    margin-top: 64px;
+    margin-top: 0;
   }
 
   .header-ad-overlay {
-    top: 64px;
+    top: auto;
   }
 
   .footer {
@@ -975,7 +974,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
         &:focus {
           outline: none;
-          border-color: #0284c7;
+          border-color: #526b7a;
           box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
         }
 
@@ -1011,7 +1010,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     .search-submit-btn {
       width: 100%;
       padding: var(--space-3) var(--space-6);
-      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      background: linear-gradient(135deg, #526b7a 0%, #435f70 100%);
       color: white;
       border: none;
       border-radius: var(--radius-xl);
@@ -1048,7 +1047,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           width: 40px;
           height: 40px;
           border: 3px solid #e5e7eb;
-          border-top-color: #0284c7;
+          border-top-color: #526b7a;
           border-radius: 50%;
           animation: spin 0.8s linear infinite;
           margin-bottom: var(--space-3);
@@ -1079,7 +1078,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
           &:hover {
             background: rgba(255, 255, 255, 0.9);
-            border-color: #0284c7;
+            border-color: #526b7a;
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
           }
@@ -1102,7 +1101,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
             .result-subtitle {
               font-size: var(--text-sm);
-              color: #0284c7;
+              color: #526b7a;
               margin-bottom: var(--space-1);
             }
 
@@ -1174,9 +1173,9 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             transition: all var(--transition-normal);
 
             &:hover {
-              background: #0284c7;
+              background: #526b7a;
               color: white;
-              border-color: #0284c7;
+              border-color: #526b7a;
               transform: translateY(-2px);
               box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);
             }
@@ -1235,7 +1234,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
 
       .unread-badge {
-        background: #0284c7;
+        background: #526b7a;
         color: white;
         font-size: var(--text-xs);
         font-weight: var(--font-bold);
@@ -1258,7 +1257,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         padding: var(--space-2) var(--space-3);
         border-radius: var(--radius-lg);
         transition: all var(--transition-normal);
-        color: #0284c7;
+        color: #526b7a;
         font-size: var(--text-xs);
         font-weight: var(--font-semibold);
 
@@ -1296,7 +1295,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     // Auth prompt for non-authenticated users
     .auth-prompt {
       background: linear-gradient(135deg, rgba(2, 132, 199, 0.1) 0%, rgba(3, 105, 161, 0.05) 100%);
-      border: 2px dashed #0284c7;
+      border: 2px dashed #526b7a;
       border-radius: var(--radius-xl);
       padding: var(--space-6);
       text-align: center;
@@ -1329,7 +1328,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
         .btn-primary {
           padding: var(--space-2) var(--space-4);
-          background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+          background: linear-gradient(135deg, #526b7a 0%, #435f70 100%);
           color: white;
           border: none;
           border-radius: var(--radius-lg);
@@ -1347,8 +1346,8 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         .btn-secondary {
           padding: var(--space-2) var(--space-4);
           background: white;
-          color: #0284c7;
-          border: 2px solid #0284c7;
+          color: #526b7a;
+          border: 2px solid #526b7a;
           border-radius: var(--radius-lg);
           font-size: var(--text-sm);
           font-weight: var(--font-semibold);
@@ -1393,7 +1392,7 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
       &.unread {
         background: #f0f9ff;
-        border-left: 3px solid #0284c7;
+        border-left: 3px solid #526b7a;
       }
 
       &:hover {
@@ -1457,15 +1456,15 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           font-size: 14px;
 
           &:hover {
-            background: #0284c7;
+            background: #526b7a;
             color: white;
-            border-color: #0284c7;
+            border-color: #526b7a;
             transform: scale(1.1);
           }
 
           &.delete-btn:hover {
-            background: #dc2626;
-            border-color: #dc2626;
+            background: #785a36;
+            border-color: #785a36;
           }
         }
       }
@@ -1514,44 +1513,58 @@ $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 /* Global "Advertise Now" floating CTA (visible on every page) */
-.advertise-now-fab {
-  position: fixed;
-  left: 2rem;
-  bottom: 2rem;
-  z-index: 900;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.85rem 1.3rem;
-  border: none;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #ff8c00 0%, #ff6b00 100%);
-  color: #fff;
-  font-family: $font-sans;
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(255, 140, 0, 0.35);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 14px 36px rgba(255, 140, 0, 0.45);
+.skip-link { position: fixed; z-index: 2000; top: -6rem; left: 1rem; padding: 1rem; background: white; color: var(--yum-ink); }
+.skip-link:focus { top: .5rem; }
+.content-grid, .main-wrapper { min-width: 0; width: 100%; }
+.navbar {
+  .navbar-content { max-width: 100rem; gap: clamp(.35rem,1.2vw,1.4rem); }
+  .navbar-nav .nav-item .nav-link {
+    display: flex; align-items: center; min-height: 44px; padding-inline: clamp(.5rem,.8vw,.85rem); color: var(--yum-ink);
+    &.active, &:hover { color: var(--yum-spice); background: var(--yum-paper); }
   }
-
-  &:active {
-    transform: translateY(0);
-  }
-
-  lucide-icon {
-    display: inline-flex;
-  }
-
-  @media (max-width: 640px) {
-    left: 1rem;
-    bottom: 1rem;
-    padding: 0.7rem 1rem;
-    font-size: 0.82rem;
+  .navbar-content .navbar-actions .icon-btn, .hamburger-btn { width: 44px; height: 44px; }
+}
+@media (max-width: 1199px) {
+  .navbar .navbar-content .navbar-nav { overflow-y: auto; max-height: calc(100dvh - 6rem); }
+  .navbar .navbar-actions { margin-left: auto; }
+}
+@media (max-width: 540px) {
+  .navbar .navbar-content {
+    padding-inline: .5rem; gap: .15rem;
+    .navbar-actions { gap: .1rem; }
+    .navbar-brand .brand-logo-image { max-width: 21vw; }
+    .navbar-actions .icon-btn, .hamburger-btn { width: clamp(38px,11vw,44px); }
   }
 }
+
+.advertise-link { background: transparent; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.header-ad-overlay:has(.empty-state), .footer-ad-overlay:has(.empty-state) { padding: 0; }
+.header-ad-overlay:has(.empty-state) app-header-ad, .footer-ad-overlay:has(.empty-state) app-footer-ad { display: none; }
+.content-grid {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  max-width: 1920px;
+  .main-wrapper { grid-column: 2; grid-row: 1; }
+  .left-sidebar-ads { grid-column: 1; }
+  .right-sidebar-ads { grid-column: 3; }
+  aside { grid-row: 1; width: 300px; padding: 0; max-height: none; overflow: visible; }
+  aside:not(:has(.sidebar-ad-card:not(.empty-state))) { display: none; }
+  &:not(:has(.sidebar-ad-card:not(.empty-state))) {
+    grid-template-columns: minmax(0,1fr);
+    padding: 0; margin-top: 0; gap: 0;
+    .main-wrapper { grid-column: 1; padding: 0; box-shadow: none; border-radius: 0; }
+  }
+}
+@media (max-width: 1200px) {
+  .content-grid { grid-template-columns: minmax(0, 1fr); padding: 0; margin-top: 0; }
+  .content-grid .main-wrapper { grid-column: 1; padding: 0; border-radius: 0; }
+}
+
+.navbar .navbar-content { min-height: 56px; }
+.navbar .navbar-brand:hover { transform: none; }
+.navbar .navbar-actions .icon-btn { border-color: transparent; box-shadow: none; }
+@media (max-width: 768px) {
+  .navbar:not(.scrolled) { padding: .45rem 0; }
+  .navbar-brand .yum-wordmark { font-size: clamp(1.48rem, 6vw, 1.85rem); }
+}
+
+.footer-ad-overlay:has(.empty-state) { margin-top: 0; }

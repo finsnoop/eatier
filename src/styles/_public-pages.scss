@@ -1,0 +1,116 @@
+// Public pages share a compact heading, with space reserved for the main task.
+.page-intro {
+  --wash: #e9e1d4;
+  --gutter: max(5%, (100% - 84rem) / 2);
+  position: relative;
+  isolation: isolate;
+  z-index: 3;
+  background: var(--wash);
+  color: var(--yum-ink);
+  padding: clamp(1.15rem, 2.1vw, 1.85rem) var(--gutter);
+  font-family: Inter, "Segoe UI", sans-serif;
+  .intro-content, .intro-text { position: relative; }
+  .intro-label { display: block; color: #6d5235; text-transform: uppercase; font-size: .76rem; letter-spacing: .17em; font-weight: 700; }
+  .intro-title {
+    font: 700 clamp(2.1rem, 4vw, 4.1rem)/1.12 "Playfair Display", Georgia, serif;
+    color: var(--yum-ink); margin: .65rem 0; letter-spacing: -.04em; text-wrap: balance;
+  }
+  .intro-subtitle { color: #4c5051; margin: 0; max-width: 56ch; font-size: 1.025rem; line-height: 1.6; }
+  .intro-bg, .intro-overlay { position: absolute; inset: 0; z-index: -1; }
+  .intro-bg { background-size: cover; background-position: center; opacity: .22; filter: saturate(.45); }
+  .intro-overlay { background: linear-gradient(90deg,var(--wash),transparent) !important; }
+  .intro-slide:not(.active) { display: none; }
+  button, select { cursor: pointer; font-family: inherit; }
+  .search-bar, .hero-search .search-container {
+    display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 42rem;
+    margin: 1.3rem 0 0; padding: .35rem .7rem .35rem 1rem; min-height: 56px;
+    background: #fcfaf6; border: 1px solid #bcb3a7; border-radius: .55rem;
+    &:focus-within { outline: 2px solid var(--yum-action); outline-offset: 2px; }
+    .search-icon { color: var(--yum-action); flex: none; position: static; transform: none; }
+    .search-input { width: 100%; min-width: 0; flex: 1; padding: 0; background: none; font-size: 1rem; color: var(--yum-ink); border: none; outline: none; box-shadow: none; }
+    .search-input::placeholder { color: #62696d; }
+    .clear-search { display: grid; place-items: center; background: transparent; border: 0; color: var(--yum-ink); width: 40px; height: 42px; }
+  }
+  .intro-stats .stats-bar { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-top: 1.6rem; }
+  .stat-item { display: flex; align-items: baseline; gap: .4rem; }
+  .stat-value { font: 700 1.2rem Georgia, serif; }
+  .stat-label { font-size: .84rem; }
+  .browse-shortcuts, .intro-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  .browse-shortcuts button, .intro-tab, .journal-search, .compare-link {
+    display: inline-flex; align-items: center; min-height: 42px; padding: .5rem 1rem; color: var(--yum-ink);
+    font-size: .9rem; font-weight: 600; background: #faf7f0; border: 1px solid #b6b0a5; border-radius: .4rem; text-decoration: none;
+  }
+  .browse-shortcuts button:hover, .browse-shortcuts button[aria-pressed=true], .intro-tab.active, .intro-tab:hover, .journal-search, .compare-link {
+    background: var(--yum-action); color: white; border-color: var(--yum-action);
+  }
+  .compare-link { margin-top: 1.5rem; }
+  .intro-arrow { display: inline-grid; place-items: center; width: 42px; height: 42px; border: 1px solid #a7a091; border-radius: 50%; background: #faf7f0; color: var(--yum-ink); }
+  .intro-arrow:hover { background: var(--yum-mist); }
+  .intro-side-nav, .intro-indicators { display: inline-flex; vertical-align: middle; align-items: center; gap: .2rem; margin: 0 .75rem; }
+  .side-dot, .intro-dot { display: grid; place-items: center; width: 26px; height: 40px; border: 0; background: transparent; }
+  .side-dot::before, .intro-dot::before { content: ''; width: 8px; height: 8px; border: 1px solid var(--yum-action); border-radius: 50%; }
+  .side-dot.active::before, .intro-dot.active::before { background: var(--yum-action); }
+  .intro-counter { display: inline-flex; gap: .6rem; align-items: center; margin-top: 1.4rem; font-size: .9rem; }
+  .counter-divider { width: 1.6rem; height: 1px; background: currentColor; }
+}
+.specialist-page, .community-page, .help-centre-page { .page-intro { --wash: #dce3e5; } }
+.community-page .intro-tabs, .blog-page .search-bar { margin-bottom: 1.4rem; }
+
+.pricing-page .page-intro {
+  text-align: center;
+  .intro-subtitle { margin-inline: auto; }
+  .billing-toggle { display: flex; gap: .85rem; flex-wrap: wrap; align-items: center; justify-content: center; margin: 1.5rem auto 1rem; }
+  .toggle-label.active { font-weight: 700; }
+  .toggle-switch { display: flex; border: 0; width: 56px; border-radius: 1rem; padding: 4px; background: var(--yum-action); }
+  .toggle-switch.yearly { justify-content: flex-end; }
+  .toggle-knob { width: 22px; height: 22px; background: white; border-radius: 50%; }
+  .save-badge { background: #f7f2e9; padding: .3rem; font-size: .8rem; }
+  .price-vat-note { font-size: .82rem; color: #57534f; }
+}
+.help-centre-page .page-intro .hero-search { width: 100%; max-width: 42rem; margin: 0; }
+@media (min-width: 960px) {
+  :is(.restaurants-page, .specialist-page) .page-intro {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(16rem, 28%); align-items: center; gap: 5%;
+    .intro-stats .stats-bar { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem 1rem; }
+    .stat-item { display: grid; border-top: 1px solid #aaa396; padding-top: .7rem; }
+    .stat-value { font-size: 1.9rem; }
+  }
+}
+@media (max-width: 580px) {
+  .page-intro {
+    .intro-stats .stats-bar { gap: .7rem; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .intro-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+    .intro-tab { justify-content: center; }
+    .browse-shortcuts button { font-size: .8rem; padding-inline: .55rem; }
+    .intro-title { font-size: clamp(1.95rem,8vw,2.6rem); }
+    .intro-subtitle { font-size: .96rem; }
+  }
+}
+
+:is(.community-inline-ad, .blog-inline-ad, .grow-inline-ad, .ad-banner):not(:has(.inline-ad, .banner-ad-container)) {
+  display: none;
+}
+
+.blog-page .page-intro {
+  padding-block: 1rem;
+  .intro-title { font-size: clamp(1.75rem, 3vw, 2.7rem); margin-block: .35rem; }
+  .intro-subtitle { font-size: .95rem; }
+  .search-bar { min-height: 46px; margin-block: .65rem; padding-block: .2rem; }
+  .intro-stats .stats-bar { margin-top: .6rem; gap: .25rem 1.25rem; }
+  .intro-arrow { height: 38px; width: 38px; }
+  @media (min-width: 960px) {
+    .intro-content { display: grid; grid-template-columns: 1fr minmax(21rem,40%); column-gap: 2rem; }
+    .search-bar { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+    .intro-stats { display: inline-block; margin-left: 1.5rem; }
+  }
+}
+
+@media (max-width: 580px) {
+  .page-intro {
+    .intro-indicators, .intro-side-nav { margin-inline: .3rem; gap: 0; }
+    .intro-dot, .side-dot { width: 22px; }
+    .intro-counter { gap: .25rem; font-size: .8rem; }
+    .counter-divider { width: .8rem; }
+    .intro-arrow { height: 38px; width: 38px; }
+  }
+}

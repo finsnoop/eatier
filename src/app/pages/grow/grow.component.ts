@@ -1,3 +1,4 @@
+import { CreativeComponent } from '../../shared/components/ads/creative.component';
 import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal, computed } from '@angular/core';
 import { LucideAngularModule, Target, Star, Handshake, Globe, Calendar, MessageCircle, Bell, BarChart3, Mail, Crown, Award, Layers } from 'lucide-angular';
 
@@ -15,7 +16,6 @@ interface AdTierCard {
   title: string;
   description: string;
   features: string[];
-  capabilities: string[];
   priceDaily: string;
   priceWeekly: string;
   priceMonthly: string;
@@ -35,7 +35,7 @@ interface AdPlacementCard {
 @Component({
   selector: 'app-grow',
   standalone: true,
-  imports: [CommonModule, RouterModule, LucideAngularModule, InlineAdComponent],
+  imports: [CreativeComponent, CommonModule, RouterModule, LucideAngularModule, InlineAdComponent],
   templateUrl: './grow.component.html',
   styleUrl: './grow.component.scss'
 })
@@ -94,6 +94,24 @@ export class GrowComponent implements OnInit, OnDestroy {
 
   // Real ad tiers loaded from the backend (kept in sync with the in-app flow)
   adTiers = signal<AdTierCard[]>([]);
+  readonly examples: Record<string, { image_url: string; title: string; description: string; cta_text: string }> = {
+    sidebar_left: this.example('1414235077428-338989a2e8c0', 'The tasting table', 'Five courses inspired by the Cape coast.', 'View menu'),
+    sidebar_right: this.example('1517248135467-4c7edcad34c4', 'Dinner at the Atrium', 'Book a quiet corner beneath the chandeliers.', 'Book a table'),
+    header_banner: this.example('1504674900247-0877df9cc836', 'The Sunday lunch club', '', 'Reserve'),
+    footer_banner: this.example('1555396273-367ea4eb4db5', 'An evening in the city', '', 'Explore'),
+    homepage_banner: this.example('1551218808-94e220e084d2', 'Meet the chef', 'Join a small group for a seasonal menu prepared in an open kitchen.', 'See dates'),
+    inline_content: this.example('1466637574441-749b8f19452f', 'From market to table', 'A Saturday cooking workshop with local produce.', 'See classes'),
+    community_feed: this.example('1555244162-803834f70033', 'Gather around', 'Discover a neighbourhood supper club near you.', 'Find a seat'),
+    restaurant_list_banner: this.example('1565299624946-b28f40a0ae38', 'Wood-fired pizza', '', 'View menu'),
+    specialist_list_banner: this.example('1556910103-1c02745aae4d', 'A chef at home', '', 'Enquire'),
+    blog_list: this.example('1546069901-ba9599a7e63c', 'Seasonal bowls', '', 'Read more'),
+    grow_page: this.example('1556761175-b413da4baf72', 'Host your next event', '', 'Get a quote')
+  };
+
+  private example(photo: string, title: string, description: string, cta_text: string) {
+    return { title, description, cta_text, image_url: 'https://images.unsplash.com/photo-' + photo + '?w=900&h=700&fit=crop&auto=format&q=80' };
+  }
+
   adPlacements = signal<AdPlacementCard[]>([]);
   isLoadingOptions = signal(true);
 
@@ -123,26 +141,26 @@ export class GrowComponent implements OnInit, OnDestroy {
   private readonly fallbackTiers: AdTierCard[] = [
     {
       id: 'basic', name: 'basic', title: 'Basic', description: 'Standard ad placement with basic visibility.',
-      features: ['Standard visibility', 'Basic analytics'],
-      capabilities: ['15s rotation'], priceDaily: 'R5', priceWeekly: 'R30', priceMonthly: 'R100',
+      features: ['Standard visibility', 'Basic analytics', '15s rotation'],
+      priceDaily: 'R5', priceWeekly: 'R30', priceMonthly: 'R100',
       placementCount: AD_SPACES.length, badge: 'Starter'
     },
     {
       id: 'standard', name: 'standard', title: 'Standard', description: 'Enhanced visibility with better rotation.',
-      features: ['Enhanced visibility', 'Detailed analytics', 'Animation support'],
-      capabilities: ['Animations', '10s rotation'], priceDaily: 'R15', priceWeekly: 'R90', priceMonthly: 'R300',
+      features: ['Enhanced visibility', 'Detailed analytics', 'Animation support', '10s rotation'],
+      priceDaily: 'R15', priceWeekly: 'R90', priceMonthly: 'R300',
       placementCount: AD_SPACES.length, badge: 'Most Popular'
     },
     {
       id: 'premium', name: 'premium', title: 'Premium', description: 'Premium placement with high visibility.',
-      features: ['High visibility', 'Premium analytics', 'Video support', 'Animation support'],
-      capabilities: ['Video', 'Animations', '7s rotation'], priceDaily: 'R35', priceWeekly: 'R210', priceMonthly: 'R700',
+      features: ['High visibility', 'Premium analytics', 'Video support', 'Animation support', '7s rotation'],
+      priceDaily: 'R35', priceWeekly: 'R210', priceMonthly: 'R700',
       placementCount: AD_SPACES.length, badge: 'Best Value'
     },
     {
       id: 'featured', name: 'featured', title: 'Featured', description: 'Top-tier featured placement with priority rotation.',
-      features: ['Maximum visibility', 'Full analytics suite', 'Video support', 'Animation support', 'Priority rotation'],
-      capabilities: ['Video', 'Animations', '5s priority rotation'], priceDaily: 'R75', priceWeekly: 'R450', priceMonthly: 'R1500',
+      features: ['Maximum visibility', 'Full analytics suite', 'Video support', 'Animation support', 'Priority rotation', '5s rotation'],
+      priceDaily: 'R75', priceWeekly: 'R450', priceMonthly: 'R1500',
       placementCount: AD_SPACES.length, badge: 'Maximum Reach'
     }
   ];
@@ -151,7 +169,7 @@ export class GrowComponent implements OnInit, OnDestroy {
     key: space.key,
     label: space.label,
     description: space.description,
-    dimensions: `${space.width}x${space.height}px`,
+    dimensions: `${space.width} \u00d7 ${space.height} px`,
     location: space.appearsOn,
     tiers: 4
   }));
@@ -190,6 +208,7 @@ export class GrowComponent implements OnInit, OnDestroy {
       ]);
 
       const placementCards = this.buildPlacementCards(placements);
+      this.usingCatalogue.set(!tiers.length || !placementCards.length);
       const placementCounts = this.countPlacementsByTier(placements);
 
       const tierCards = tiers.length
@@ -207,6 +226,35 @@ export class GrowComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly periods = [
+    { label: 'Daily', unit: 'day', field: 'priceDaily' },
+    { label: 'Weekly', unit: 'week', field: 'priceWeekly' },
+    { label: 'Monthly', unit: 'month', field: 'priceMonthly' }
+  ] as const;
+  readonly period = signal<(typeof this.periods)[number]>(this.periods[0]);
+  readonly usingCatalogue = signal(true);
+  readonly placementQuery = signal('');
+  readonly visiblePlacements = computed(() => {
+    const clean = (value: string) => value.toLowerCase().replace(/\s/g, '').replace(/\u00d7/g, 'x');
+    const term = clean(this.placementQuery());
+    return this.adPlacements().filter(p =>
+      clean([p.label, p.description, p.location, p.dimensions].join(' ')).includes(term)
+    );
+  });
+
+  // The public tier response can include the same benefit in copy and capability flags.
+  private mergeBenefits(features: string[], capabilities: string[]): string[] {
+    const seen = new Set<string>();
+    return [...features, ...capabilities].map(item => item.trim()).filter(item => {
+      const key = item.toLowerCase().replace(/\s+/g, ' ').replace(/\.$/, '')
+        .replace(/^animations?( support)?$/, 'animation support')
+        .replace(/^video( support)?$/, 'video support');
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   private buildTierCard(tier: AdTier, placementCount: number): AdTierCard {
     const capabilities: string[] = [];
     if (tier.supportsVideo) capabilities.push('Video support');
@@ -219,8 +267,7 @@ export class GrowComponent implements OnInit, OnDestroy {
       name: tier.name,
       title: tier.displayName || tier.name,
       description: tier.description || '',
-      features: tier.features || [],
-      capabilities,
+      features: this.mergeBenefits(tier.features || [], capabilities),
       priceDaily: this.money(tier.basePriceDaily),
       priceWeekly: this.money(tier.basePriceWeekly),
       priceMonthly: this.money(tier.basePriceMonthly),
@@ -254,8 +301,8 @@ export class GrowComponent implements OnInit, OnDestroy {
         label: space?.label ?? p.displayName ?? key,
         description: space?.description ?? p.description ?? '',
         dimensions: space
-          ? `${space.width}x${space.height}px`
-          : (p.width && p.height ? `${p.width}x${p.height}px` : ''),
+          ? `${space.width} \u00d7 ${space.height} px`
+          : (p.width && p.height ? `${p.width} \u00d7 ${p.height} px` : ''),
         location: space?.appearsOn ?? '',
         tiers: 1
       });
@@ -362,7 +409,7 @@ export class GrowComponent implements OnInit, OnDestroy {
     this.router.navigateByUrl(this.authService.getAdsRouteForRole(user.role));
   }
 
-  navigateToCreateAd(): void {
+  navigateToCreateAd(tier?: string): void {
     const user = this.currentUser();
     if (!user) {
       this.goToAuth('ADS');
@@ -370,7 +417,7 @@ export class GrowComponent implements OnInit, OnDestroy {
     }
 
     // Navigate to the Create Ad page for the user's ads dashboard.
-    this.router.navigateByUrl(this.authService.getAdsRouteForRole(user.role) + '/create');
+    this.router.navigate([this.authService.getAdsRouteForRole(user.role) + '/create'], { queryParams: { tier } });
   }
 
   navigateToDashboard(): void {
@@ -408,15 +455,5 @@ export class GrowComponent implements OnInit, OnDestroy {
       case 'featured': return this.Crown;
       default: return this.Handshake;
     }
-  }
-
-  getFeatureIcon(index: number): any {
-    const icons = [this.Calendar, this.MessageCircle, this.Bell, this.BarChart3];
-    return icons[index] || this.Calendar;
-  }
-
-  getAccentColor(index: number): string {
-    const colors = ['#89C4D9', '#8FC9A3', '#FFB88C', '#F5D760', '#F0B5BA'];
-    return colors[index % colors.length];
   }
 }

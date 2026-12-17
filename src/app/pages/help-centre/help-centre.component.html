@@ -1,19 +1,19 @@
 <div class="help-centre-page">
   <!-- Full-bleed Hero -->
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
-    <div class="hero-text">
-      <span class="hero-label">Support</span>
-      <h1 class="hero-title">Help Centre</h1>
-      <p class="hero-subtitle">Get the support you need to make the most of <strong>Itiyum</strong></p>
+  <section class="page-intro">
+    <div class="intro-bg"></div>
+    <div class="intro-overlay"></div>
+    <div class="intro-text">
+      <span class="intro-label">Customer support</span>
+      <h1 class="intro-title">How can we help?</h1>
+      <p class="intro-subtitle">Find a step-by-step guide or get in touch with the support team.</p>
       <div class="hero-search">
         <div class="search-container">
           <lucide-icon [img]="Search" [size]="20" class="search-icon"></lucide-icon>
           <input
             type="search"
             class="search-input"
-            placeholder="Search for help articles, guides, or FAQs..."
+            placeholder="Search guides and FAQs"
             [(ngModel)]="searchQuery"
             (input)="onSearch()"
             aria-label="Search help articles">
@@ -24,7 +24,7 @@
               <a
                 [href]="'#' + result.id"
                 class="search-result-item"
-                (click)="scrollToSection(result.id)">
+                (click)="$event.preventDefault(); scrollToSection(result.id)">
                 <span class="result-icon">
                   <lucide-icon [img]="getCategoryIcon(result.icon)" [size]="16"></lucide-icon>
                 </span>
@@ -45,11 +45,11 @@
     <div class="section-inner">
       <div class="section-header">
         <span class="tag">Quick Help</span>
-        <h2 class="section-title">How can we help?</h2>
+        <h2 class="section-title">Quick assistance</h2>
       </div>
       <div class="actions-grid">
         <button type="button" class="card action-card" (click)="openContactModal()">
-          <div class="card-icon" style="background: #8FC9A3;">
+          <div class="card-icon" style="background: #c6d2d9;">
             <lucide-icon [img]="Phone" [size]="28"></lucide-icon>
           </div>
           <h3>Contact Support</h3>
@@ -57,7 +57,7 @@
         </button>
 
         <a routerLink="/faqs" class="card action-card">
-          <div class="card-icon" style="background: #89C4D9;">
+          <div class="card-icon" style="background: #c4d1d6;">
             <lucide-icon [img]="HelpCircle" [size]="28"></lucide-icon>
           </div>
           <h3>FAQs</h3>
@@ -65,7 +65,7 @@
         </a>
 
         <button type="button" class="card action-card" (click)="openLiveChatModal()">
-          <div class="card-icon" style="background: #F5D760;">
+          <div class="card-icon" style="background: #d4bd99;">
             <lucide-icon [img]="MessageSquare" [size]="28"></lucide-icon>
           </div>
           <h3>Live Chat</h3>
@@ -73,7 +73,7 @@
         </button>
 
         <a routerLink="/feedback" class="card action-card">
-          <div class="card-icon" style="background: #FFB88C;">
+          <div class="card-icon" style="background: #dbc8ad;">
             <lucide-icon [img]="FileText" [size]="28"></lucide-icon>
           </div>
           <h3>Send Feedback</h3>
@@ -94,7 +94,7 @@
         @for (category of helpCategories(); track category.id) {
           <div class="card category-card" [id]="category.id" style="--card-accent: var(--pastel-green);">
             <div class="category-header">
-              <div class="card-icon" style="background: #8FC9A3;">
+              <div class="card-icon" style="background: #c6d2d9;">
                 <lucide-icon [img]="getCategoryIcon(category.icon)" [size]="28"></lucide-icon>
               </div>
               <h3>{{ category.title }}</h3>
@@ -145,7 +145,7 @@
         </div>
         <div class="contact-options">
           <div class="contact-option">
-            <div class="card-icon" style="background: #89C4D9;">
+            <div class="card-icon" style="background: #c4d1d6;">
               <lucide-icon [img]="Mail" [size]="24"></lucide-icon>
             </div>
             <h4>Email Support</h4>
@@ -153,7 +153,7 @@
             <a href="mailto:support@itiyum.com" class="contact-link">support@itiyum.com</a>
           </div>
           <div class="contact-option">
-            <div class="card-icon" style="background: #F5D760;">
+            <div class="card-icon" style="background: #d4bd99;">
               <lucide-icon [img]="MessageSquare" [size]="24"></lucide-icon>
             </div>
             <h4>Live Chat</h4>
@@ -161,7 +161,7 @@
             <button type="button" class="contact-link" (click)="openLiveChatModal()">Start Chat</button>
           </div>
           <div class="contact-option">
-            <div class="card-icon" style="background: #FFB88C;">
+            <div class="card-icon" style="background: #dbc8ad;">
               <lucide-icon [img]="Phone" [size]="24"></lucide-icon>
             </div>
             <h4>Phone Support</h4>
@@ -196,28 +196,28 @@
       </div>
       <div class="resources-grid">
         <a routerLink="/community" class="card resource-card">
-          <div class="card-icon" style="background: #F0B5BA;">
+          <div class="card-icon" style="background: #d2c0a4;">
             <lucide-icon [img]="Star" [size]="28"></lucide-icon>
           </div>
           <h3>Community Forum</h3>
           <p>Connect with other users and share experiences</p>
         </a>
         <a routerLink="/blog" class="card resource-card">
-          <div class="card-icon" style="background: #8FC9A3;">
+          <div class="card-icon" style="background: #c6d2d9;">
             <lucide-icon [img]="BookOpen" [size]="28"></lucide-icon>
           </div>
           <h3>Blog & Guides</h3>
           <p>Learn tips and best practices from our experts</p>
         </a>
         <a href="https://www.youtube.com/@Itiyum" target="_blank" rel="noopener noreferrer" class="card resource-card">
-          <div class="card-icon" style="background: #89C4D9;">
+          <div class="card-icon" style="background: #c4d1d6;">
             <lucide-icon [img]="Video" [size]="28"></lucide-icon>
           </div>
           <h3>Video Tutorials</h3>
           <p>Watch step-by-step guides and tutorials</p>
         </a>
         <a routerLink="/system-status" class="card resource-card">
-          <div class="card-icon" style="background: #F5D760;">
+          <div class="card-icon" style="background: #d4bd99;">
             <lucide-icon [img]="BarChart3" [size]="28"></lucide-icon>
           </div>
           <h3>System Status</h3>

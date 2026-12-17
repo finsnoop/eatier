@@ -1,12 +1,12 @@
 <div class="faqs-page" role="main" aria-label="Frequently Asked Questions">
   <!-- Hero -->
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <span class="hero-label">FAQ</span>
-      <h1 class="hero-title">Frequently Asked Questions</h1>
-      <p class="hero-subtitle">Find answers to common questions about using <strong>Itiyum</strong></p>
+  <section class="page-intro">
+    <div class="intro-bg"></div>
+    <div class="intro-overlay"></div>
+    <div class="intro-content">
+      <span class="intro-label">Common questions</span>
+      <h1 class="intro-title">Frequently asked questions</h1>
+      <p class="intro-subtitle">Search the answers or choose a topic below.</p>
 
       <div class="search-bar">
         <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -21,14 +21,14 @@
           (ngModelChange)="searchQuery.set($event)"
           aria-label="Search frequently asked questions">
         @if (searchQuery()) {
-          <button type="button" class="clear-search" (click)="clearSearch()">
+          <button type="button" class="clear-search" aria-label="Clear search" (click)="clearSearch()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         }
       </div>
     </div>
 
-    <div class="hero-stats">
+    <div class="intro-stats">
       <div class="stats-bar">
         <div class="stat-item">
           <span class="stat-value">{{ faqStats().totalFAQs }}</span>
@@ -74,7 +74,7 @@
         <div class="categories-grid">
           @for (category of faqCategories(); track category.id) {
             <div class="card category-card" (click)="selectedCategory.set(category.id)">
-              <div class="category-icon" style="background: #8FC9A3;">
+              <div class="category-icon" style="background: #c6d2d9;">
                 <lucide-icon [img]="getCategoryIcon(category.icon)" [size]="22"></lucide-icon>
               </div>
               <h3>{{ category.name }}</h3>
@@ -95,7 +95,7 @@
     <div class="section-inner">
       @if (filteredFAQs().length === 0) {
         <div class="empty-state card">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#62676b" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
           <h3>No FAQs found</h3>
           @if (searchQuery()) {
             <p>No results for "{{ searchQuery() }}". Try different keywords or browse categories.</p>

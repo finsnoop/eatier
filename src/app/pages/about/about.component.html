@@ -1,56 +1,48 @@
 <div class="about-page">
-  <!-- Hero Carousel -->
-  <section class="hero" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
-    @for (slide of carouselSlides; track $index; let i = $index) {
-      <div class="hero-slide" [class.active]="currentSlide() === i" [class.ad-slide]="slide.isAd">
-        <div class="hero-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
-        <div class="hero-overlay" [style.background]="slide.overlay"></div>
-
-        <div class="hero-text" [class.active]="currentSlide() === i">
-          @if (slide.isAd) {
-            <span class="hero-label sponsored">Sponsored</span>
-          } @else {
-            <span class="hero-label">{{ slide.label }}</span>
-          }
-          <h1 class="hero-title">{{ slide.title }}</h1>
-          <p class="hero-subtitle">{{ slide.subtitle }}</p>
-          <div class="hero-actions">
-            @if (slide.isAd && slide.ad) {
-              <a class="btn-primary" [href]="slide.ad.cta_url" (click)="onAdClick(slide.ad!)">{{ slide.ad.cta_text || 'Learn More' }}</a>
-              <span class="ad-by">{{ slide.ad.advertiser_name }}</span>
-            } @else {
-              <a class="btn-primary" routerLink="/register">Get Started</a>
-              <a class="btn-outline" routerLink="/restaurants">Explore</a>
-            }
-          </div>
+  <section class="hero" aria-label="Discover Itiyum" aria-roledescription="carousel">
+    @if (carouselSlides[currentSlide()]; as slide) {
+      @if (slide.isAd && slide.ad) {
+        <app-creative placement="homepage_banner" [ad]="slide.ad" [viewedAd]="slide.ad"
+          (videoStarted)="!paused() && togglePlayback()"></app-creative>
+      } @else {
+      <div class="hero-photo" [class.alternate]="currentSlide() % 2 === 1">
+        <img [src]="slide.image" alt="" fetchpriority="high" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = false" />
+      </div>
+      <div class="hero-copy" [attr.aria-live]="paused() ? 'polite' : 'off'">
+        <span class="kicker">{{ slide.label }}</span>
+        <h1>{{ slide.title }}</h1>
+        <p>{{ slide.subtitle }}</p>
+        <div class="actions">
+            <a class="primary" [routerLink]="slide.link || '/restaurants'">{{ slide.action || 'Find a restaurant' }} <span aria-hidden="true">&rarr;</span></a>
+            <a routerLink="/register">Join Itiyum</a>
         </div>
       </div>
-    }
-
-    <div class="hero-counter">
-      <span class="counter-current">0{{ currentSlide() + 1 }}</span>
-      <span class="counter-divider"></span>
-      <span class="counter-total">0{{ carouselSlides.length }}</span>
-    </div>
-
-    <div class="hero-side-nav">
-      @for (slide of carouselSlides; track $index; let i = $index) {
-        <button class="side-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="slide.isAd ? 'Sponsored slide ' + (i + 1) : 'Slide ' + (i + 1)">
-          <span class="dot-fill" [class.ad-dot]="slide.isAd"></span>
-        </button>
       }
+    }
+    <div class="controls">
+      <button class="rotation" (click)="togglePlayback()">{{ paused() ? 'Play' : 'Pause' }}</button>
+      <button (click)="prevSlide()" aria-label="Previous slide">&larr;</button>
+      <button (click)="nextSlide()" aria-label="Next slide">&rarr;</button>
+      <select aria-label="Choose a slide" (change)="goToSlide($any($event.target).selectedIndex)">
+        @for (item of carouselSlides; track $index) {
+          <option [selected]="$index === currentSlide()">{{ $index + 1 }} / {{ carouselSlides.length }}</option>
+        }
+      </select>
     </div>
-
-    <button class="hero-arrow left" (click)="prevSlide()" aria-label="Previous">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-    </button>
-    <button class="hero-arrow right" (click)="nextSlide()" aria-label="Next">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-    </button>
   </section>
 
+  <nav class="journeys" aria-label="Explore Itiyum">
+    @for (item of journeys; track item.link) {
+      <a [routerLink]="item.link">
+        <lucide-icon [img]="item.icon" [size]="26" aria-hidden="true"></lucide-icon>
+        <span><strong>{{ item.title }}</strong>{{ item.detail }}</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+    }
+  </nav>
+
   <!-- Stats bar -->
-  <section class="stats-bar">
+  <section class="stats-bar" *ngIf="stats().length">
     @for (stat of stats(); track stat.label) {
       <div class="stat-item">
         <span class="stat-value">{{ stat.value }}</span>
@@ -61,19 +53,53 @@
 
   <!-- Mission -->
   <section class="mission">
-    <div class="mission-bg">
-      <div class="blob blob-1"></div>
-      <div class="blob blob-2"></div>
-      <div class="blob blob-3"></div>
-    </div>
     <div class="mission-inner">
       <div class="mission-content">
         <span class="tag">Our Mission</span>
-        <h2 class="section-title">Connecting the food world</h2>
+        <h2 class="section-title">A closer look at your local food scene</h2>
         <p class="mission-text">
-          <span class="brand">Itiyum</span> bridges the gap between food businesses and their communities. From restaurant owners to food enthusiasts, we empower everyone with the tools to grow, connect, and succeed.
+          <span class="brand">Itiyum</span> helps diners find a table, chefs find clients and restaurants share what they serve. Start with a menu, a review or a conversation with a local specialist.
         </p>
       </div>
+      <nav class="directory" aria-label="On this page">
+        <a href="/about#groups">Account types</a>
+        <a href="/about#features">Restaurant tools</a>
+        <a href="/about#resources">Guides and support</a>
+        <a href="/about#commitment">Our commitments</a>
+        <a href="/about#standards">Standards</a>
+        <a href="/about#limitations">Limitations</a>
+        <a href="/about#feedback">Feedback</a>
+        <a href="/about#contact">Contact</a>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Groups -->
+  <section class="groups" id="groups">
+    <div class="groups-header">
+      <span class="tag">Who We Serve</span>
+      <h2 class="section-title">Choose your account</h2>
+      <p class="groups-sub">Open a role to see its features and sign in.</p>
+    </div>
+    <div class="groups-grid">
+      @for (group of userGroups; track group.id) {
+        <details class="group-card" [open]="group.id === 'normal_user'">
+          <summary><lucide-icon [img]="group.icon" [size]="22"></lucide-icon>{{ group.title }}</summary>
+          <p>{{ group.description }}</p>
+          <ul>
+            @for (f of group.features; track f) {
+              <li>
+                <lucide-icon [img]="CheckCircle" [size]="14"></lucide-icon>
+                {{ f }}
+              </li>
+            }
+          </ul>
+          <a class="card-link" routerLink="/login">
+            Sign in
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+        </details>
+      }
     </div>
   </section>
 
@@ -81,8 +107,8 @@
   <section class="features" id="features">
     <div class="features-header">
       <span class="tag">Features</span>
-      <h2 class="section-title">Everything you need to succeed</h2>
-      <p class="features-sub">Powerful tools designed to help you grow, manage, and delight your customers.</p>
+      <h2 class="section-title">Tools for your restaurant</h2>
+      <p class="features-sub">Manage your listing from the first menu update to the review after a meal.</p>
     </div>
     <div class="features-grid">
       <div class="feature-card">
@@ -118,103 +144,56 @@
     </div>
   </section>
 
-  <!-- Groups -->
-  <section class="groups">
-    <div class="groups-header">
-      <span class="tag">Who We Serve</span>
-      <h2 class="section-title">Built for everyone</h2>
-      <p class="groups-sub">Five communities, one platform. Each with tools tailored to their needs.</p>
-    </div>
-    <div class="groups-grid">
-      @for (group of userGroups; track group.id; let i = $index) {
-        <article class="group-card" [style.--card-color]="group.color" [style.--card-color-dark]="group.colorDark" [style.--card-glass]="group.glassBg">
-          <div class="card-bg-glow"></div>
-          <div class="card-top">
-            <div class="card-icon">
-              <lucide-icon [img]="group.icon" [size]="22"></lucide-icon>
-            </div>
-            <h3>{{ group.title }}</h3>
-          </div>
-          <p>{{ group.description }}</p>
-          <ul>
-            @for (f of group.features.slice(0, 3); track f) {
-              <li>
-                <lucide-icon [img]="CheckCircle" [size]="14"></lucide-icon>
-                {{ f }}
-              </li>
-            }
-          </ul>
-          <a class="card-link" routerLink="/login">
-            Learn more
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </a>
-        </article>
-      }
-    </div>
-  </section>
+  <app-inline-ad placement="inline_content" [limit]="1"></app-inline-ad>
 
   <!-- Community -->
   <section class="community">
     <div class="community-layout">
       <div class="community-content">
         <span class="tag light">Community</span>
-        <h2 class="section-title light">Join thousands of food lovers</h2>
+        <h2 class="section-title light">Meet your local food community</h2>
         <p>Connect with restaurant owners, culinary professionals, and enthusiasts. Share, discover, and grow.</p>
         <div class="community-actions">
-          <a class="btn-primary" routerLink="/register">Create Account</a>
+          <a class="btn-primary" routerLink="/community">Visit community</a>
+          <a class="btn-outline" routerLink="/register">Create Account</a>
           <a class="btn-outline light" routerLink="/login">Sign In</a>
         </div>
-      </div>
-      <div class="community-visual">
-        <div class="cv-grid"></div>
-        <div class="cv-ring cv-ring-1"></div>
-        <div class="cv-ring cv-ring-2"></div>
-        <div class="cv-ring cv-ring-3"></div>
-        <div class="cv-dot cv-dot-1"></div>
-        <div class="cv-dot cv-dot-2"></div>
-        <div class="cv-dot cv-dot-3"></div>
-        <div class="cv-dot cv-dot-4"></div>
-        <div class="cv-dot cv-dot-5"></div>
       </div>
     </div>
   </section>
 
   <!-- Resources -->
-  <section class="resources">
+  <section class="resources" id="resources">
     <div class="resources-header">
       <span class="tag">Resources</span>
-      <h2 class="section-title">Everything you need</h2>
+      <h2 class="section-title">Guides, training and support</h2>
     </div>
     <div class="resources-grid">
-      <div class="resource-card" style="--accent: #89C4D9;">
-        <div class="rc-bg"></div>
-        <div class="rc-icon" style="background:rgba(137,196,217,0.12); color:#3F8DB0"><lucide-icon [img]="BookOpen" [size]="24"></lucide-icon></div>
+      <div class="resource-card">
+        <div class="rc-icon"><lucide-icon [img]="BookOpen" [size]="24"></lucide-icon></div>
         <div class="rc-body">
-          <h3>Documentation</h3>
+          <h3><a routerLink="/help">Documentation</a></h3>
           <p>Guides and tutorials to help you make the most of Itiyum.</p>
         </div>
       </div>
-      <div class="resource-card" style="--accent: #8FC9A3;">
-        <div class="rc-bg"></div>
-        <div class="rc-icon" style="background:rgba(143,201,163,0.12); color:#4A9E65"><lucide-icon [img]="MessageCircle" [size]="24"></lucide-icon></div>
+      <div class="resource-card">
+        <div class="rc-icon"><lucide-icon [img]="MessageCircle" [size]="24"></lucide-icon></div>
         <div class="rc-body">
-          <h3>Community Forums</h3>
+          <h3><a routerLink="/community">Community Forums</a></h3>
           <p>Share tips, ask questions, and connect with other users.</p>
         </div>
       </div>
-      <div class="resource-card" style="--accent: #FFB88C;">
-        <div class="rc-bg"></div>
-        <div class="rc-icon" style="background:rgba(255,184,140,0.12); color:#D97C46"><lucide-icon [img]="GraduationCap" [size]="24"></lucide-icon></div>
+      <div class="resource-card">
+        <div class="rc-icon"><lucide-icon [img]="GraduationCap" [size]="24"></lucide-icon></div>
         <div class="rc-body">
           <h3>Training Programs</h3>
           <p>Learn best practices for growing your business or portfolio.</p>
         </div>
       </div>
-      <div class="resource-card" style="--accent: #F0B5BA;">
-        <div class="rc-bg"></div>
-        <div class="rc-icon" style="background:rgba(240,181,186,0.12); color:#C77A82"><lucide-icon [img]="Handshake" [size]="24"></lucide-icon></div>
+      <div class="resource-card">
+        <div class="rc-icon"><lucide-icon [img]="Handshake" [size]="24"></lucide-icon></div>
         <div class="rc-body">
-          <h3>Support Team</h3>
+          <h3><a routerLink="/feedback">Support Team</a></h3>
           <p>Our team is here to help you succeed every step of the way.</p>
         </div>
       </div>
@@ -334,27 +313,27 @@
         <span class="tag">Feedback</span>
         <h2 class="section-title">We value your input</h2>
         <p class="feedback-text">Your feedback drives every improvement we make. Whether you love a feature, want something changed, or have an idea for something new — we want to hear it.</p>
-        <div class="feedback-channels">
-          <div class="fb-channel">
-            <div class="fbc-icon"><lucide-icon [img]="MessageSquare" [size]="18"></lucide-icon></div>
-            <div class="fbc-body">
-              <h4>Feature Requests</h4>
-              <p>Suggest new features or improvements through our community forum.</p>
-            </div>
+      </div>
+      <div class="feedback-channels">
+        <div class="fb-channel">
+          <div class="fbc-icon"><lucide-icon [img]="MessageSquare" [size]="18"></lucide-icon></div>
+          <div class="fbc-body">
+            <h4><a routerLink="/feedback">Feature requests</a></h4>
+            <p>Suggest new features or improvements through our community forum.</p>
           </div>
-          <div class="fb-channel">
-            <div class="fbc-icon"><lucide-icon [img]="Mail" [size]="18"></lucide-icon></div>
-            <div class="fbc-body">
-              <h4>Email Us</h4>
-              <p>Send detailed feedback directly to our product team at <a href="mailto:feedback@itiyum.com">feedback@itiyum.com</a>.</p>
-            </div>
+        </div>
+        <div class="fb-channel">
+          <div class="fbc-icon"><lucide-icon [img]="Mail" [size]="18"></lucide-icon></div>
+          <div class="fbc-body">
+            <h4>Email Us</h4>
+            <p>Send detailed feedback directly to our product team at <a href="mailto:feedback@itiyum.com">feedback@itiyum.com</a>.</p>
           </div>
-          <div class="fb-channel">
-            <div class="fbc-icon"><lucide-icon [img]="Star" [size]="18"></lucide-icon></div>
-            <div class="fbc-body">
-              <h4>Rate the Platform</h4>
-              <p>Your ratings and reviews help us understand what matters most to you.</p>
-            </div>
+        </div>
+        <div class="fb-channel">
+          <div class="fbc-icon"><lucide-icon [img]="Star" [size]="18"></lucide-icon></div>
+          <div class="fbc-body">
+            <h4>Rate the Platform</h4>
+            <p>Your ratings and reviews help us understand what matters most to you.</p>
           </div>
         </div>
       </div>

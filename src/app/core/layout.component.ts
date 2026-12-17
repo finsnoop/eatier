@@ -97,7 +97,12 @@ export class LayoutComponent implements OnDestroy {
     '/profile', '/checkout', '/order-confirmation'
   ];
   currentUrl = signal(this.router.url);
+  private readonly sidebarMedia = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1201px)') : null;
+  private readonly wideScreen = signal(this.sidebarMedia?.matches ?? false);
+  private readonly resizeSidebars = (event: MediaQueryListEvent) => this.wideScreen.set(event.matches);
+
   hasSidebarAds = computed(() => {
+    if (!this.wideScreen()) return false;
     const url = this.currentUrl().split('#')[0].split('?')[0];
     return this.adSidebarPaths.some(path => url === path || url.startsWith(path + '/'));
   });
@@ -214,6 +219,7 @@ export class LayoutComponent implements OnDestroy {
   });
 
   constructor() {
+    this.sidebarMedia?.addEventListener('change', this.resizeSidebars);
     // Track current URL for full-width page detection
     this.router.events.subscribe(e => {
       if (e instanceof NavigationEnd) {
@@ -241,6 +247,7 @@ export class LayoutComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.sidebarMedia?.removeEventListener('change', this.resizeSidebars);
     if (typeof window !== 'undefined') {
       window.removeEventListener('scroll', this.handleScroll);
     }

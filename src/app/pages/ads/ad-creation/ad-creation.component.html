@@ -121,7 +121,8 @@
               <p class="sec-desc">Higher tiers get more visibility and faster rotation</p>
               <div class="tier-grid">
                 @for (tier of adTiers(); track tier.id) {
-                  <div class="tier-card" [class.selected]="selectedTier()?.id === tier.id" (click)="selectTier(tier)">
+                  <div class="tier-card" [class.selected]="selectedTier()?.id === tier.id" role="button" tabindex="0" [attr.aria-pressed]="selectedTier()?.id === tier.id"
+                    (click)="selectTier(tier)" (keydown.enter)="selectTier(tier)" (keydown.space)="$event.preventDefault(); selectTier(tier)">
                     <div class="tier-top">
                       <span class="tier-badge" [class]="tier.name">{{ tier.displayName }}</span>
                       <span class="tier-price">R{{ tier.basePriceDaily }}/day</span>
@@ -143,7 +144,8 @@
                 <p class="sec-desc">Choose where your ad will be displayed</p>
                 <div class="placement-grid">
                   @for (placement of adPlacements(); track placement.id) {
-                    <div class="placement-card" [class.selected]="selectedPlacement()?.id === placement.id" (click)="selectPlacement(placement)">
+                    <div class="placement-card" [class.selected]="selectedPlacement()?.id === placement.id" role="button" tabindex="0" [attr.aria-pressed]="selectedPlacement()?.id === placement.id"
+                    (click)="selectPlacement(placement)" (keydown.enter)="selectPlacement(placement)" (keydown.space)="$event.preventDefault(); selectPlacement(placement)">
                       <div class="placement-top">
                         <span class="placement-name">{{ placement.displayName }}</span>
                         <span class="placement-price">R{{ placement.priceDaily }}/day</span>
@@ -250,6 +252,13 @@
             <p class="card-desc">Create compelling content that attracts customers</p>
           </div>
           <form [formGroup]="contentForm" class="card-form">
+            @if (placementSpace(selectedPlacement()?.position, selectedPlacement()?.pageLocation); as space) {
+              <h3>{{ space.label }} preview</h3>
+              <app-creative [preview]="true" [placement]="space.key"
+                [ad]="{title: basicInfoForm.value.title, description: basicInfoForm.value.description,
+                       image_url: uploadedImages()[0]?.url, video_url: uploadedVideos()[0]?.url,
+                       cta_text: contentForm.value.ctaText}"></app-creative>
+            }
             <p class="form-hint">Your ad headline and description are taken from the title &amp; description you entered in <strong>Basic Information</strong>. Here you pick the call-to-action and media.</p>
             <div class="form-section">
               <h3 class="sec-title">Call to Action</h3>

@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #99410d 0%, #713613 100%);
   padding: 20px;
 }
 
@@ -48,16 +48,16 @@
   justify-content: center;
   background: #f0f4ff;
   border-radius: 50%;
-  color: #667eea;
+  color: #99410d;
 
   &.success {
-    background: #e8f5e9;
-    color: #4caf50;
+    background: #e5ebed;
+    color: #50697b;
   }
 
   &.failed {
-    background: #ffebee;
-    color: #f44336;
+    background: #f3eadd;
+    color: #785a36;
   }
 
   .spin {
@@ -90,7 +90,7 @@ h1 {
 .amount {
   font-size: 36px;
   font-weight: 700;
-  color: #667eea;
+  color: #99410d;
   margin: 16px 0 24px;
 }
 
@@ -121,7 +121,7 @@ h1 {
   justify-content: center;
   gap: 8px;
   padding: 16px 32px;
-  background: #667eea;
+  background: #99410d;
   color: white;
   border: none;
   border-radius: 8px;
@@ -133,7 +133,7 @@ h1 {
   &:hover {
     background: #5568d3;
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    box-shadow: 0 4px 12px rgba(153, 65, 13, 0.4);
   }
 
   &:active {

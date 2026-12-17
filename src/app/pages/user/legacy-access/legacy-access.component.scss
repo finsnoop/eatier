@@ -35,7 +35,7 @@
 
     &:hover {
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+      box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
     }
   }
 }
@@ -51,15 +51,15 @@
 }
 
 .success-message {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
+  background: #e5ebed;
+  border: 1px solid #c6d2d9;
+  color: #444f58;
 }
 
 .error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
+  background: #f3eadd;
+  border: 1px solid #f3eadd;
+  color: #785a36;
 }
 
 .access-section {
@@ -78,7 +78,7 @@
       width: 3rem;
       height: 3rem;
       border: 3px solid #e5e7eb;
-      border-top: 3px solid #667eea;
+      border-top: 3px solid #99410d;
       border-radius: 50%;
       animation: spin 1s linear infinite;
       margin-bottom: 1rem;
@@ -125,7 +125,7 @@
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
       }
     }
   }
@@ -149,8 +149,8 @@
       }
 
       &.expired {
-        border-color: #ef4444;
-        background: #fef2f2;
+        border-color: #785a36;
+        background: #f3eadd;
       }
 
       .access-header {
@@ -174,7 +174,7 @@
           }
 
           .access-level {
-            background: #667eea;
+            background: #99410d;
             color: white;
             padding: 0.25rem 0.75rem;
             border-radius: 12px;
@@ -191,8 +191,8 @@
             font-weight: 600;
 
             &.active {
-              background: #dcfce7;
-              color: #166534;
+              background: #e5ebed;
+              color: #444f58;
             }
 
             &.inactive {
@@ -201,8 +201,8 @@
             }
 
             &.expired {
-              background: #fef2f2;
-              color: #dc2626;
+              background: #f3eadd;
+              color: #785a36;
             }
 
             &.warning {
@@ -267,8 +267,8 @@
             border: 1px solid #e2e8f0;
 
             &.enabled {
-              background: #f0fdf4;
-              border-color: #bbf7d0;
+              background: #e5ebed;
+              border-color: #c6d2d9;
             }
 
             .permission-icon {
@@ -287,11 +287,11 @@
               font-size: 0.875rem;
 
               &:contains("✓") {
-                color: #10b981;
+                color: #50697b;
               }
 
               &:contains("✗") {
-                color: #ef4444;
+                color: #785a36;
               }
             }
           }
@@ -325,12 +325,12 @@
           }
 
           &.revoke {
-            background: #ef4444;
+            background: #785a36;
             color: white;
             border: none;
 
             &:hover {
-              background: #dc2626;
+              background: #785a36;
             }
           }
         }
@@ -415,12 +415,12 @@
 
       &:focus {
         outline: none;
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        border-color: #99410d;
+        box-shadow: 0 0 0 3px rgba(153, 65, 13, 0.1);
       }
 
       &.error {
-        border-color: #ef4444;
+        border-color: #785a36;
       }
     }
 
@@ -431,7 +431,7 @@
 
     .field-error {
       display: block;
-      color: #ef4444;
+      color: #785a36;
       font-size: 0.75rem;
       margin-top: 0.25rem;
     }
@@ -450,8 +450,8 @@
         transition: all 0.2s ease;
 
         &:hover {
-          border-color: #667eea;
-          background: rgba(102, 126, 234, 0.05);
+          border-color: #99410d;
+          background: rgba(153, 65, 13, 0.05);
         }
 
         input[type="radio"] {
@@ -460,7 +460,7 @@
 
         input[type="radio"]:checked + .option-content {
           .option-title {
-            color: #667eea;
+            color: #99410d;
             font-weight: 600;
           }
         }
@@ -544,17 +544,17 @@
 
       &:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        box-shadow: 0 4px 12px rgba(153, 65, 13, 0.3);
       }
     }
 
     .danger-btn {
-      background: #ef4444;
+      background: #785a36;
       color: white;
       border: none;
 
       &:hover:not(:disabled) {
-        background: #dc2626;
+        background: #785a36;
       }
     }
 

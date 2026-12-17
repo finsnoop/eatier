@@ -1,28 +1,26 @@
 <div class="grow-page">
   <!-- Hero Carousel -->
-  <section class="hero" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
+  <section class="page-intro" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
     @for (slide of carouselSlides; track slide.title; let i = $index) {
-      <div class="hero-slide" [class.active]="currentSlide() === i">
-        <div class="hero-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
-        <div class="hero-overlay"></div>
-        <div class="hero-text" [class.active]="currentSlide() === i">
-          <span class="hero-label">Advertising</span>
-          <h1 class="hero-title">Advertise Your Services</h1>
-          <p class="hero-subtitle">
-            Whether you're a restaurant, caterer, chef, waiter, or barista—promote your brand to the right diners and partners.
-            Choose your ad type, set your budget, and go live in minutes.
-          </p>
+      <div class="intro-slide" [class.active]="currentSlide() === i">
+        <div class="intro-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
+        <div class="intro-overlay"></div>
+        <div class="intro-text">
+          <span class="intro-label">{{ slide.title }}</span>
+          <h1 class="intro-title">Reach more diners</h1>
+          <p class="intro-subtitle">Choose an advertising tier, compare placements and set a budget for your restaurant or service.</p>
+          <a class="compare-link" href="/grow#tiers">Compare advertising tiers &darr;</a>
         </div>
       </div>
     }
 
-    <div class="hero-counter">
+    <div class="intro-counter">
       <span class="counter-current">0{{ currentSlide() + 1 }}</span>
       <span class="counter-divider"></span>
       <span class="counter-total">0{{ carouselSlides.length }}</span>
     </div>
 
-    <div class="hero-side-nav">
+    <div class="intro-side-nav">
       @for (slide of carouselSlides; track slide.title; let i = $index) {
         <button class="side-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="'Slide ' + (i + 1)">
           <span class="dot-fill"></span>
@@ -30,10 +28,10 @@
       }
     </div>
 
-    <button class="hero-arrow left" (click)="prevSlide()" aria-label="Previous">
+    <button class="intro-arrow left" (click)="prevSlide()" aria-label="Previous">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
-    <button class="hero-arrow right" (click)="nextSlide()" aria-label="Next">
+    <button class="intro-arrow right" (click)="nextSlide()" aria-label="Next">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
   </section>
@@ -71,110 +69,112 @@
     </div>
   </section>
 
-  <!-- Ad Tiers -->
-  <section class="ad-types">
-    <div class="section-header">
-      <span class="tag">Ad Tiers</span>
-      <h2 class="section-title">Choose your tier</h2>
-      <p class="section-sub">Tiers and pricing match exactly what you get inside your advertising dashboard</p>
+  <nav class="grow-index" aria-label="Business services">
+    <a href="/grow#tiers">Ad tiers</a>
+    <a href="/grow#placements">Placements</a>
+    <a href="/grow#targeting">Targeting</a>
+    <a href="/grow#bookings">Bookings</a>
+    <a href="/grow#enquiries">Enquiries</a>
+  </nav>
+
+  <section class="ad-types" id="tiers">
+    <div class="comparison-head">
+      <div>
+        <span class="tag">Ad tiers</span>
+        <h2>Compare advertising tiers</h2>
+        <p>Compare base prices for the same period. Choose a placement when you create your campaign.</p>
+      </div>
+      <div class="periods" role="group" aria-label="Compare base prices">
+        @for (option of periods; track option.field) {
+          <button type="button" [attr.aria-pressed]="period() === option" (click)="period.set(option)">{{ option.label }}</button>
+        }
+      </div>
     </div>
+    @if (!isLoadingOptions() && usingCatalogue()) {
+      <p role="status">Showing reference rates and placements. Confirm availability and pricing in your dashboard.</p>
+    }
     <div class="ad-types-grid">
-      @for (tier of adTiers(); track tier.id; let i = $index) {
-        <article class="ad-card" [style.--card-delay]="i * 0.1 + 's'" [style.--accent]="getAccentColor(i)">
-          <div class="card-glow"></div>
-          <span class="card-badge">{{ tier.badge }}</span>
-          <div class="card-icon-wrap">
-            <lucide-icon [img]="getTierIcon(tier.name)" [size]="24"></lucide-icon>
+      @for (tier of adTiers(); track tier.id) {
+        <article class="ad-card">
+          <div class="tier-head">
+            <lucide-icon [img]="getTierIcon(tier.name)" [size]="21"></lucide-icon>
+            <span>{{ tier.badge }}</span>
           </div>
           <h3>{{ tier.title }}</h3>
+          <div class="rate" aria-live="polite"><strong>{{ tier[period().field] }}</strong> / {{ period().unit }}</div>
+          <div class="alternative-rates">
+            @for (option of periods; track option.field) {
+              @if (period() !== option) {
+                <span>{{ tier[option.field] }} / {{ option.unit }}</span>
+              }
+            }
+          </div>
           <p>{{ tier.description }}</p>
           <ul>
             @for (feature of tier.features; track feature) {
-              <li>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                {{ feature }}
-              </li>
-            }
-            @for (cap of tier.capabilities; track cap) {
-              <li>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                {{ cap }}
-              </li>
+              <li>{{ feature }}</li>
             }
           </ul>
-          <div class="card-price">{{ tier.priceDaily }}<span class="per">/day</span></div>
-          <div class="card-subprice">{{ tier.priceWeekly }} / week &middot; {{ tier.priceMonthly }} / month</div>
-          <div class="card-placements">{{ tier.placementCount }} placement types</div>
-          <button type="button" class="card-cta" (click)="navigateToCreateAd()">Advertise Now</button>
+          <a class="placement-count" href="/grow#placements">{{ tier.placementCount }} placement types</a>
+          <button type="button" class="btn-primary" (click)="navigateToCreateAd(tier.name)">Advertise with {{ tier.title }}</button>
         </article>
       }
     </div>
-
-    <div class="billing-note">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-      <p><strong>Billing:</strong> All ads are paid and priced in South African Rand (ZAR). Choose a daily, weekly, or monthly budget — prices start from R5/day. You only pay for the tier and placement you select.</p>
-    </div>
+    <p class="billing-note"><strong>Billing in South African rand (ZAR).</strong> Choose a daily, weekly or monthly budget. Your total includes the selected tier and placement.</p>
   </section>
 
-  <!-- Placements -->
-  <section class="placements">
-    <div class="section-header">
-      <span class="tag">Placements</span>
-      <h2 class="section-title">Where your ads appear</h2>
-      <p class="section-sub">{{ totalPlacements() }} placement types across Itiyum — available on every tier, pick one per campaign</p>
+  <section class="placements" id="placements">
+    <div class="comparison-head">
+      <div>
+        <span class="tag">Placements</span>
+        <h2>Where your ads appear</h2>
+        <p>Choose one of {{ totalPlacements() }} placements per campaign. Sizes are shown at full width. Ads scale proportionally on smaller screens.</p>
+      </div>
+      <label class="placement-filter">Find a placement
+        <input type="search" placeholder="Page, position or size" [value]="placementQuery()" (input)="placementQuery.set($any($event.target).value)" />
+      </label>
     </div>
-    <div class="placements-grid">
-      @for (placement of adPlacements(); track placement.key) {
-        <div class="placement-card" [style.--accent]="getAccentColor($index)">
-          <div class="placement-head">
-            <lucide-icon [img]="Layers" [size]="18"></lucide-icon>
-            <span class="placement-label">{{ placement.label }}</span>
+    <div class="placement-list">
+      @for (placement of visiblePlacements(); track placement.key) {
+        <article class="placement-row">
+          <h3>{{ placement.label }}</h3>
+          <span class="dimensions">{{ placement.dimensions }}</span>
+          <div>
+            <strong>{{ placement.location }}</strong>
+            <p>{{ placement.description }}</p>
           </div>
-          <p>{{ placement.description }}</p>
-          <div class="placement-meta">
-            @if (placement.dimensions) { <span class="meta-chip">{{ placement.dimensions }}</span> }
-            @if (placement.location) { <span class="meta-chip">{{ placement.location }}</span> }
-          </div>
-        </div>
+          <details>
+              <summary [attr.aria-label]="'Preview ' + placement.label">Preview placement</summary>
+              <app-creative class="example" [preview]="true" [placement]="placement.key"
+                [ad]="examples[placement.key]"></app-creative>
+          </details>
+        </article>
+      } @empty {
+        <p class="no-matches" role="status">No matching placements. <button type="button" (click)="placementQuery.set('')">Show all placements</button></p>
       }
     </div>
   </section>
 
   <!-- Inline Ad - between ad types and geo targeting -->
   <div class="grow-inline-ad">
-    <app-inline-ad placement="grow_page" [limit]="1"></app-inline-ad>
+    <app-inline-ad placement="grow_page" [lane]="1"></app-inline-ad>
   </div>
 
   <!-- Geo Targeting -->
-  <section class="geo-targeting">
-    <div class="geo-bg">
-      <div class="geo-blob geo-blob-1"></div>
-      <div class="geo-blob geo-blob-2"></div>
-    </div>
+  <section class="geo-targeting" id="targeting">
     <div class="section-header">
       <span class="tag">Targeting</span>
-      <h2 class="section-title">Target your ideal audience</h2>
-      <p class="section-sub">Choose specific regions and countries to reach the right diners and partners</p>
+      <h2>Choose your audience</h2>
+      <p>Target specific countries within a region. Here are a few examples of the markets available.</p>
     </div>
     <div class="geo-layout">
-      <div class="geo-visual">
-        <div class="globe-ring"></div>
-        <div class="globe-ring-inner"></div>
-        <div class="globe-icon">
-          <lucide-icon [img]="Globe" [size]="64"></lucide-icon>
-        </div>
-        <div class="geo-stats">
-          <div class="geo-stat"><span class="gs-value">11</span><span class="gs-label">Regions</span></div>
-          <div class="geo-stat"><span class="gs-value">116</span><span class="gs-label">Countries</span></div>
-        </div>
-        <div class="geo-dot geo-dot-1"></div>
-        <div class="geo-dot geo-dot-2"></div>
-        <div class="geo-dot geo-dot-3"></div>
-        <div class="geo-dot geo-dot-4"></div>
+      <div class="geo-stats">
+        <div><strong>11</strong> regions</div>
+        <div><strong>116</strong> countries</div>
       </div>
       <div class="geo-cards">
-        @for (region of regions; track region.name; let i = $index) {
-          <div class="region-card" [style.--card-delay]="i * 0.1 + 's'">
+        @for (region of regions; track region.name) {
+          <div class="region-card">
             <div class="region-name">{{ region.name }}</div>
             <div class="region-countries">
               @for (country of region.countries; track country) {
@@ -188,30 +188,30 @@
   </section>
 
   <!-- Bookings & Availability -->
-  <section class="bookings">
+  <section class="bookings" id="bookings">
     <div class="section-header">
       <span class="tag">Bookings</span>
       <h2 class="section-title">Bookings & availability</h2>
-      <p class="section-sub">Make it easy for customers to hire you</p>
+      <p class="section-sub">Manage availability, enquiries and reservations from your dashboard.</p>
     </div>
     <div class="bookings-grid">
-      <div class="booking-card" style="--accent: #89C4D9; --accent-dark: #3F8DB0">
-        <div class="bc-icon" style="background:rgba(137,196,217,0.12);color:#3F8DB0"><lucide-icon [img]="Calendar" [size]="24"></lucide-icon></div>
+      <div class="booking-card">
+        <div class="bc-icon"><lucide-icon [img]="Calendar" [size]="24"></lucide-icon></div>
         <h3>Smart Calendar</h3>
         <p>Set your availability and let customers book directly. Automatically sync with your schedule.</p>
       </div>
-      <div class="booking-card" style="--accent: #8FC9A3; --accent-dark: #4A9E65">
-        <div class="bc-icon" style="background:rgba(143,201,163,0.12);color:#4A9E65"><lucide-icon [img]="MessageCircle" [size]="24"></lucide-icon></div>
+      <div class="booking-card">
+        <div class="bc-icon"><lucide-icon [img]="MessageCircle" [size]="24"></lucide-icon></div>
         <h3>Instant Enquiries</h3>
         <p>Receive enquiries and quote requests directly. Auto-acknowledgement keeps customers informed.</p>
       </div>
-      <div class="booking-card" style="--accent: #FFB88C; --accent-dark: #D97C46">
-        <div class="bc-icon" style="background:rgba(255,184,140,0.12);color:#D97C46"><lucide-icon [img]="Bell" [size]="24"></lucide-icon></div>
+      <div class="booking-card">
+        <div class="bc-icon"><lucide-icon [img]="Bell" [size]="24"></lucide-icon></div>
         <h3>Real-time Notifications</h3>
         <p>Get notified instantly when customers book or enquire. Never miss an opportunity.</p>
       </div>
-      <div class="booking-card" style="--accent: #F5D760; --accent-dark: #C4A830">
-        <div class="bc-icon" style="background:rgba(245,215,96,0.12);color:#C4A830"><lucide-icon [img]="BarChart3" [size]="24"></lucide-icon></div>
+      <div class="booking-card">
+        <div class="bc-icon"><lucide-icon [img]="BarChart3" [size]="24"></lucide-icon></div>
         <h3>Booking Analytics</h3>
         <p>Track your booking performance, peak times, and customer preferences.</p>
       </div>
@@ -237,11 +237,11 @@
 
   <!-- Inline Ad - between bookings and enquiries -->
   <div class="grow-inline-ad">
-    <app-inline-ad placement="grow_page" [limit]="1"></app-inline-ad>
+    <app-inline-ad placement="grow_page" [lane]="2"></app-inline-ad>
   </div>
 
   <!-- Contact & Enquiries -->
-  <section class="enquiries">
+  <section class="enquiries" id="enquiries">
     <div class="section-header">
       <span class="tag">Enquiries</span>
       <h2 class="section-title">Contact & enquiries</h2>
@@ -250,7 +250,7 @@
     <div class="enquiry-example">
       <div class="enquiry-card">
         <div class="ec-icon"><lucide-icon [img]="Mail" [size]="28"></lucide-icon></div>
-        <h3>Auto-Acknowledgement</h3>
+        <h3>Example acknowledgement</h3>
         <div class="enquiry-message">
           <p class="msg-greeting">Hi, Jess.</p>
           <p class="msg-body">Thank you for getting in touch. This message acknowledges receipt of your enquiry. We'll get back to you shortly.</p>
@@ -261,14 +261,10 @@
 
   <!-- CTA -->
   <section class="cta-section">
-    <div class="cta-bg">
-      <div class="cta-blob cta-blob-1"></div>
-      <div class="cta-blob cta-blob-2"></div>
-    </div>
     <div class="cta-inner">
       <span class="tag light">Grow</span>
       <h2 class="cta-title">Ready to grow your business?</h2>
-      <p class="cta-subtitle">Join thousands of businesses already advertising on Itiyum</p>
+      <p class="cta-subtitle">Create a campaign or sign in to manage your existing ads.</p>
       <div class="cta-buttons">
         @if (isAuthenticated() && canAdvertise()) {
           <button type="button" class="btn-primary" (click)="navigateToCreateAd()">

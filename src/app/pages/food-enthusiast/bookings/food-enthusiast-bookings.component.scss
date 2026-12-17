@@ -427,7 +427,7 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   }
 
   &.status-confirmed {
-    border-left: 4px solid #16A34A;
+    border-left: 4px solid #50697b;
   }
 
   &.status-pending {
@@ -435,7 +435,7 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   }
 
   &.status-cancelled {
-    border-left: 4px solid #DC2626;
+    border-left: 4px solid #785a36;
   }
 
   &.status-completed {
@@ -513,8 +513,8 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   flex-shrink: 0;
 
   &.status-confirmed {
-    background: #DCFCE7;
-    color: #16A34A;
+    background: #e5ebed;
+    color: #50697b;
   }
 
   &.status-pending {
@@ -523,8 +523,8 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   }
 
   &.status-cancelled {
-    background: #FEE2E2;
-    color: #DC2626;
+    background: #f3eadd;
+    color: #785a36;
   }
 
   &.status-completed {
@@ -582,9 +582,9 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background: #F3E8FF;
-  color: #9333EA;
-  border: 1px solid #E9D5FF;
+  background: #fff2dc;
+  color: #92400e;
+  border: 1px solid #e9ca9e;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -717,7 +717,7 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   margin-bottom: 1.25rem;
 
   .warning-icon {
-    color: #DC2626;
+    color: #785a36;
     flex-shrink: 0;
     margin-top: 2px;
   }
@@ -734,7 +734,7 @@ $font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   }
 
   .warning-text {
-    color: #DC2626;
+    color: #785a36;
     font-weight: 500;
     font-size: 0.875rem;
   }

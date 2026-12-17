@@ -1,5 +1,6 @@
+import { CreativeComponent } from '../../../shared/components/ads/creative.component';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { getAdSpace } from '../../../core/services/ad-spaces';
+import { getAdSpaceByPlacement } from '../../../core/services/ad-spaces';
 import {
   AdBudget,
   AdContent,
@@ -39,7 +40,7 @@ interface UploadedMedia {
 @Component({
   selector: 'app-ad-creation',
   standalone: true,
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [CreativeComponent, CommonModule, RouterModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './ad-creation.component.html',
   styleUrls: ['./ad-creation.component.scss']
 })
@@ -423,7 +424,8 @@ export class AdCreationComponent implements OnInit {
       this.adTiers.set(tiers);
       // Select first tier by default
       if (tiers.length > 0) {
-        this.selectTier(tiers[0]);
+        const preferred = this.isEditMode() ? null : this.route.snapshot.queryParamMap.get('tier');
+        this.selectTier(tiers.find(tier => tier.name === preferred) ?? tiers[0]);
       }
     } catch (error) {
       console.error('Error loading tiers:', error);
@@ -460,8 +462,10 @@ export class AdCreationComponent implements OnInit {
    * tell the two sidebar columns apart. page_location is 'all_pages' for both sidebar
    * spaces, so it cannot be used to identify them - position can.
    */
+  readonly placementSpace = getAdSpaceByPlacement;
+
   placementLabel(placement: any): string {
-    const known = getAdSpace(placement?.position);
+    const known = this.placementSpace(placement?.position, placement?.pageLocation);
     if (known) return known.label;
     if (placement?.position) return String(placement.position).replace(/_/g, ' ');
     // Deliberately not placement.pageLocation: those are internal values ('all_pages',

@@ -1,3 +1,4 @@
+import { DiscoverySearch } from '../../../shared/discovery-search';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { PublicBusiness, PublicBusinessHour, PublicBusinessService } from '../../../core/services/public-business.service';
 
@@ -51,6 +52,7 @@ export class RestaurantListComponent implements OnInit {
   private authService = inject(AuthService);
   private catalog = inject(CatalogService);
 
+  private readonly discovery = new DiscoverySearch();
   searchQuery = signal<string>('');
   selectedCuisine = signal<string>('');
   selectedPriceRange = signal<string>('');
@@ -160,7 +162,8 @@ export class RestaurantListComponent implements OnInit {
     this.loadError.set(null);
     this.loading.set(true);
 
-    this.publicBusinessService.getBusinesses({
+    this.discovery.cancel();
+    this.discovery.request = this.publicBusinessService.getBusinesses({
       limit: 100,
       cuisine: this.selectedCuisine() || undefined,
       priceRange: this.selectedPriceRange() || undefined,
@@ -324,7 +327,7 @@ export class RestaurantListComponent implements OnInit {
   /** Search is executed by the API so it covers every business, not just page 1. */
   onSearchChange(query: string): void {
     this.searchQuery.set(query);
-    this.loadRestaurants();
+    this.discovery.schedule(this.searchQuery(), () => this.loadRestaurants());
   }
 
   onCuisineChange(cuisineSlug: string): void {

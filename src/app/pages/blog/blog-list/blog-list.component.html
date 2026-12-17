@@ -1,42 +1,43 @@
 <div class="blog-page">
   <!-- ========== HERO CAROUSEL ========== -->
-  <section class="hero" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
+  <section class="page-intro" (mouseenter)="stopCarousel()" (mouseleave)="startCarousel()">
     @for (slide of carouselSlides; track slide.image; let i = $index) {
-      <div class="hero-slide" [class.active]="currentSlide() === i">
-        <div class="hero-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
-        <div class="hero-overlay" [style.background]="slide.overlay"></div>
+      <div class="intro-slide" [class.active]="currentSlide() === i">
+        <div class="intro-bg" [style.background-image]="'url(' + slide.image + ')'"></div>
+        <div class="intro-overlay" [style.background]="slide.overlay"></div>
       </div>
     }
 
-    <div class="hero-content">
-      <span class="hero-label">Our Journal</span>
-      <h1 class="hero-title">Itiyum Blog</h1>
-      <p class="hero-subtitle">Food trends, restaurant insights, and culinary inspiration from around the world</p>
+    <div class="intro-content">
+      <span class="intro-label">Itiyum journal</span>
+      <h1 class="intro-title">Food and hospitality</h1>
+      <p class="intro-subtitle">Read the latest restaurant stories, industry news and guides.</p>
       <div class="search-bar">
         <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-        <input type="text" [(ngModel)]="searchQuery" (keyup.enter)="onSearch()" placeholder="Search articles..." class="search-input" />
+        <input type="text" [(ngModel)]="searchQuery" (keyup.enter)="onSearch()" placeholder="Search articles..." class="search-input" aria-label="Search articles" />
+        <button class="journal-search" (click)="onSearch()">Search</button>
         @if (searchQuery()) {
-          <button class="clear-search" (click)="searchQuery.set(''); onSearch()">
+          <button class="clear-search" aria-label="Clear search" (click)="searchQuery.set(''); onSearch()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         }
       </div>
     </div>
 
-    <button class="hero-arrow left" (click)="prevSlide()" aria-label="Previous">
+    <button class="intro-arrow left" (click)="prevSlide()" aria-label="Previous">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
-    <button class="hero-arrow right" (click)="nextSlide()" aria-label="Next">
+    <button class="intro-arrow right" (click)="nextSlide()" aria-label="Next">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
 
-    <div class="hero-indicators">
+    <div class="intro-indicators">
       @for (slide of carouselSlides; track slide.image; let i = $index) {
-        <button class="hero-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="'Slide ' + (i + 1)"></button>
+        <button class="intro-dot" [class.active]="currentSlide() === i" (click)="goToSlide(i)" [attr.aria-label]="'Slide ' + (i + 1)"></button>
       }
     </div>
 
-    <div class="hero-stats">
+    <div class="intro-stats">
       <div class="stats-bar">
         <div class="stat-item">
           <span class="stat-value">{{ totalPosts() }}</span>
@@ -84,13 +85,13 @@
 
   <div class="blog-layout">
     <!-- ========== FEATURED POSTS ========== -->
-    @if (featuredPosts().length > 0 && !selectedCategory() && currentPage() === 1) {
+    @if (showFeatured()) {
       <section class="featured-section">
         <div class="featured-grid">
           @for (post of featuredPosts(); track post.id; let i = $index) {
             <a [routerLink]="['/blog', post.slug]" class="featured-card" [class.large]="i === 0" [style.--card-delay]="i * 0.12 + 's'">
               <div class="featured-img">
-                <img [src]="post.featured_image || 'assets/images/placeholder-blog.jpg'" [alt]="post.title" (error)="onImageError($event)" />
+                <img loading="lazy" [attr.src]="post.featured_image || null" [hidden]="!post.featured_image" (load)="$any($event.target).hidden = false" [alt]="post.title" (error)="onImageError($event)" />
                 <span class="featured-cat">{{ post.category }}</span>
               </div>
               <div class="featured-body">
@@ -166,7 +167,7 @@
 
     <!-- ========== MAIN CONTENT ========== -->
     <main class="main-content">
-      <div class="section-header">
+      <div class="section-header" [hidden]="!latestPosts().length && showFeatured()">
         <h2>@if (selectedCategory()) { {{ selectedCategory() }} } @else { Latest Articles }</h2>
         @if (totalPosts() > 0) {
           <span class="section-count">{{ totalPosts() }} article{{ totalPosts() !== 1 ? 's' : '' }}</span>
@@ -194,10 +195,10 @@
           </div>
         } @else {
           <div class="posts-grid">
-            @for (post of posts(); track post.id; let i = $index) {
+            @for (post of latestPosts(); track post.id; let i = $index) {
               <a [routerLink]="['/blog', post.slug]" class="post-card" [style.--card-delay]="i * 0.07 + 's'">
                 <div class="post-img-wrap">
-                  <img [src]="post.featured_image || 'assets/images/placeholder-blog.jpg'" [alt]="post.title" (error)="onImageError($event)" class="post-img" />
+                  <img loading="lazy" [attr.src]="post.featured_image || null" [hidden]="!post.featured_image" (load)="$any($event.target).hidden = false" [alt]="post.title" (error)="onImageError($event)" class="post-img" />
                   <span class="post-cat">{{ post.category }}</span>
                 </div>
                 <div class="post-body">

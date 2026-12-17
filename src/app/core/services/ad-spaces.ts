@@ -70,8 +70,8 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     pageLocation: 'any',
     label: 'Sidebar Left',
     description:
-      'Left sidebar column (300x250). Blue standard unit, rotates every 5 seconds. Best for repeat local awareness.',
-    appearsOn: 'Both sidebar columns, on every page',
+      'Left sidebar column (300x250). Standard unit, rotates every 5 seconds. Best for repeat local awareness.',
+    appearsOn: 'Left column on supported desktop pages',
     width: 300,
     height: 250,
     rotationIntervalMs: 5000,
@@ -86,7 +86,7 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     label: 'Sidebar Right',
     description:
       'Right sidebar column (300x600). Premium tall unit, rotates every 15 seconds so visitors have time to read it. Highest sidebar visibility.',
-    appearsOn: 'Both sidebar columns, on every page',
+    appearsOn: 'Right column on supported desktop pages',
     width: 300,
     height: 600,
     rotationIntervalMs: 15000,
@@ -99,8 +99,8 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     position: 'header',
     pageLocation: 'any',
     label: 'Header Banner',
-    description: 'Site-wide banner across the top of the page (728x90).',
-    appearsOn: 'Every page, at the very top',
+    description: 'Displayed below the main navigation.',
+    appearsOn: 'Above content on pages with site navigation',
     width: 728,
     height: 90,
     rotationIntervalMs: 10000,
@@ -113,13 +113,13 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     position: 'footer',
     pageLocation: 'any',
     label: 'Footer Banner',
-    description: 'Site-wide banner at the bottom of the page (728x90).',
-    appearsOn: 'Every page, at the very bottom',
+    description: 'Displayed after the main content.',
+    appearsOn: 'Above the footer on pages with site navigation',
     width: 728,
     height: 90,
     rotationIntervalMs: 10000,
     color: 'premium',
-    renderer: 'app-banner-ad'
+    renderer: 'app-footer-ad'
   },
 
   {
@@ -133,7 +133,7 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     height: 400,
     rotationIntervalMs: 10000,
     color: 'premium',
-    renderer: 'app-banner-ad'
+    renderer: 'app-about'
   },
 
   {
@@ -145,7 +145,7 @@ export const AD_SPACES: AdSpaceDefinition[] = [
     pageLocation: 'all_pages',
     label: 'Inline Content',
     description: 'In-content unit that appears in the flow of a page (600x200).',
-    appearsOn: 'Within the content of a page',
+    appearsOn: 'Inside the About page',
     width: 600,
     height: 200,
     rotationIntervalMs: 10000,

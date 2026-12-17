@@ -1,19 +1,16 @@
 <div class="pricing-page">
   <!-- Hero -->
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <span class="hero-label">Pricing</span>
-      <h1 class="hero-title">Choose Your Perfect Plan</h1>
-      <p class="hero-subtitle">
-        Unlock the full potential of Itiyum with a plan tailored to your needs.
-        From casual diners to restaurant owners, we have something for everyone.
-      </p>
+  <section class="page-intro">
+    <div class="intro-bg"></div>
+    <div class="intro-overlay"></div>
+    <div class="intro-content">
+      <span class="intro-label">Membership</span>
+      <h1 class="intro-title">Plans and pricing</h1>
+      <p class="intro-subtitle">Choose your account type and compare the monthly and annual costs.</p>
 
       <div class="billing-toggle">
         <span class="toggle-label" [class.active]="billingCycle() === 'monthly'">Monthly</span>
-        <button class="toggle-switch" (click)="toggleBillingCycle()" [class.yearly]="billingCycle() === 'yearly'" role="switch" [attr.aria-checked]="billingCycle() === 'yearly'">
+        <button class="toggle-switch" (click)="toggleBillingCycle()" [class.yearly]="billingCycle() === 'yearly'" role="switch" aria-label="Annual billing" [attr.aria-checked]="billingCycle() === 'yearly'">
           <span class="toggle-knob"></span>
         </button>
         <span class="toggle-label" [class.active]="billingCycle() === 'yearly'">

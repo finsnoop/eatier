@@ -2,16 +2,16 @@
 
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
-$orange: #ff8c00;
-$soft-black: #1E293B;
+$orange: #526b7a;
+$soft-black: #41464a;
 $border: #E2E8F0;
 $shadow: 0 2px 8px rgba(0,0,0,0.04);
 $shadow-hover: 0 24px 56px -12px rgba(0,0,0,0.12);
-$pastel-green: #8FC9A3;
-$pastel-blue: #89C4D9;
-$pastel-yellow: #F5D760;
-$pastel-peach: #FFB88C;
-$pastel-blush: #F0B5BA;
+$pastel-green: #8395a1;
+$pastel-blue: #c4d1d6;
+$pastel-yellow: #d4bd99;
+$pastel-peach: #dbc8ad;
+$pastel-blush: #e6b87c;
 
 /* ===================== HELP CENTRE ===================== */
 
@@ -27,7 +27,7 @@ $pastel-blush: #F0B5BA;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #8896AB;
+  color: #60584e;
   margin-bottom: 0.75rem;
   &.light { color: rgba(255,255,255,0.6); }
 }
@@ -56,113 +56,10 @@ $pastel-blush: #F0B5BA;
 
 /* ===================== HERO ===================== */
 
-.hero {
-  position: relative;
-  height: 75vh;
-  min-height: 500px;
-  max-height: 800px;
-  overflow: hidden;
-  background: #0F172A;
-}
 
-.hero-bg {
-  position: absolute;
-  inset: 0;
-  background-image: url('https://images.unsplash.com/photo-1553877522-43269d4ea984?w=1600&h=900&fit=crop');
-  background-size: cover;
-  background-position: center;
-}
-
-.hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(0,0,0,0.6) 0%, rgba(15,23,42,0.45) 50%, rgba(0,0,0,0.65) 100%);
-  z-index: 1;
-}
-
-.hero-text {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  padding: 6rem clamp(1.5rem, 5vw, 4rem);
-
-  .hero-label {
-    font-family: $font-sans;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    color: rgba(255,255,255,0.6);
-    margin-bottom: 1rem;
-  }
-
-  .hero-title {
-    font-family: $font-serif;
-    font-size: clamp(2.4rem, 5vw, 4.2rem);
-    font-weight: 700;
-    color: #fff;
-    line-height: 1.08;
-    margin: 0 0 1rem;
-    letter-spacing: -0.03em;
-    text-shadow: 0 2px 20px rgba(0,0,0,0.15);
-  }
-
-  .hero-subtitle {
-    font-family: $font-sans;
-    font-size: clamp(0.95rem, 1.5vw, 1.1rem);
-    color: rgba(255,255,255,0.8);
-    line-height: 1.7;
-    max-width: 540px;
-    margin: 0 0 2rem;
-
-    strong { color: #fff; }
-  }
-}
-
-/* Hero Search */
 .hero-search {
   width: 100%;
   max-width: 580px;
-
-  .search-container {
-    position: relative;
-    display: flex;
-    align-items: center;
-
-    .search-icon {
-      position: absolute;
-      left: 1rem;
-      color: #94A3B8;
-      pointer-events: none;
-    }
-
-    .search-input {
-      width: 100%;
-      padding: 1rem 1rem 1rem 3rem;
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 12px;
-      background: rgba(255,255,255,0.12);
-      backdrop-filter: blur(12px);
-      font-family: $font-sans;
-      font-size: 1rem;
-      color: #fff;
-      transition: all 0.3s ease;
-
-      &:focus {
-        outline: none;
-        border-color: $orange;
-        background: rgba(255,255,255,0.18);
-        box-shadow: 0 0 0 3px rgba(255,140,0,0.15);
-      }
-
-      &::placeholder { color: rgba(255,255,255,0.5); }
-    }
-  }
 
   .search-results {
     margin-top: 0.75rem;
@@ -223,7 +120,7 @@ $pastel-blush: #F0B5BA;
 
 .quick-actions {
   padding: 5rem 0;
-  animation: fadeInUp 0.6s ease-out 0.2s both;
+
 
   .actions-grid {
     display: grid;
@@ -286,7 +183,7 @@ $pastel-blush: #F0B5BA;
 .categories-section {
   padding: 5rem 0;
   background: #F8FAFC;
-  animation: fadeInUp 0.6s ease-out 0.4s both;
+
 
   .categories-grid {
     display: grid;
@@ -382,7 +279,7 @@ $pastel-blush: #F0B5BA;
 
           strong {
             font-size: 0.75rem;
-            color: #94A3B8;
+            color: #62676b;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin-right: 0.5rem;
@@ -411,12 +308,12 @@ $pastel-blush: #F0B5BA;
 
 .contact-section {
   padding: 5rem 0;
-  animation: fadeInUp 0.6s ease-out 0.6s both;
+
 
   .contact-card {
     padding: 3rem;
     text-align: center;
-    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    background: linear-gradient(135deg, #424e55 0%, #41464a 100%);
     border-color: rgba(255,255,255,0.1);
 
     &:hover { box-shadow: 0 24px 56px -12px rgba(0,0,0,0.25); }
@@ -473,7 +370,7 @@ $pastel-blush: #F0B5BA;
           font-weight: 600;
           color: $orange;
           text-decoration: none;
-          border: 1px solid rgba(255,140,0,0.3);
+          border: 1px solid rgba(82, 107, 122,0.3);
           background: transparent;
           cursor: pointer;
           transition: all 0.2s;
@@ -512,7 +409,7 @@ $pastel-blush: #F0B5BA;
 .resources-section {
   padding: 5rem 0;
   background: #F8FAFC;
-  animation: fadeInUp 0.6s ease-out 0.8s both;
+
 
   .resources-grid {
     display: grid;
@@ -568,7 +465,7 @@ $pastel-blush: #F0B5BA;
   max-width: 500px;
   max-height: 90vh;
   overflow-y: auto;
-  animation: slideUp 0.3s ease-out;
+
 
   &.chat-modal {
     max-width: 600px;
@@ -598,7 +495,7 @@ $pastel-blush: #F0B5BA;
       background: none;
       border: none;
       border-radius: 8px;
-      color: #94A3B8;
+      color: #62676b;
       font-size: 1.25rem;
       cursor: pointer;
       display: flex;
@@ -645,10 +542,10 @@ $pastel-blush: #F0B5BA;
       &:focus {
         outline: none;
         border-color: $orange;
-        box-shadow: 0 0 0 3px rgba(255,140,0,0.1);
+        box-shadow: 0 0 0 3px rgba(82, 107, 122,0.1);
       }
 
-      &::placeholder { color: #94A3B8; }
+      &::placeholder { color: #62676b; }
     }
 
     textarea.form-input { resize: vertical; min-height: 100px; }
@@ -657,7 +554,7 @@ $pastel-blush: #F0B5BA;
       display: block;
       font-family: $font-sans;
       font-size: 0.75rem;
-      color: #EF4444;
+      color: #785a36;
       margin-top: 0.25rem;
     }
   }
@@ -687,7 +584,7 @@ $pastel-blush: #F0B5BA;
 
   &:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(255,140,0,0.3);
+    box-shadow: 0 4px 12px rgba(82, 107, 122,0.3);
   }
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -715,7 +612,7 @@ $pastel-blush: #F0B5BA;
   transition: all 0.2s;
 
   &:hover {
-    border-color: #94A3B8;
+    border-color: #62676b;
     color: $soft-black;
   }
 }
@@ -754,7 +651,7 @@ $pastel-blush: #F0B5BA;
         align-items: center;
         justify-content: center;
         background: #F1F5F9;
-        color: #94A3B8;
+        color: #62676b;
         flex-shrink: 0;
       }
 
@@ -780,7 +677,7 @@ $pastel-blush: #F0B5BA;
 
         .message-time {
           font-size: 0.7rem;
-          color: #94A3B8;
+          color: #62676b;
           text-align: right;
 
           .user & { color: rgba(255,255,255,0.7); }
@@ -798,7 +695,7 @@ $pastel-blush: #F0B5BA;
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #94A3B8;
+        background: #62676b;
         animation: typingBounce 1.2s infinite ease-in-out;
 
         &:nth-child(2) { animation-delay: 0.15s; }
@@ -830,7 +727,7 @@ $pastel-blush: #F0B5BA;
       }
 
       &:disabled { opacity: 0.6; }
-      &::placeholder { color: #94A3B8; }
+      &::placeholder { color: #62676b; }
     }
 
     .chat-send-btn {
@@ -858,10 +755,10 @@ $pastel-blush: #F0B5BA;
     font-family: $font-sans;
     font-size: 0.75rem;
 
-    .status-connected { color: #10B981; }
+    .status-connected { color: #50697b; }
     .status-connecting { color: $orange; }
 
-    .connected-dot { fill: #10B981; }
+    .connected-dot { fill: #50697b; }
     .connecting-dot { fill: $orange; }
   }
 }
@@ -938,4 +835,11 @@ $pastel-blush: #F0B5BA;
   .categories-grid { grid-template-columns: 1fr; }
 
   .form-actions { flex-direction: column; }
+}
+
+.help-centre-page .quick-actions {
+  padding-block: 2rem;
+  .section-header { text-align: left; margin-bottom: 1.25rem; }
+  .action-card { text-align: left; padding: 1.25rem; box-shadow: none; border-radius: .5rem; }
+  .card-icon { margin: 0 0 1rem; color: var(--yum-ink); }
 }

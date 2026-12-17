@@ -1,8 +1,8 @@
 $font-serif: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
 $font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-$orange: #ff8c00;
-$orange-dark: #e67e00;
+$orange: #526b7a;
+$orange-dark: #435f70;
 $orange-bg: rgba(255,140,0,0.08);
 $dark: #0F172A;
 $dark-2: #1E293B;
@@ -95,7 +95,7 @@ $radius-lg: 16px;
 .post-hero {
   position: relative;
   width: 100%;
-  min-height: 500px;
+  min-height: 0;
   background-size: cover;
   background-position: center;
   background-color: $dark;
@@ -214,7 +214,7 @@ $radius-lg: 16px;
   border: 1px solid $border;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
-  margin-top: -3rem;
+  margin-top: 1rem;
   position: relative;
   z-index: 2;
   animation: fadeIn 0.6s ease backwards;
@@ -236,7 +236,8 @@ $radius-lg: 16px;
       font-family: $font-serif;
       font-weight: 700;
       color: $dark-2;
-      margin: 1.8em 0 0.6em;
+      margin: 1em 0 .5em;
+      &:first-child { margin-top: 0; }
       line-height: 1.25;
     }
 
@@ -250,7 +251,7 @@ $radius-lg: 16px;
       background: $orange-bg;
       border-radius: 0 8px 8px 0;
       font-family: $font-serif;
-      font-style: italic;
+      font-style: normal;
       color: $dark-2;
       font-size: 1.05rem;
 
@@ -608,7 +609,7 @@ $radius-lg: 16px;
 
 @media (max-width: 768px) {
   .post-hero {
-    min-height: 400px;
+    min-height: 0;
 
     .hero-overlay { padding: 2rem 1.25rem; }
 
@@ -622,7 +623,7 @@ $radius-lg: 16px;
 
   .post-main { padding: 0 1rem 3rem; }
 
-  .post-article { margin-top: -2rem; }
+  .post-article { margin-top: .75rem; }
 
   .content-body {
     padding: 1.5rem 1.5rem 0;
@@ -655,7 +656,7 @@ $radius-lg: 16px;
 
 @media (max-width: 480px) {
   .post-hero {
-    min-height: 340px;
+    min-height: 0;
     h1 { font-size: 1.35rem; }
 
     .hero-top {
@@ -671,4 +672,13 @@ $radius-lg: 16px;
 
   .post-tags { padding: 1rem 1.25rem; }
   .post-actions { padding: 0.85rem 1.25rem; }
+}
+
+.blog-post-page {
+  .post-hero { background-color: var(--yum-sand); }
+  .post-hero .hero-overlay { position: relative; padding: 1.4rem 5%; background: #eae1d1e8; }
+  .post-hero .hero-content :is(h1, .hero-meta, .back-btn, .hero-author) { color: var(--yum-ink); }
+  .post-hero .hero-top { flex-wrap: wrap; margin-bottom: .75rem; }
+  .post-hero .back-btn { border-color: #a8a097; }
+  .content-body { padding-top: 1rem; }
 }

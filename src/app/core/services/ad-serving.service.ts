@@ -1,12 +1,14 @@
-import { BehaviorSubject, Observable, interval, of } from 'rxjs';
-import { Injectable, inject } from '@angular/core';
-import { catchError, map, tap } from 'rxjs/operators';
+import { isPlatformBrowser } from '@angular/common';
+import { merge, timer, Observable, shareReplay, switchMap, timeout, of } from 'rxjs';
+import { Injectable, inject, PLATFORM_ID } from '@angular/core';
+import { catchError, map } from 'rxjs/operators';
 
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { isKnownAdSpace, resolveAdSpacePosition } from './ad-spaces';
+import { isKnownAdSpace, getAdSpace } from './ad-spaces';
 
 export interface Ad {
+  end_date?: string;
   id: string;
   title: string;
   description: string;
@@ -74,11 +76,12 @@ export interface AdTier {
   providedIn: 'root'
 })
 export class AdServingService {
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/ads-public`;
 
   // Cache for ads by placement
-  private adsCache = new Map<string, BehaviorSubject<Ad[]>>();
+  private adsCache = new Map<string, Observable<Ad[]>>();
 
   // Track which ads have been shown (for impression tracking)
   private shownAds = new Set<string>();
@@ -89,65 +92,38 @@ export class AdServingService {
    * @param limit Maximum number of ads to fetch
    */
   getAdsByPlacement(placement: string, limit: number = 5): Observable<Ad[]> {
-    // Check if we have a cached observable for this placement
-    if (!this.adsCache.has(placement)) {
-      this.adsCache.set(placement, new BehaviorSubject<Ad[]>([]));
-      this.fetchAds(placement, limit);
-    }
-
-    return this.adsCache.get(placement)!.asObservable();
-  }
-
-  /**
-   * Fetch ads from the backend with placement filter
-   */
-  private fetchAds(placement: string, limit: number): void {
-    // Placement keys are resolved through the canonical ad-space registry rather than
-    // a map local to this file, so the key a component requests, the key the campaign
-    // form sells, and the ad_placements row the API filters on cannot drift apart.
-    //
-    // The sidebar columns are NOT aliases of one another: sidebar_left and
-    // sidebar_right are separately sold spaces with different price, size and rotation.
-    if (!isKnownAdSpace(placement)) {
-      console.warn(
-        `[ads] Placement "${placement}" is not in the ad-space registry. It will be ` +
-        'requested as-is and will only match an ad_placements row sharing that name. ' +
-        'Add it to src/app/core/services/ad-spaces.ts.'
-      );
-    }
-
-    const backendPlacement = resolveAdSpacePosition(placement);
-
-    this.http.get<{ ads: any[]; count: number }>(
-      `${this.apiUrl}/placements/${backendPlacement}?limit=${limit}`
-    ).pipe(
-      map(response => this.transformAds(response.ads || [], placement)),
-      catchError((error: HttpErrorResponse) => {
-        if (error?.status === 400) {
-          // The API refused to guess which ad space this was. Showing an empty slot is
-          // the correct outcome: serving an advert bought for a different space would be
-          // worse than showing nothing, because the buyer would be charged for it.
-          console.error(
-            `[ads] Placement "${placement}" was rejected as an unknown ad space. It is ` +
-            'missing from backend/services/adSpaceRegistry.js - add it there and in ' +
-            'src/app/core/services/ad-spaces.ts, then run `npm run verify:ad-spaces`.'
+    if (!this.browser || !isKnownAdSpace(placement)) return of([]);
+    const key = getAdSpace(placement)!.key;
+    const cacheKey = key + ':' + limit;
+    if (!this.adsCache.has(cacheKey)) {
+      const stream = timer(0, 30000).pipe(
+        switchMap(() => this.http.get<{ ads: any[] }>(
+          this.apiUrl + '/placements/' + encodeURIComponent(key) + '?limit=' + limit
+        ).pipe(
+          timeout(10000),
+          map(response => this.transformAds(response.ads || [], key)),
+          catchError(() => of([] as Ad[]))
+        )),
+        // Remove expired campaigns between fetches, including on a paused hero.
+        switchMap(ads => {
+          const now = Date.now();
+          const delays = ads.map(ad => Date.parse(ad.end_date || '') - now)
+            .filter(ms => ms > 0 && ms <= 30000);
+          return merge(of(0), ...delays.map(ms => timer(ms + 1))).pipe(
+            map(() => ads.filter(ad => !ad.end_date || Date.parse(ad.end_date) > Date.now()))
           );
-        } else {
-          console.error(`[ads] Error fetching ads for placement "${placement}":`, error);
-        }
-        return of([]);
-      })
-    ).subscribe(ads => {
-      this.adsCache.get(placement)?.next(ads);
-    });
+        }),
+        shareReplay({ bufferSize: 1, refCount: true })
+      );
+      this.adsCache.set(cacheKey, stream);
+    }
+    return this.adsCache.get(cacheKey)!;
   }
 
-  /**
-   * Transform backend ad data to frontend Ad interface
-   */
   private transformAds(ads: any[], placement: string): Ad[] {
     return ads.map(ad => ({
       id: ad.id,
+      end_date: ad.end_date,
       title: ad.title,
       description: ad.description || ad.body_text || '',
       image_url: ad.image_url || ad.media_urls?.[0] || '',
@@ -156,7 +132,7 @@ export class AdServingService {
       cta_url: ad.cta_url || '',
       cta_type: ad.cta_type || 'learn_more',
       ad_type: ad.type || 'promoted',
-      placement: ad.placement_name || placement,
+      placement: placement,
       impressions: ad.impressions || 0,
       clicks: ad.clicks || 0,
       advertiser_id: ad.user_id || '',
@@ -166,7 +142,7 @@ export class AdServingService {
       business_id: ad.business_id,
       headline: ad.headline,
       body_text: ad.body_text,
-      phone: ad.business_phone || ad.cta_phone,
+      phone: ad.cta_phone || ad.business_phone,
       website: ad.business_website || ad.cta_url,
       tier_name: ad.tier_name,
       tier_priority: ad.tier_priority,
@@ -179,18 +155,10 @@ export class AdServingService {
   }
 
   /**
-   * Refresh ads for a placement
-   * Useful for rotating ads
-   */
-  refreshAds(placement: string, limit: number = 5): void {
-    this.fetchAds(placement, limit);
-  }
-
-  /**
    * Track ad impression
    * Called when an ad is displayed to the user
    */
-  trackImpression(adId: string): void {
+  trackImpression(adId: string, placement?: string): void {
     // Only track each ad impression once per session
     if (this.shownAds.has(adId)) {
       return;
@@ -199,14 +167,16 @@ export class AdServingService {
     this.shownAds.add(adId);
 
     // Track impression via API
-    this.http.post(`${this.apiUrl}/impressions/${adId}`, {})
+    this.http.post<{ success: boolean }>(`${this.apiUrl}/impressions/${adId}`, { placement })
       .pipe(
         catchError(error => {
           console.error('Error tracking impression:', error);
           return of(null);
         })
       )
-      .subscribe();
+      .subscribe(result => {
+        if (!result?.success) this.shownAds.delete(adId);
+      });
   }
 
   /**
@@ -214,7 +184,7 @@ export class AdServingService {
    * Called when a user clicks on an ad
    */
   trackClick(adId: string): void {
-    this.http.post(`${this.apiUrl}/clicks/${adId}`, {})
+    this.http.post<{ success: boolean }>(`${this.apiUrl}/clicks/${adId}`, {})
       .pipe(
         catchError(error => {
           console.error('Error tracking click:', error);
@@ -250,19 +220,6 @@ export class AdServingService {
           return [];
         })
       );
-  }
-
-  /**
-   * Setup auto-refresh for a placement
-   * Ads will automatically refresh at the specified interval
-   * @param placement The placement ID
-   * @param intervalMs Refresh interval in milliseconds (default: 30 seconds)
-   * @param limit Maximum number of ads
-   */
-  setupAutoRefresh(placement: string, intervalMs: number = 30000, limit: number = 5): void {
-    interval(intervalMs).subscribe(() => {
-      this.refreshAds(placement, limit);
-    });
   }
 
   /**
