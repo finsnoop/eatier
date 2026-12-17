@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { UserRegistrationData, UserRole } from '../../shared/models/user.model';
 
 import { AuthService } from '../../core/services/auth.service';
@@ -18,6 +18,7 @@ export class RegisterComponent {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private googleMapsService = inject(GoogleMapsService);
 
   registerForm: FormGroup;
@@ -91,8 +92,7 @@ export class RegisterComponent {
       this.authService.register(registrationData).subscribe({
         next: (response) => {
           // Handle successful registration
-          const redirectUrl = this.getDefaultRoute(response.user.role);
-          this.router.navigateByUrl(redirectUrl);
+          this.router.navigateByUrl(this.resolveRedirect(response.user.role));
         },
         error: (error) => {
           this.errorMessage.set(error.message || 'Registration failed. Please try again.');
@@ -231,6 +231,71 @@ export class RegisterComponent {
       const control = this.registerForm.get(key);
       control?.markAsTouched();
     });
+  }
+
+  private resolveRedirect(role: string): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem('itiyum_redirect_url');
+      localStorage.removeItem('itiyum_redirect_url');
+    } catch { /* storage unavailable */ }
+
+    const intent = returnUrl || stored;
+
+    // "ADS" is the sentinel set by the global "Advertise Now" button.
+    if (intent === 'ADS') {
+      return this.getAdsRoute(role);
+    }
+
+    // Arriving from pricing / an upgrade CTA: send the user where they can
+    // actually change their plan instead of the dashboard overview.
+    if (intent && this.isUpgradeIntent(intent)) {
+      return this.getAccountsRoute(role);
+    }
+
+    return intent || this.getDefaultRoute(role);
+  }
+
+  private isUpgradeIntent(url: string): boolean {
+    const path = url.split('?')[0].replace(/\/+$/, '');
+    return path === '/pricing' || path === '/subscribe' || path === '/upgrade';
+  }
+
+  private getAccountsRoute(role: string): string {
+    switch (role) {
+      case 'specialist':
+        return '/dashboard/specialist/accounts';
+      case 'business_owner':
+      case 'business':
+        return '/dashboard/business/accounts';
+      case 'food_enthusiast':
+        return '/dashboard/food-enthusiast/accounts';
+      case 'normal_user':
+        return '/dashboard/user/accounts';
+      default:
+        // Admins have no self-service billing page.
+        return this.getDefaultRoute(role);
+    }
+  }
+
+  private getAdsRoute(role: string): string {
+    switch (role) {
+      case 'specialist':
+        return '/dashboard/specialist/ads';
+      case 'business_owner':
+      case 'business':
+        return '/dashboard/business/ads';
+      case 'food_enthusiast':
+        return '/dashboard/food-enthusiast/ads';
+      case 'itiyum_admin':
+      case 'itiyum':
+        return '/admin/ads';
+      case 'normal_user':
+      default:
+        return '/dashboard/user/ads';
+    }
   }
 
   private getDefaultRoute(role: string): string {

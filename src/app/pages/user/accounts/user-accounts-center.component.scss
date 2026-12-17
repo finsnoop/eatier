@@ -933,3 +933,40 @@ $radius-xl: 20px;
     }
   }
 }
+
+/* ===== Subscription & upgrade ===== */
+.upgrade-section { margin-bottom: 1.5rem; }
+.upgrade-head { h2 { color: #1E293B; margin: 0 0 0.25rem; } p { color: #64748B; font-size: 0.9rem; margin: 0 0 0.75rem; } }
+.upgrade-billing { display: flex; gap: 0.5rem; margin-bottom: 1rem;
+  button { padding: 0.4rem 1rem; border: 1px solid #E2E8F0; border-radius: 999px; background: #fff; color: #64748B; font-weight: 600; cursor: pointer;
+    &.active { background: #ff8c00; color: #fff; border-color: #ff8c00; } } }
+.upgrade-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.upgrade-card { position: relative; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.5rem; background: #fff; display: flex; flex-direction: column;
+  &.popular { border-color: #ff8c00; box-shadow: 0 8px 24px rgba(255,140,0,0.12); }
+  .up-badge { position: absolute; top: -10px; left: 1.25rem; background: #ff8c00; color: #fff; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
+  h3 { color: #1E293B; margin: 0 0 0.5rem; font-size: 1.05rem; }
+  .up-price { font-size: 1.6rem; font-weight: 700; color: #1E293B; margin-bottom: 0.75rem;
+    span { font-size: 0.85rem; color: #94A3B8; font-weight: 500; } }
+  ul { list-style: none; padding: 0; margin: 0 0 1.25rem; flex: 1;
+    li { padding: 0.3rem 0; color: #475569; font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; }
+    li::before { content: "✓"; color: #ff8c00; font-weight: 700; } }
+  .upgrade-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.65rem 1rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer;
+    &:hover { background: #e67e00; } } }
+
+/* Modals */
+.upgrade-modal, .bank-modal { max-width: 460px; padding: 2rem; text-align: left;
+  h2 { color: #1E293B; margin: 0 0 0.5rem; }
+  .upgrade-total { color: #ff8c00; font-size: 1.2rem; font-weight: 700; margin: 0 0 1rem; }
+  .payment-gateway-selector { display: flex; gap: 0.5rem; margin-bottom: 0.5rem;
+    .gateway-option { flex: 1; padding: 0.6rem 1rem; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; font-weight: 600; color: #64748B; cursor: pointer;
+      &.active { border-color: #ff8c00; color: #ff8c00; background: #FFFBF2; } } }
+  .pay-note { font-size: 0.78rem; color: #94A3B8; margin: 0 0 1rem; }
+  .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end;
+    .btn-primary { padding: 0.7rem 1.25rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer; &:hover { background: #e67e00; } }
+    .btn-outline { padding: 0.7rem 1.25rem; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; color: #475569; font-weight: 600; cursor: pointer; } }
+  .bank-summary { color: #475569; line-height: 1.6; font-size: 0.95rem; strong { color: #ff8c00; } }
+  .bank-reference { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; padding: 0.75rem 1rem; background: #FFFBF2; border: 1px dashed #ff8c00; border-radius: 10px;
+    span { font-size: 0.75rem; color: #94A3B8; text-transform: uppercase; } strong { color: #1E293B; } .copy-btn { margin-left: auto; border: none; background: #ff8c00; color: #fff; padding: 0.35rem 0.7rem; border-radius: 6px; cursor: pointer; } }
+  .bank-row { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid #F1F5F9; span { color: #64748B; font-size: 0.82rem; } strong { color: #1E293B; } }
+  .bank-note { font-size: 0.8rem; color: #64748B; margin: 1rem 0 0; }
+  .bank-done { width: 100%; margin-top: 1rem; padding: 0.8rem; border: none; border-radius: 10px; background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer; } }

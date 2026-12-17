@@ -318,7 +318,7 @@ $orange: #ff8c00;
 
 .ad-types-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
@@ -432,6 +432,140 @@ $orange: #ff8c00;
     margin: 0;
     line-height: 1.65;
     strong { color: #1E293B; font-weight: 600; }
+  }
+}
+
+/* Ad tier card extras */
+.ad-card {
+  .card-badge {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1;
+    font-family: $font-sans;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, #fff);
+    padding: 0.3em 0.7em;
+    border-radius: 999px;
+  }
+
+  .card-price .per {
+    font-family: $font-sans;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #94A3B8;
+    margin-left: 0.15rem;
+  }
+
+  .card-subprice {
+    font-family: $font-sans;
+    font-size: 0.75rem;
+    color: #94A3B8;
+    margin-top: 0.35rem;
+  }
+
+  .card-placements {
+    font-family: $font-sans;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748B;
+    margin-top: 0.5rem;
+  }
+
+  .card-cta {
+    display: block;
+    width: 100%;
+    margin-top: 1.1rem;
+    padding: 0.7rem 1rem;
+    border: none;
+    border-radius: 10px;
+    background: $orange;
+    color: #fff;
+    font-family: $font-sans;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.2s ease;
+
+    &:hover { filter: brightness(0.94); transform: translateY(-1px); }
+    &:active { transform: translateY(0); }
+  }
+}
+
+/* ===================== PLACEMENTS ===================== */
+.placements {
+  padding: 1rem clamp(1.5rem, 5vw, 5rem) 3.5rem;
+
+  .placements-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+
+  .placement-card {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 1.1rem 1.15rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+
+    &:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 32px -12px rgba(0,0,0,0.12);
+      border-color: color-mix(in srgb, var(--accent) 45%, #E2E8F0);
+    }
+
+    .placement-head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+
+      .placement-label {
+        font-family: $font-sans;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #1E293B;
+      }
+    }
+
+    > p {
+      font-family: $font-sans;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #64748B;
+      margin: 0 0 0.75rem;
+    }
+
+    .placement-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+
+      .meta-chip {
+        font-family: $font-sans;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #475569;
+        background: #F1F5F9;
+        padding: 0.25em 0.6em;
+        border-radius: 999px;
+      }
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .placements-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 640px) {
+    .placements-grid { grid-template-columns: 1fr; }
   }
 }
 

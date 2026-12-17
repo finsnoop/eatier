@@ -85,6 +85,15 @@ server {
         try_files \$uri \$uri/ /index.html;
     }
 
+    # Sitemap (proxied to the API so it is served dynamically from real data)
+    location = /sitemap.xml {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT}/api/seo/sitemap.xml;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 30s;
+    }
+
     # API Proxy to backend
     location /api/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};

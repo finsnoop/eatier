@@ -21,6 +21,8 @@ export interface AdCampaign {
   placementName?: string;
   category?: string;
   objectives?: string[];
+  paymentRequired?: boolean;
+  paymentCompletedAt?: Date;
 }
 
 export interface AdBudget {

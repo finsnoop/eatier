@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Star, X, Search, RefreshCw, Package, Clock, Check, ChefHat } from 'lucide-angular';
 import { environment } from '../../../../environments/environment';
 import { CartService } from '../../../core/services/cart.service';
@@ -46,7 +47,7 @@ interface Order {
 @Component({
   selector: 'app-user-orders',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './user-orders.component.html',
   styleUrls: ['./user-orders.component.scss']
 })
@@ -70,13 +71,28 @@ export class UserOrdersComponent implements OnInit {
   selectedOrder = signal<Order | null>(null);
   reordering = signal<string | null>(null);
 
+  // Search and pagination
+  searchQuery = signal('');
+  currentPage = signal(1);
+  pageSize = signal(10);
+  totalOrders = signal(0);
+  totalPages = signal(0);
+
   ngOnInit(): void {
     this.loadOrders();
   }
 
   loadOrders(): void {
     this.loading.set(true);
-    this.http.get<any>(`${environment.apiUrl}/orders`).subscribe({
+    const offset = (this.currentPage() - 1) * this.pageSize();
+    const search = this.searchQuery();
+    
+    let url = `${environment.apiUrl}/orders?limit=${this.pageSize()}&offset=${offset}`;
+    if (search) {
+      url += `&search=${encodeURIComponent(search)}`;
+    }
+
+    this.http.get<any>(url).subscribe({
       next: (data) => {
         // Map the nested business object to flat properties for template
         const mappedOrders = (data.orders || []).map((order: any) => ({
@@ -87,12 +103,64 @@ export class UserOrdersComponent implements OnInit {
           rating: order.orderRating || order.rating
         }));
         this.orders.set(mappedOrders);
+        this.totalOrders.set(data.total || 0);
+        this.totalPages.set(Math.ceil((data.total || 0) / this.pageSize()));
         this.loading.set(false);
       },
       error: () => {
         this.loading.set(false);
       }
     });
+  }
+
+  onSearchChange(): void {
+    this.currentPage.set(1); // Reset to first page when searching
+    this.loadOrders();
+  }
+
+  clearSearch(): void {
+    this.searchQuery.set('');
+    this.currentPage.set(1);
+    this.loadOrders();
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) {
+      this.currentPage.set(page);
+      this.loadOrders();
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage() < this.totalPages()) {
+      this.goToPage(this.currentPage() + 1);
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage() > 1) {
+      this.goToPage(this.currentPage() - 1);
+    }
+  }
+
+  getPageNumbers(): number[] {
+    const pages: number[] = [];
+    const total = this.totalPages();
+    const current = this.currentPage();
+    
+    // Show up to 5 page numbers
+    let start = Math.max(1, current - 2);
+    let end = Math.min(total, start + 4);
+    
+    if (end - start < 4) {
+      start = Math.max(1, end - 4);
+    }
+    
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    
+    return pages;
   }
 
   viewOrderDetails(order: Order): void {
@@ -131,8 +199,13 @@ export class UserOrdersComponent implements OnInit {
           addedCount++;
           if (addedCount === totalItems) {
             this.reordering.set(null);
-            // Navigate to checkout
-            this.router.navigate(['/checkout', businessId]);
+            // Get the cart ID for this business and navigate to checkout
+            const cart = this.cartService.getCartForBusiness(businessId)();
+            if (cart) {
+              this.router.navigate(['/checkout', cart.id]);
+            } else {
+              alert('Failed to create cart. Please try again.');
+            }
           }
         },
         error: (err) => {
@@ -140,8 +213,13 @@ export class UserOrdersComponent implements OnInit {
           console.error('Error adding item to cart:', err);
           if (addedCount === totalItems) {
             this.reordering.set(null);
-            // Still try to navigate to checkout even if some items failed
-            this.router.navigate(['/checkout', businessId]);
+            // Try to navigate anyway
+            const cart = this.cartService.getCartForBusiness(businessId)();
+            if (cart) {
+              this.router.navigate(['/checkout', cart.id]);
+            } else {
+              alert('Failed to add items to cart. Please try again.');
+            }
           }
         }
       });

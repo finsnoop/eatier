@@ -61,7 +61,7 @@ export interface BusinessOwner extends BaseUser {
   businessProfile: {
     description: string;
     cuisine: string[];
-    priceRange: 'budget' | 'moderate' | 'expensive' | 'fine_dining';
+    priceRange: 'budget' | 'moderate' | 'premium' | 'luxury';
     location: {
       address: string;
       city: string;
@@ -114,7 +114,7 @@ export interface FoodEnthusiast extends BaseUser {
   preferences: {
     cuisineTypes: string[];
     dietaryRestrictions: string[];
-    priceRange: 'budget' | 'moderate' | 'expensive' | 'fine_dining';
+    priceRange: 'budget' | 'moderate' | 'premium' | 'luxury';
     adventurousness: 'conservative' | 'moderate' | 'adventurous';
     location?: {
       city: string;
@@ -151,7 +151,7 @@ export interface NormalUser extends BaseUser {
   preferences: {
     cuisineTypes: string[];
     dietaryRestrictions: string[];
-    priceRange: 'budget' | 'moderate' | 'expensive';
+    priceRange: 'budget' | 'moderate' | 'premium' | 'luxury';
     maxDistance: number; // in miles/km
     location?: {
       city: string;

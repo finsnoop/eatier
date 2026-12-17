@@ -1,7 +1,19 @@
 const express = require('express');
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const router = express.Router();
+
+/**
+ * Verify the authenticated user owns a business (or is a platform admin).
+ * Returns true/false.
+ */
+async function ownsBusiness(userId, businessId, isAdminCtx) {
+  if (isAdminCtx) return true;
+  const r = await pool.query('SELECT owner_id FROM businesses WHERE id = $1', [businessId]);
+  if (r.rows.length === 0) return false;
+  return r.rows[0].owner_id === userId;
+}
 
 /**
  * GET /api/menus/item/:menuItemId
@@ -103,7 +115,7 @@ router.get('/business/:businessId', async (req, res) => {
 });
 
 // Create new menu item
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req, res) => {
   try {
     const {
       businessId,
@@ -139,9 +151,30 @@ router.post('/', async (req, res) => {
     }
 
     // Check if business exists
-    const businessCheck = await pool.query('SELECT id FROM businesses WHERE id = $1', [businessId]);
+    const businessCheck = await pool.query('SELECT id, owner_id FROM businesses WHERE id = $1', [businessId]);
     if (businessCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Business not found' });
+    }
+
+    // SECURITY: only the owner (or a platform admin) may add menu items
+    const reqUser = req.user || {};
+    if (!(await ownsBusiness(reqUser.userId, businessId, reqUser.role === 'itiyum_admin'))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this business' });
+    }
+
+    // Enforce the subscription plan's menu-item allowance
+    const { getBusinessPlanLimits, isLimitReached } = require('../services/subscriptionService');
+    const limits = await getBusinessPlanLimits(businessId);
+    if (limits) {
+      const countResult = await pool.query('SELECT COUNT(*) as count FROM menus WHERE business_id = $1', [businessId]);
+      const currentCount = parseInt(countResult.rows[0].count);
+      if (isLimitReached(limits.max_menu_items, currentCount)) {
+        return res.status(403).json({
+          error: `Your current plan allows up to ${limits.max_menu_items} menu items. Upgrade your plan to add more.`,
+          limit: limits.max_menu_items,
+          plan: limits.plan_name
+        });
+      }
     }
 
     const result = await pool.query(`
@@ -174,10 +207,20 @@ router.post('/', async (req, res) => {
 });
 
 // Update menu item
-router.put('/:menuId', async (req, res) => {
+router.put('/:menuId', authenticateToken, async (req, res) => {
   try {
     const { menuId } = req.params;
     const { title, category, description, price, backgroundImage, isActive } = req.body;
+
+    // SECURITY: only the business owner may modify a menu item
+    const menuOwn = await pool.query('SELECT business_id FROM menus WHERE id = $1', [menuId]);
+    if (menuOwn.rows.length === 0) {
+      return res.status(404).json({ error: 'Menu item not found' });
+    }
+    const reqUser = req.user || {};
+    if (!(await ownsBusiness(reqUser.userId, menuOwn.rows[0].business_id, reqUser.role === 'itiyum_admin'))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this business' });
+    }
 
     // Build dynamic update query
     const updates = [];
@@ -263,9 +306,19 @@ router.put('/:menuId', async (req, res) => {
 });
 
 // Delete menu item
-router.delete('/:menuId', async (req, res) => {
+router.delete('/:menuId', authenticateToken, async (req, res) => {
   try {
     const { menuId } = req.params;
+
+    // SECURITY: only the business owner may delete a menu item
+    const menuOwn = await pool.query('SELECT business_id FROM menus WHERE id = $1', [menuId]);
+    if (menuOwn.rows.length === 0) {
+      return res.status(404).json({ error: 'Menu item not found' });
+    }
+    const reqUser = req.user || {};
+    if (!(await ownsBusiness(reqUser.userId, menuOwn.rows[0].business_id, reqUser.role === 'itiyum_admin'))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this business' });
+    }
 
     const result = await pool.query(`
       UPDATE menus
@@ -289,10 +342,20 @@ router.delete('/:menuId', async (req, res) => {
 });
 
 // Grant menu access
-router.post('/:menuId/access', async (req, res) => {
+router.post('/:menuId/access', authenticateToken, async (req, res) => {
   try {
     const { menuId } = req.params;
     const { email, message, accessLevel } = req.body;
+
+    // SECURITY: only the business owner may grant access to a menu
+    const menuOwn = await pool.query('SELECT business_id FROM menus WHERE id = $1', [menuId]);
+    if (menuOwn.rows.length === 0) {
+      return res.status(404).json({ error: 'Menu item not found' });
+    }
+    const reqUser = req.user || {};
+    if (!(await ownsBusiness(reqUser.userId, menuOwn.rows[0].business_id, reqUser.role === 'itiyum_admin'))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this business' });
+    }
 
     if (!email || !accessLevel) {
       return res.status(400).json({ error: 'Email and access level are required' });

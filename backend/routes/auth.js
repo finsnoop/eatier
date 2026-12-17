@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const pool = require('../config/database');
 const {
   areRegistrationsAllowed,
@@ -95,6 +96,28 @@ function validatePassword(password, requirements) {
   return errors;
 }
 
+/**
+ * Idempotently ensure the password_reset_tokens table exists so the
+ * forgot/reset-password features are not dependent on a migration having
+ * been applied. Safe to call repeatedly (CREATE TABLE IF NOT EXISTS).
+ */
+async function ensurePasswordResetTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMP NOT NULL,
+      used BOOLEAN DEFAULT FALSE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_token ON password_reset_tokens(token)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires ON password_reset_tokens(expires_at)`);
+}
+
 // Register new user
 router.post('/register', async (req, res) => {
   const client = await pool.connect();
@@ -152,11 +175,45 @@ router.post('/register', async (req, res) => {
 
     // Check if user already exists
     const existingUser = await client.query(
-      'SELECT id FROM users WHERE email = $1',
+      'SELECT id, account_status, tenant_id FROM users WHERE email = $1',
       [email]
     );
 
     if (existingUser.rows.length > 0) {
+      const ex = existingUser.rows[0];
+
+      // A previously-deleted account is RESTORED - keeps the user's plan, subscription and data.
+      if (ex.account_status === 'deleted') {
+        const hash = await bcrypt.hash(password, 10);
+        await client.query(
+          `UPDATE users
+           SET password_hash = $1, first_name = $2, last_name = $3, account_status = 'active', updated_at = NOW()
+           WHERE id = $4`,
+          [hash, firstName, lastName, ex.id]
+        );
+
+        // Reuse the existing account (user_subscriptions persists on soft delete -> plan restored)
+        const roleRows = await client.query(`
+          SELECT r.name FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE ur.user_id = $1
+        `, [ex.id]);
+        const primaryRole = (roleRows.rows[0]?.name || 'Normal User').toLowerCase().replace(/ /g, '_');
+
+        const securitySettings = await getSecuritySettings();
+        const tokenPayload = { userId: ex.id, email, role: primaryRole, tenant_id: ex.tenant_id };
+        const accessToken = await generateAccessToken(tokenPayload, securitySettings.sessionTimeout);
+        const refreshToken = generateRefreshToken(tokenPayload);
+        setAuthCookies(res, accessToken, refreshToken, securitySettings.sessionTimeout);
+
+        await client.query('COMMIT');
+        return res.json({
+          message: 'Account restored successfully. Your previous plan and data are still active.',
+          restored: true,
+          user: { id: ex.id, email, firstName, lastName, role: primaryRole, accountStatus: 'active', tenant: ex.tenant_id },
+          accessToken,
+          expiresIn: securitySettings.sessionTimeout * 60
+        });
+      }
+
       return res.status(409).json({ error: 'User already exists with this email' });
     }
 
@@ -474,6 +531,145 @@ router.post('/login', async (req, res) => {
     res.status(500).json({ error: 'Failed to login' });
   } finally {
     client.release();
+  }
+});
+
+// Forgot password - generate reset token and email a reset link
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Email is required' });
+  }
+
+  // Always return a generic success message to avoid user enumeration
+  const genericMessage = 'If an account exists with that email, a password reset link has been sent.';
+
+  try {
+    await ensurePasswordResetTable();
+
+    const result = await pool.query(
+      'SELECT id, email, first_name FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [email]
+    );
+
+    // Do not reveal whether the email exists
+    if (result.rows.length === 0) {
+      return res.json({ message: genericMessage });
+    }
+
+    const user = result.rows[0];
+
+    // Generate a secure raw token; store only a hash of it
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES) || (24 * 60);
+    const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000);
+
+    // Invalidate any previous unused tokens for this user
+    await pool.query(
+      'UPDATE password_reset_tokens SET used = true WHERE user_id = $1 AND used = false',
+      [user.id]
+    );
+
+    await pool.query(
+      `INSERT INTO password_reset_tokens (user_id, token, expires_at, used)
+       VALUES ($1, $2, $3, false)`,
+      [user.id, tokenHash, expiresAt]
+    );
+
+    const resetLink = `${process.env.FRONTEND_URL || 'https://itiyum.com'}/reset-password?token=${rawToken}`;
+
+    const { sendPasswordResetEmail } = require('../services/emailService');
+    await sendPasswordResetEmail(user, resetLink);
+
+    return res.json({ message: genericMessage });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    return res.status(500).json({ error: 'Failed to process request' });
+  }
+});
+
+// Reset password - validate token and set a new password
+router.post('/reset-password', async (req, res) => {
+  const { token, password } = req.body;
+
+  if (!token || !password) {
+    return res.status(400).json({ error: 'Token and new password are required' });
+  }
+
+  // Validate password against configured requirements
+  const passwordRequirements = await getPasswordRequirements();
+  const passwordErrors = validatePassword(password, passwordRequirements);
+  if (passwordErrors.length > 0) {
+    return res.status(400).json({
+      error: 'Password does not meet requirements',
+      details: passwordErrors,
+      requirements: passwordRequirements
+    });
+  }
+
+  try {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    await ensurePasswordResetTable();
+
+    const result = await pool.query(
+      `SELECT ptr.id, ptr.user_id, ptr.used, ptr.expires_at, u.password_hash
+       FROM password_reset_tokens ptr
+       JOIN users u ON u.id = ptr.user_id
+       WHERE ptr.token = $1
+       LIMIT 1`,
+      [tokenHash]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid or expired reset link. Please request a new one.' });
+    }
+
+    const resetRecord = result.rows[0];
+
+    if (resetRecord.used) {
+      return res.status(400).json({ error: 'This reset link has already been used. Please request a new one.' });
+    }
+
+    if (new Date(resetRecord.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'This reset link has expired. Please request a new one.' });
+    }
+
+    // Ensure the new password is different from the current one
+    const isSamePassword = await bcrypt.compare(password, resetRecord.password_hash);
+    if (isSamePassword) {
+      return res.status(400).json({ error: 'New password must be different from your current password' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await pool.query(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, resetRecord.user_id]
+    );
+
+    // Mark this token as used (single-use)
+    await pool.query(
+      'UPDATE password_reset_tokens SET used = true WHERE id = $1',
+      [resetRecord.id]
+    );
+
+    // Optionally log the activity (non-critical - ignore failures)
+    try {
+      await pool.query(
+        `INSERT INTO account_activity (user_id, tenant_id, action, details, status)
+         VALUES ($1, (SELECT tenant_id FROM users WHERE id = $1), 'password_reset', $2::jsonb, 'success')`,
+        [resetRecord.user_id, JSON.stringify({ method: 'email' })]
+      );
+    } catch (activityError) {
+      console.warn('Could not log password reset activity:', activityError.message);
+    }
+
+    return res.json({ message: 'Password has been reset successfully. You can now sign in with your new password.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({ error: 'Failed to reset password' });
   }
 });
 

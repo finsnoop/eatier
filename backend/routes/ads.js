@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../config/database');
 const adTrackingService = require('../services/adTrackingService');
+const { authenticateToken } = require('../middleware/auth');
 const router = express.Router();
 
 // =====================================================
@@ -107,9 +108,10 @@ router.get('/placements', async (req, res) => {
 // =====================================================
 
 // Get all campaigns for a user
-router.get('/campaigns/:userId', async (req, res) => {
+router.get('/campaigns/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    // SECURITY: Always operate on the authenticated user's own campaigns
+    const userId = req.user.userId;
     const { status, page = 1, limit = 10 } = req.query;
     const offset = (page - 1) * limit;
 
@@ -150,9 +152,10 @@ router.get('/campaigns/:userId', async (req, res) => {
 });
 
 // Get single campaign
-router.get('/campaigns/:userId/:campaignId', async (req, res) => {
+router.get('/campaigns/:userId/:campaignId', authenticateToken, async (req, res) => {
   try {
-    const { userId, campaignId } = req.params;
+    const { campaignId } = req.params;
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       SELECT * FROM ad_campaigns
@@ -172,10 +175,12 @@ router.get('/campaigns/:userId/:campaignId', async (req, res) => {
 });
 
 // Create new campaign
-router.post('/campaigns', async (req, res) => {
+router.post('/campaigns', authenticateToken, async (req, res) => {
   try {
+    // SECURITY: Derive identity from the authenticated user
+    const userId = req.user.userId;
+
     const {
-      userId,
       title,
       description,
       type,
@@ -196,22 +201,23 @@ router.post('/campaigns', async (req, res) => {
       endDate
     } = req.body;
 
+    // Created as a paid-required draft. It can only be activated after payment.
     const result = await pool.query(`
       INSERT INTO ad_campaigns (
         user_id, title, description, type, status,
-        total_budget, daily_budget, spent_amount, remaining_amount, currency,
+        total_budget, daily_budget, remaining_amount, currency,
         target_locations, target_age_min, target_age_max, target_gender, target_interests,
-        headline, body_text, call_to_action, media_urls, destination_url,
-        start_date, end_date, is_active
+        headline, body_text, call_to_action, media_urls, link_url,
+        start_date, end_date, is_active, payment_required
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+      VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, false, true)
       RETURNING *
     `, [
-      userId, title, description, type, 'draft',
-      totalBudget, dailyBudget, 0, totalBudget, currency || 'ZAR',
+      userId, title, description, type,
+      totalBudget, dailyBudget, totalBudget, currency || 'ZAR',
       targetLocations, targetAgeMin, targetAgeMax, targetGender, targetInterests,
       headline, bodyText, callToAction, mediaUrls, destinationUrl,
-      startDate, endDate, false
+      startDate, endDate
     ]);
 
     res.status(201).json(result.rows[0]);
@@ -223,10 +229,43 @@ router.post('/campaigns', async (req, res) => {
 });
 
 // Update campaign
-router.put('/campaigns/:campaignId', async (req, res) => {
+router.put('/campaigns/:campaignId', authenticateToken, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const updates = req.body;
+    const userId = req.user.userId;
+
+    // SECURITY: Verify the campaign belongs to the requesting user
+    const ownerResult = await pool.query(`
+      SELECT id, user_id, total_budget, payment_required, payment_completed_at, status
+      FROM ad_campaigns
+      WHERE id = $1
+    `, [campaignId]);
+
+    if (ownerResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Campaign not found' });
+    }
+
+    if (ownerResult.rows[0].user_id !== userId) {
+      return res.status(403).json({ error: 'You are not authorized to update this campaign' });
+    }
+
+    const ownAd = ownerResult.rows[0];
+
+    // SECURITY/MONEY: Block activating a paid campaign without payment
+    const activationRequested = updates.status === 'active' || updates.isActive === true;
+    if (activationRequested) {
+      const paid = parseFloat(ownAd.total_budget) > 0
+        ? (ownAd.payment_required === false && ownAd.payment_completed_at !== null)
+        : true; // Free ads may activate freely
+      if (!paid) {
+        return res.status(402).json({
+          error: 'Payment required before activating this ad. Complete payment first.',
+          paymentRequired: true,
+          campaignId
+        });
+      }
+    }
 
     const ALLOWED_CAMPAIGN_UPDATE_FIELDS = {
       title: 'title',
@@ -289,15 +328,16 @@ router.put('/campaigns/:campaignId', async (req, res) => {
 });
 
 // Delete campaign
-router.delete('/campaigns/:campaignId', async (req, res) => {
+router.delete('/campaigns/:campaignId', authenticateToken, async (req, res) => {
   try {
     const { campaignId } = req.params;
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       DELETE FROM ad_campaigns
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       RETURNING id
-    `, [campaignId]);
+    `, [campaignId, userId]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Campaign not found' });
@@ -312,10 +352,19 @@ router.delete('/campaigns/:campaignId', async (req, res) => {
 });
 
 // Get campaign analytics
-router.get('/campaigns/:campaignId/analytics', async (req, res) => {
+router.get('/campaigns/:campaignId/analytics', authenticateToken, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const { startDate, endDate } = req.query;
+
+    // SECURITY: Only the campaign owner may view its analytics
+    const ownerCheck = await pool.query(
+      'SELECT id FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+      [campaignId, req.user.userId]
+    );
+    if (ownerCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Campaign not found' });
+    }
 
     let query = `
       SELECT
@@ -360,9 +409,10 @@ router.get('/campaigns/:campaignId/analytics', async (req, res) => {
 });
 
 // Get payment methods for user
-router.get('/payment-methods/:userId', async (req, res) => {
+router.get('/payment-methods/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    // SECURITY: Always operate on the authenticated user's own payment methods
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       SELECT * FROM payment_methods
@@ -379,10 +429,12 @@ router.get('/payment-methods/:userId', async (req, res) => {
 });
 
 // Add payment method
-router.post('/payment-methods', async (req, res) => {
+router.post('/payment-methods', authenticateToken, async (req, res) => {
   try {
+    // SECURITY: Derive identity from the authenticated user
+    const userId = req.user.userId;
+
     const {
-      userId,
       type,
       cardNumber,
       expiryDate,
@@ -395,6 +447,9 @@ router.post('/payment-methods', async (req, res) => {
       billingCountry
     } = req.body;
 
+    // SECURITY/PCI: Never store full card numbers. We only keep the last 4 digits.
+    const lastFourDigits = cardNumber ? String(cardNumber).replace(/\D/g, '').slice(-4) : null;
+
     // If this is set as default, unset other defaults
     if (isDefault) {
       await pool.query(`
@@ -406,13 +461,13 @@ router.post('/payment-methods', async (req, res) => {
 
     const result = await pool.query(`
       INSERT INTO payment_methods (
-        user_id, type, card_number, expiry_date, cardholder_name, is_default,
+        user_id, type, card_number_encrypted, last_four_digits, expiry_date, cardholder_name, is_default,
         billing_street, billing_city, billing_state, billing_postal_code, billing_country
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *
     `, [
-      userId, type, cardNumber, expiryDate, cardholderName, isDefault,
+      userId, type, '', lastFourDigits, expiryDate, cardholderName, isDefault,
       billingStreet, billingCity, billingState, billingPostalCode, billingCountry
     ]);
 
@@ -475,6 +530,7 @@ router.get('/public', async (req, res) => {
       LEFT JOIN ad_placements p ON ac.placement_id = p.id
       WHERE ac.is_active = true
         AND ac.status = 'active'
+        AND ac.payment_required = false
         AND (ac.start_date IS NULL OR ac.start_date <= CURRENT_DATE)
         AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_DATE)
         AND (ac.remaining_amount > 0 OR ac.total_budget = 0)

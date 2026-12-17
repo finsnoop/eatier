@@ -87,8 +87,10 @@
         <div class="filter-group">
           <label class="filter-label">Price Range</label>
           <select [value]="selectedPriceRange()" (change)="onPriceRangeChange($any($event.target).value)" class="filter-select">
-            @for (price of priceRanges; track price.value) {
-              <option [value]="price.value">{{ price.label }}</option>
+            <option value="">Any Price</option>
+            @for (band of priceRanges(); track band.slug) {
+              <!-- Same label format as /restaurants; only the thresholds differ. -->
+              <option [value]="band.slug">{{ priceBandLabel(band) }}</option>
             }
           </select>
         </div>

@@ -121,6 +121,34 @@
         <p>Edit restaurant information and photos</p>
       </a>
 
+      <!--
+        Deep-links straight to the hours tab. Opening hours drive the Open/Closed badge on
+        the public restaurant listing, and this was buried behind a profile page that had
+        no navigation link at all.
+      -->
+      <a routerLink="../profile"
+         [queryParams]="{ section: 'hours' }"
+         class="action-card"
+         role="listitem"
+         aria-label="Business Hours - Set the days and times customers can visit">
+        <h3>Business Hours</h3>
+        <p>Set the days and times customers can visit</p>
+      </a>
+
+      <!--
+        Hours get their own entry point rather than being buried as the fifth tab inside
+        "Update Profile". ?section=hours opens the tab directly, so an owner can set
+        opening times without hunting through the profile form.
+      -->
+      <a routerLink="../profile"
+         [queryParams]="{ section: 'hours' }"
+         class="action-card"
+         role="listitem"
+         aria-label="Set Business Hours - Choose which days you are open and your opening times">
+        <h3>Set Business Hours</h3>
+        <p>Choose which days you are open and your opening times</p>
+      </a>
+
       <a routerLink="../reviews"
          class="action-card"
          role="listitem"

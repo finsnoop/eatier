@@ -1167,3 +1167,32 @@ $space-2xl: 3rem;
     padding: $space-lg;
   }
 }
+
+/* Feedback banners (errors + success) */
+.feedback-banner {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.9rem 1.1rem; border-radius: 12px; margin-bottom: 1rem;
+  font-size: 0.9rem; font-weight: 500; line-height: 1.5;
+  & svg { flex-shrink: 0; }
+  &.error { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+  &.success { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+}
+
+.feedback-banner .banner-upgrade {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 700;
+  color: #B91C1C;
+  text-decoration: underline;
+  &:hover { color: #7F1D1D; }
+}
+
+/* Advertising allocation notice */
+.ad-allocation-warning {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 1rem;
+  background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A;
+  font-size: 0.88rem; font-weight: 500; line-height: 1.5;
+  & svg { flex-shrink: 0; }
+  .banner-upgrade { margin-left: auto; white-space: nowrap; font-weight: 700; color: #B45309; text-decoration: underline; &:hover { color: #78350F; } }
+}

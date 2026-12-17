@@ -133,6 +133,7 @@
           @if (!subscription() || subscription()?.plan === 'free') {
             <div class="current-plan-price free">R0/month</div>
           }
+          <button type="button" class="cancel-link" (click)="openCancelSupport()">Need to cancel? Contact support</button>
         </div>
       </div>
 
@@ -182,6 +183,71 @@
             </button>
           </div>
         }
+      </div>
+
+      <!-- API & Integrations (Enterprise) -->
+      <div class="api-integrations-section">
+        <div class="integration-panel">
+          <h3>API &amp; Integrations</h3>
+          <p class="api-sub">Connect Itiyum to your own systems. Included with Enterprise.</p>
+
+          @if (!hasFeature('apiAccess') && !hasFeature('customIntegrations')) {
+            <div class="api-locked">
+              <p>API access and custom integrations are an <strong>Enterprise</strong> feature.</p>
+              <a routerLink="/pricing" class="btn-primary">Upgrade to Enterprise</a>
+            </div>
+          }
+
+          @if (hasFeature('apiAccess')) {
+            <div class="integration-card">
+              <div class="int-head">
+                <h4>API Access</h4>
+                <button type="button" class="btn-mini" (click)="loadApiKey()" [disabled]="apiKeyLoading()">Get API key</button>
+              </div>
+              @if (apiKey()) {
+                <div class="api-key-row">
+                  <code class="api-key">{{ apiKey() }}</code>
+                  <button type="button" class="btn-mini" (click)="copyApiKey()">Copy</button>
+                </div>
+                <p class="api-hint">Use it as <code>x-api-key</code> at <code>{{ '/api/api-access/me' }}</code> to read your data.</p>
+              } @else if (apiKeyLoading()) {
+                <p class="api-hint">Loading…</p>
+              } @else {
+                <p class="api-hint">Generate a key to start reading your data via the Itiyum API.</p>
+              }
+            </div>
+          }
+
+          @if (hasFeature('customIntegrations')) {
+            <div class="integration-card">
+              <div class="int-head"><h4>Webhooks</h4></div>
+              <div class="wh-form">
+                <input type="url" class="form-input" placeholder="https://your-app.com/hook" [(ngModel)]="webhookUrl" (input)="webhookMessage.set(null)" />
+                <div class="wh-events">
+                  <label class="wh-ev" *ngFor="let ev of ['booking.created','booking.updated','review.created','order.created']; track ev">
+                    <input type="checkbox" [checked]="webhookEvents().includes(ev)" (change)="toggleWebhookEvent(ev)" /> {{ ev }}
+                  </label>
+                </div>
+                <button type="button" class="btn-primary" (click)="addWebhook()">Add webhook</button>
+              </div>
+              @if (webhookMessage()) { <p class="api-hint">{{ webhookMessage() }}</p> }
+              <button type="button" class="btn-mini" (click)="loadWebhooks()" [disabled]="webhookLoading()">Refresh</button>
+              @if (webhooks().length) {
+                <ul class="wh-list">
+                  @for (wh of webhooks(); track wh.id) {
+                    <li>
+                      <span class="wh-url">{{ wh.url }}</span>
+                      <button type="button" class="btn-mini" (click)="testWebhook(wh.id)">Test</button>
+                      <button type="button" class="btn-mini danger" (click)="removeWebhook(wh.id)">Delete</button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="api-hint">No webhooks yet.</p>
+              }
+            </div>
+          }
+        </div>
       </div>
 
       <!-- Payment Methods Section -->
@@ -514,9 +580,16 @@
       @if (selectedPlan()) {
         <div class="selected-plan-summary">
           <div class="plan-summary-name">{{ selectedPlan()?.name }} Plan</div>
-          <div class="plan-summary-price">R{{ getPlanPrice(selectedPlan()!) }}/{{ billingCycle() === 'yearly' ? 'year' : 'month' }}</div>
+          <div class="plan-summary-price">R{{ getPlanPrice(selectedPlan()!) }}/{{ billingCycle() === 'yearly' ? 'year' : 'month' }} incl. VAT</div>
         </div>
       }
+
+      <!-- Payment Gateway -->
+      <div class="payment-gateway-selector">
+        <button type="button" class="gateway-option" [class.active]="paymentProvider() === 'zapper'" (click)="setPaymentProvider('zapper')">Zapper</button>
+        <button type="button" class="gateway-option" [class.active]="paymentProvider() === 'bank'" (click)="setPaymentProvider('bank')">Bank Transfer / EFT</button>
+      </div>
+      <p class="pay-note">Prices include 15% VAT. Choose Zapper for instant card/QR payment, or pay by bank transfer to our account.</p>
 
       <form (ngSubmit)="onPaymentSubmit()" class="payment-form">
         <!-- Payment Type Selection -->
@@ -619,13 +692,66 @@
               <span class="loading-spinner"></span>
               Processing...
             } @else if (selectedPlan()) {
-              Pay R{{ getPlanPrice(selectedPlan()!) }}
+              @if (paymentProvider() === 'zapper') {
+                Pay with Zapper
+              } @else {
+                Show Bank Details
+              }
             } @else {
               Add Payment Method
             }
           </button>
         </div>
       </form>
+    </div>
+  </div>
+}
+
+<!-- Bank Transfer / EFT Modal -->
+@if (showBankDetails() && bankDetails()) {
+  <div class="modal-overlay" (click)="hideBankDetails()" role="dialog" aria-modal="true">
+    <div class="modal-content bank-modal" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="hideBankDetails()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <h2>Pay by Bank Transfer / EFT</h2>
+      <p class="bank-summary">Transfer <strong>R{{ bankAmount() }}</strong> using your payment reference below:</p>
+      <div class="bank-reference">
+        <span>Payment Reference</span>
+        <strong>{{ bankReference() }}</strong>
+        <button type="button" class="copy-btn" (click)="copyBankReference()">Copy</button>
+      </div>
+      <div class="bank-details">
+        <div class="bank-row"><span>Bank</span><strong>{{ bankDetails().bankName }}</strong></div>
+        <div class="bank-row"><span>Account Holder</span><strong>{{ bankDetails().accountHolder }}</strong></div>
+        <div class="bank-row"><span>Account Type</span><strong>{{ bankDetails().accountType }}</strong></div>
+        <div class="bank-row"><span>Account Number</span><strong>{{ bankDetails().accountNumber }}</strong></div>
+        <div class="bank-row"><span>Branch Code</span><strong>{{ bankDetails().branchCode }}</strong></div>
+      </div>
+      @if (bankInstructions()) {
+        <p class="bank-note">{{ bankInstructions() }}</p>
+      }
+      <button type="button" class="btn-primary bank-done" (click)="hideBankDetails()">Done</button>
+    </div>
+  </div>
+}
+
+<!-- Cancel Subscription - Contact Support Dialog -->
+@if (showCancelSupport()) {
+  <div class="modal-overlay" (click)="closeCancelSupport()" role="dialog" aria-modal="true">
+    <div class="modal-content cancel-modal" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="closeCancelSupport()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <h2>We'd love to help</h2>
+      <p>Before you cancel, we'd like to understand what went wrong so we can help. Cancellation is handled personally by our support team — please contact them and we'll take care of the rest.</p>
+      <div class="cancel-contact">
+        <div class="cancel-email-row">
+          <span>Support</span>
+          <strong>{{ cancelEmail }}</strong>
+          <button type="button" class="copy-btn" (click)="copyCancelEmail()">Copy</button>
+        </div>
+      </div>
+      <div class="cancel-actions">
+        <button type="button" class="btn-outline" (click)="closeCancelSupport()">Not now</button>
+        <button type="button" class="btn-primary" (click)="mailCancelSupport()">Email support to cancel</button>
+      </div>
     </div>
   </div>
 }

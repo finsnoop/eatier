@@ -85,6 +85,13 @@ CREATE TABLE users (
     gender VARCHAR(20),
     role VARCHAR(50) DEFAULT 'normal_user',
     is_chef BOOLEAN DEFAULT false,
+    -- JSONB profile fields. These are added by migrations 017/030/031 on an existing
+    -- database, but were missing here, so a fresh install of this schema had no
+    -- specialty_dishes and the public /specialists endpoint 500'd on
+    -- "column u.specialty_dishes does not exist". Keep these in sync with migration 031.
+    specialty_dishes JSONB DEFAULT '[]',
+    certifications JSONB DEFAULT '[]',
+    portfolio_images JSONB DEFAULT '[]',
     account_status VARCHAR(50) DEFAULT 'active',
     status VARCHAR(50) DEFAULT 'active',
     email_verified BOOLEAN DEFAULT false,
@@ -152,6 +159,14 @@ CREATE TABLE businesses (
     business_name VARCHAR(255) NOT NULL,
     business_type VARCHAR(100) DEFAULT 'restaurant',
     description TEXT,
+    bio TEXT,
+    -- Social/map links shown on the business profile. Read and written by
+    -- backend/routes/businesses.js but absent from this schema, so POST /api/businesses
+    -- failed with "column location_links does not exist" on a fresh install.
+    location_links TEXT[] DEFAULT '{}',
+    -- Admin/business freeze window (same convention as users.freeze_*).
+    freeze_until TIMESTAMP WITH TIME ZONE,
+    freeze_duration INTEGER,
     email VARCHAR(255),
     phone VARCHAR(50),
     website VARCHAR(500),
@@ -159,7 +174,7 @@ CREATE TABLE businesses (
     formatted_address TEXT,
     city VARCHAR(100),
     state VARCHAR(100),
-    country VARCHAR(100),
+    country VARCHAR(100) DEFAULT 'South Africa',
     postal_code VARCHAR(20),
     latitude DECIMAL(10, 8),
     longitude DECIMAL(11, 8),
@@ -212,6 +227,9 @@ CREATE TABLE specialist_profiles (
     is_available BOOLEAN DEFAULT true,
     rating DECIMAL(3, 2) DEFAULT 0,
     total_bookings INTEGER DEFAULT 0,
+    -- Curated cuisine list (lowercased tokens matching /api/specialist/cuisine-types).
+    -- The public Cuisine filter reads this column; see migration 049 for the rationale.
+    cuisines TEXT[] DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -232,6 +250,8 @@ CREATE TABLE specialist_services (
     max_guests INTEGER,
     duration_hours DECIMAL(4, 2),
     is_active BOOLEAN DEFAULT true,
+    -- Per-service cuisines, same vocabulary as specialist_profiles.cuisines.
+    cuisines TEXT[] DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -525,7 +545,9 @@ CREATE TABLE ad_placements (
 -- Insert default placements for each tier
 -- Header banner placements (all tiers)
 INSERT INTO ad_placements (tier_id, name, display_name, description, page_location, position, width, height, sort_order)
-SELECT id, 'header_banner_' || name, 'Header Banner (' || display_name || ')', 'Top of page banner', 'homepage', 'header', 728, 90, 1
+-- Header banner is part of the app shell and renders on every page, so it is scoped to
+-- 'all_pages' like the footer and sidebar. It used to be 'homepage', which was wrong.
+SELECT id, 'header_banner_' || name, 'Header Banner (' || display_name || ')', 'Top of page banner, shown on every page', 'all_pages', 'header', 728, 90, 1
 FROM ad_space_tiers;
 
 -- Sidebar placements (all tiers)
@@ -825,7 +847,12 @@ CREATE TABLE specialist_reviews (
     booking_id UUID REFERENCES specialist_bookings(id) ON DELETE SET NULL,
     rating INTEGER CHECK (rating BETWEEN 1 AND 5),
     comment TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    -- moderation state. The public specialist listing joins on
+    -- `sr.status = 'published'`; without this column a fresh install of this schema
+    -- raised "column sr.status does not exist" and /specialists returned 500.
+    status VARCHAR(50) DEFAULT 'published',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- ============================================

@@ -1,10 +1,13 @@
-import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, computed, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LucideAngularModule, Rocket, User, Hand, Settings, Edit, Lock, Trash2, Store, Building2, Star, Wrench, DoorOpen, Smartphone, Search, Phone, HelpCircle, MessageSquare, FileText, Mail, Send, Handshake, BookOpen, Video, BarChart3, Headphones, Circle } from 'lucide-angular';
+import { HttpHeaders, HttpClient } from '@angular/common/http';
+import { LucideAngularModule, Rocket, User, Hand, Settings, Edit, Lock, Trash2, Store, Building2, Star, Wrench, DoorOpen, Smartphone, Search, Phone, HelpCircle, MessageSquare, FileText, Mail, Send, Handshake, BookOpen, Video, BarChart3, Headphones, Circle, LogIn, KeyRound, UtensilsCrossed, Calendar, MessageCircle } from 'lucide-angular';
+import { firstValueFrom } from 'rxjs';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 
 // Interfaces
 interface HelpArticle {
@@ -39,6 +42,10 @@ interface ChatMessage {
   timestamp: Date;
 }
 
+interface ChatApiResponse {
+  response: string;
+}
+
 @Component({
   selector: 'app-help-centre',
   standalone: true,
@@ -48,6 +55,10 @@ interface ChatMessage {
 })
 export class HelpCentreComponent implements OnInit, AfterViewInit {
   @ViewChild('chatMessagesContainer') chatMessagesRef!: ElementRef;
+
+  private fb = inject(FormBuilder);
+  private http = inject(HttpClient);
+  private apiUrl = `${environment.apiUrl}/chat`;
 
   // Lucide Icons
   readonly MessageSquare = MessageSquare;
@@ -76,6 +87,11 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   readonly BarChart3 = BarChart3;
   readonly Headphones = Headphones;
   readonly Circle = Circle;
+  readonly LogIn = LogIn;
+  readonly KeyRound = KeyRound;
+  readonly UtensilsCrossed = UtensilsCrossed;
+  readonly Calendar = Calendar;
+  readonly MessageCircle = MessageCircle;
 
   // State management
   searchQuery = signal('');
@@ -83,6 +99,7 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   showLiveChatModal = signal(false);
   isSubmitting = signal(false);
   isChatConnected = signal(false);
+  isTyping = signal(false);
   chatInput = '';
 
   // Forms
@@ -92,13 +109,13 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   chatMessages = signal<ChatMessage[]>([
     {
       id: '1',
-      text: 'Hello! How can I help you today?',
+      text: 'Hello! I\'m the Itiyum AI support assistant. How can I help you today?',
       sender: 'support',
       timestamp: new Date()
     }
   ]);
 
-  constructor(private fb: FormBuilder) {
+  constructor() {
     this.contactForm = this.fb.group({
       name: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
@@ -108,15 +125,14 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
-    // Simulate chat connection
+    // Simulate chat connection (frontend polish only - AI responses come from backend)
     setTimeout(() => {
       this.isChatConnected.set(true);
-    }, 2000);
+    }, 1200);
   }
 
   ngAfterViewInit(): void {
-    // ViewChild is now available
-    // Chat scrolling will be handled when messages are sent
+    // Chat scrolling is handled when messages are sent
   }
 
   // Help categories data
@@ -129,112 +145,138 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
       articles: [
         {
           id: 'create-account',
-          title: 'How to create an account',
+          title: 'Create an account',
           icon: 'create-account',
-          content: 'Creating an account on Itiyum is quick and easy. Follow these steps to get started.',
+          content: 'Itiyum has a single sign-up flow that lets you pick the account type that fits you. Whether you\'re a diner, a chef, or a restaurant owner, creating an account is quick.',
           steps: [
-            'Click "Sign Up" in the top navigation',
-            'Choose between User or Business account',
-            'Fill in your details (name, email, password)',
-            'Verify your email address',
-            'Complete your profile setup'
+            'Go to the Sign Up page',
+            'Choose your account type: Regular User, Restaurant Owner, Food Enthusiast, or Specialist',
+            'Enter your name, email, and a strong password',
+            'Submit the form and you\'ll be signed in automatically',
+            'Restaurant owners also add their business name, type, and address'
           ],
           relatedLinks: [
-            { title: 'Account Settings', url: '/settings' },
-            { title: 'Privacy Policy', url: '/legal' }
+            { title: 'Sign Up', url: '/register' },
+            { title: 'Sign In', url: '/login' }
           ]
         },
         {
-          id: 'first-steps',
-          title: 'Your first steps on Itiyum',
+          id: 'explore-platform',
+          title: 'Explore restaurants and specialists',
           icon: 'first-steps',
-          content: 'Welcome to Itiyum! Here\'s what you should do first to get the most out of the platform.',
+          content: 'Itiyum helps you discover places to eat and book culinary professionals. Start by browsing the public listings — no account needed to look around.',
           steps: [
-            'Complete your profile with a photo and bio',
-            'Explore restaurants in your area',
-            'Follow your favorite restaurants',
-            'Leave your first review',
-            'Join the community discussions'
+            'Browse restaurants to see menus, photos, ratings, and reviews',
+            'Open a restaurant to view its menu and book a table',
+            'Browse specialists (chefs, caterers, etc.) to view their services',
+            'Book a specialist for an event or private dining',
+            'Sign in to save favorites and write reviews'
+          ],
+          relatedLinks: [
+            { title: 'Restaurants', url: '/restaurants' },
+            { title: 'Specialists', url: '/specialists' }
           ]
         }
       ]
     },
     {
       id: 'account-management',
-      title: 'Account Management',
-      description: 'Manage your account settings and preferences',
+      title: 'Account & Security',
+      description: 'Manage your account, profile, and password',
       icon: 'account-management',
       articles: [
         {
+          id: 'sign-in',
+          title: 'Sign in and out of your account',
+          icon: 'sign-in',
+          content: 'Your account is role-based. Once you sign in you\'ll land on the dashboard that matches your role (business owner, food enthusiast, specialist, etc.).',
+          steps: [
+            'Go to the Sign In page',
+            'Enter your email and password',
+            'You\'ll be taken to your role-specific dashboard',
+            'Use the profile menu to sign out when done'
+          ],
+          relatedLinks: [
+            { title: 'Sign In', url: '/login' },
+            { title: 'Create an account', url: '/register' }
+          ]
+        },
+        {
+          id: 'forgot-password',
+          title: 'Forgot or reset your password',
+          icon: 'forgot-password',
+          content: 'If you can\'t sign in, request a password reset. We\'ll email you a secure link that lets you set a new password.',
+          steps: [
+            'Go to the Forgot Password page',
+            'Enter the email address associated with your account',
+            'Open the reset link we email you (check your spam folder)',
+            'Choose a new password and confirm it',
+            'Sign in with your new password'
+          ],
+          relatedLinks: [
+            { title: 'Forgot Password', url: '/forgot-password' },
+            { title: 'Sign In', url: '/login' }
+          ]
+        },
+        {
           id: 'update-profile',
-          title: 'Update your profile information',
+          title: 'Update your profile and preferences',
           icon: 'update-profile',
-          content: 'Keep your profile up to date with the latest information about yourself.',
+          content: 'Keep your profile and preferences up to date from your dashboard. The exact options depend on your account type.',
           steps: [
-            'Go to your profile page',
-            'Click "Edit Profile"',
-            'Update your information',
+            'Sign in to your account',
+            'Open the Settings or Profile option in your dashboard menu',
+            'Update your details, photo, or preferences',
             'Save your changes'
-          ]
-        },
-        {
-          id: 'change-password',
-          title: 'Change your password',
-          icon: 'change-password',
-          content: 'Keep your account secure by regularly updating your password.',
-          steps: [
-            'Go to Account Settings',
-            'Click "Security"',
-            'Enter your current password',
-            'Enter your new password',
-            'Confirm the change'
-          ]
-        },
-        {
-          id: 'delete-account',
-          title: 'Delete your account',
-          icon: 'delete-account',
-          content: 'If you need to delete your account, here\'s how to do it safely.',
-          steps: [
-            'Go to Account Settings',
-            'Scroll to "Danger Zone"',
-            'Click "Delete Account"',
-            'Confirm your decision',
-            'Your account will be permanently deleted'
+          ],
+          relatedLinks: [
+            { title: 'Sign In', url: '/login' },
+            { title: 'Privacy Policy', url: '/legal/privacy' }
           ]
         }
       ]
     },
     {
       id: 'business-features',
-      title: 'Business Features',
-      description: 'Tools and features for restaurant owners',
+      title: 'For Business Owners',
+      description: 'Tools for restaurants and food businesses',
       icon: 'business-features',
       articles: [
         {
-          id: 'business-profile',
-          title: 'Set up your business profile',
+          id: 'create-business',
+          title: 'Create your business listing',
           icon: 'business-profile',
-          content: 'Create a compelling business profile that attracts customers.',
+          content: 'Restaurant owners sign up with a business profile. From your business dashboard you can manage everything in one place.',
           steps: [
-            'Upgrade to a Business account',
-            'Add your restaurant details',
-            'Upload high-quality photos',
-            'Set your operating hours',
-            'Add your menu items'
+            'Sign up and choose the Restaurant Owner account type',
+            'Add your business name, type, and address',
+            'Complete your business profile with photos and details',
+            'Build and publish your digital menu',
+            'Manage bookings, reviews, ads, and analytics from the dashboard'
+          ],
+          relatedLinks: [
+            { title: 'Sign Up', url: '/register' },
+            { title: 'Plans & Pricing', url: '/pricing' },
+            { title: 'Advertise', url: '/advertise' }
           ]
         },
         {
-          id: 'manage-reviews',
-          title: 'Manage customer reviews',
+          id: 'business-toolbox',
+          title: 'What you can do from the dashboard',
           icon: 'manage-reviews',
-          content: 'Learn how to respond to reviews and engage with customers.',
+          content: 'The business dashboard gives you a full set of tools to run your online presence. Here\'s what\'s available.',
           steps: [
-            'Monitor new reviews in your dashboard',
-            'Respond professionally to all reviews',
-            'Thank customers for positive feedback',
-            'Address concerns in negative reviews',
-            'Use feedback to improve your service'
+            'Menu management — add, edit, and publish menu items',
+            'Bookings — view and manage reservations',
+            'Reviews — monitor and respond to customer feedback',
+            'Insights & analytics — track views, bookings, and revenue',
+            'Ads — run targeted campaigns to reach new customers',
+            'Digital card — create a shareable digital business card'
+          ],
+          relatedLinks: [
+            { title: 'Advertise', url: '/advertise' },
+            { title: 'Plans & Pricing', url: '/pricing' },
+            { title: 'About Itiyum', url: '/about' }
           ]
         }
       ]
@@ -247,28 +289,36 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
       articles: [
         {
           id: 'login-issues',
-          title: 'Can\'t log in to your account',
+          title: 'Can\'t sign in to your account',
           icon: 'login-issues',
-          content: 'Having trouble logging in? Here are some common solutions.',
+          content: 'Here are the most common causes and fixes for sign-in problems.',
           steps: [
-            'Check your email and password are correct',
-            'Try resetting your password',
-            'Clear your browser cache and cookies',
+            'Make sure your email and password are correct',
+            'Use the Forgot Password link if you\'ve forgotten your password',
+            'Clear your browser cache and cookies, then try again',
             'Try a different browser or device',
-            'Contact support if issues persist'
+            'Press the "Live Chat" button for one-to-one AI support'
+          ],
+          relatedLinks: [
+            { title: 'Forgot Password', url: '/forgot-password' },
+            { title: 'Sign In', url: '/login' }
           ]
         },
         {
-          id: 'app-not-loading',
-          title: 'App not loading properly',
+          id: 'site-issues',
+          title: 'Pages not loading correctly',
           icon: 'app-not-loading',
-          content: 'If the app isn\'t working correctly, try these troubleshooting steps.',
+          content: 'If a page isn\'t rendering properly, try these steps before reaching out.',
           steps: [
             'Check your internet connection',
-            'Refresh the page or restart the app',
-            'Clear your browser cache',
+            'Refresh the page',
+            'Clear your browser cache and cookies',
             'Update your browser to the latest version',
-            'Try using a different device'
+            'Check our system status page for known issues'
+          ],
+          relatedLinks: [
+            { title: 'System Status', url: '/system-status' },
+            { title: 'Contact Support', url: '/contact' }
           ]
         }
       ]
@@ -289,11 +339,16 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   getArticleIcon(iconId: string) {
     switch (iconId) {
       case 'create-account': return this.User;
+      case 'explore-platform': return this.UtensilsCrossed;
       case 'first-steps': return this.Hand;
+      case 'sign-in': return this.LogIn;
+      case 'forgot-password': return this.KeyRound;
       case 'update-profile': return this.Edit;
       case 'change-password': return this.Lock;
       case 'delete-account': return this.Trash2;
+      case 'create-business': return this.Building2;
       case 'business-profile': return this.Building2;
+      case 'business-toolbox': return this.Store;
       case 'manage-reviews': return this.Star;
       case 'login-issues': return this.DoorOpen;
       case 'app-not-loading': return this.Smartphone;
@@ -309,7 +364,6 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
     const results: SearchResult[] = [];
 
     this.helpCategories().forEach(category => {
-      // Search in category title and description
       if (category.title.toLowerCase().includes(query) ||
           category.description.toLowerCase().includes(query)) {
         results.push({
@@ -321,7 +375,6 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
         });
       }
 
-      // Search in articles
       category.articles.forEach(article => {
         if (article.title.toLowerCase().includes(query) ||
             article.content.toLowerCase().includes(query)) {
@@ -336,16 +389,12 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
       });
     });
 
-    return results.slice(0, 10); // Limit to 10 results
+    return results.slice(0, 10);
   });
 
   // Search functionality
   onSearch(): void {
     // Search is handled by computed property
-    // This method can be used for analytics or other side effects
-    if (this.searchQuery().trim()) {
-      console.log('Searching for:', this.searchQuery());
-    }
   }
 
   scrollToSection(sectionId: string): void {
@@ -370,11 +419,11 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
   openLiveChatModal(): void {
     this.showLiveChatModal.set(true);
     document.body.style.overflow = 'hidden';
-    // Simulate connection delay
+    // Short connecting indicator (responses come from the AI backend)
     this.isChatConnected.set(false);
     setTimeout(() => {
       this.isChatConnected.set(true);
-    }, 1500);
+    }, 1000);
   }
 
   closeLiveChatModal(): void {
@@ -383,33 +432,34 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
     this.chatInput = '';
   }
 
-  // Contact form submission
-  async submitContactForm(): Promise<void> {
+  // Contact form submission - opens the user's email app with a pre-filled message
+  submitContactForm(): void {
     if (this.contactForm.invalid) {
       this.contactForm.markAllAsTouched();
       return;
     }
 
-    this.isSubmitting.set(true);
+    const { name, email, subject, message } = this.contactForm.value;
 
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+    const mailBody = [
+      `Name: ${name}`,
+      `Email: ${email}`,
+      '',
+      message,
+      '',
+      '— Sent from the Itiyum Help Centre'
+    ].join('\n');
 
-      // Success
-      alert('Thank you for contacting us! We\'ll get back to you within 24 hours.');
-      this.closeContactModal();
-    } catch (error) {
-      alert('Sorry, there was an error sending your message. Please try again.');
-    } finally {
-      this.isSubmitting.set(false);
-    }
+    const mailto = `mailto:support@itiyum.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody)}`;
+    window.location.href = mailto;
+
+    this.closeContactModal();
   }
 
-  // Chat functionality
-  sendChatMessage(): void {
+  // Chat functionality - uses the real OpenAI-powered assistant via the backend
+  async sendChatMessage(): Promise<void> {
     const message = this.chatInput.trim();
-    if (!message || !this.isChatConnected()) return;
+    if (!message || !this.isChatConnected() || this.isTyping()) return;
 
     // Add user message
     const userMessage: ChatMessage = {
@@ -418,32 +468,56 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
       sender: 'user',
       timestamp: new Date()
     };
-
     this.chatMessages.update(messages => [...messages, userMessage]);
     this.chatInput = '';
+    this.isTyping.set(true);
+    this.scrollChatToBottom();
 
-    // Simulate support response
-    setTimeout(() => {
-      const responses = [
-        "Thanks for your message! Let me help you with that.",
-        "I understand your concern. Let me look into this for you.",
-        "That's a great question! Here's what I can tell you...",
-        "I'm here to help! Can you provide more details about the issue?",
-        "Let me connect you with a specialist who can better assist you."
-      ];
+    const pageContext = { pageName: 'help-centre', pageUrl: '/help' };
+    const token = localStorage.getItem('itiyum_token');
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    });
 
-      const supportMessage: ChatMessage = {
+    // Build conversation history from previous messages (exclude the current one)
+    const conversationHistory = this.chatMessages()
+      .slice(0, -1)
+      .map(m => ({ text: m.text, isAI: m.sender === 'support' }));
+
+    try {
+      let response: ChatApiResponse;
+
+      if (token) {
+        // Authenticated: full AI assistant with account context
+        response = await firstValueFrom(
+          this.http.post<ChatApiResponse>(this.apiUrl, { message, pageContext }, { headers })
+        );
+      } else {
+        // Public visitor: AI answers using public platform info only
+        response = await firstValueFrom(
+          this.http.post<ChatApiResponse>(`${this.apiUrl}/public`, { message, pageContext, conversationHistory }, { headers })
+        );
+      }
+
+      this.chatMessages.update(messages => [...messages, {
         id: (Date.now() + 1).toString(),
-        text: responses[Math.floor(Math.random() * responses.length)],
+        text: response.response,
         sender: 'support',
         timestamp: new Date()
-      };
-
-      this.chatMessages.update(messages => [...messages, supportMessage]);
+      }]);
+    } catch (error) {
+      console.error('Live chat error:', error);
+      this.chatMessages.update(messages => [...messages, {
+        id: (Date.now() + 1).toString(),
+        text: 'Sorry, I\'m having trouble connecting right now. Please try again, or email support@itiyum.com for help.',
+        sender: 'support',
+        timestamp: new Date()
+      }]);
+    } finally {
+      this.isTyping.set(false);
       this.scrollChatToBottom();
-    }, 1000 + Math.random() * 2000);
-
-    this.scrollChatToBottom();
+    }
   }
 
   private scrollChatToBottom(): void {

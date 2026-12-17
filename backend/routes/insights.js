@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGuard');
 const router = express.Router();
 
 // NOTE: Authentication is applied selectively below
@@ -42,7 +43,7 @@ function getDateRange(period, startDate, endDate) {
 }
 
 // Get comprehensive business insights (requires authentication)
-router.get('/business/:businessId', authenticateToken, async (req, res) => {
+router.get('/business/:businessId', authenticateToken, requireFeature('analyticsAccess'), async (req, res) => {
   try {
     const { businessId } = req.params;
     const { period = 'daily', startDate, endDate } = req.query;

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { resolvePlanFeatures } from '../../shared/subscription-features';
 import { LucideAngularModule, Store, ChefHat, UtensilsCrossed, User, Check, Lock, Smartphone, BarChart3, Target, AlertTriangle } from 'lucide-angular';
 
 interface SubscriptionPlan {
@@ -52,6 +53,13 @@ export class SubscribeComponent implements OnInit {
   billingCycle = signal<'monthly' | 'yearly'>('monthly');
   selectedUserType = signal<string>('business_owner');
   processingPlanId = signal<string | null>(null);
+  paymentProvider = signal<'zapper' | 'bank'>('zapper');
+  bankDetails = signal<any | null>(null);
+  showBankDetails = signal(false);
+  bankReference = signal<string | null>(null);
+  bankInstructions = signal<string | null>(null);
+  bankAmount = signal<number | null>(null);
+  bankSubmitted = signal(false);
 
   // User types for tabs
   readonly userTypes = [
@@ -103,6 +111,43 @@ export class SubscribeComponent implements OnInit {
   toggleBillingCycle(): void {
     this.billingCycle.set(this.billingCycle() === 'monthly' ? 'yearly' : 'monthly');
   }
+  setPaymentProvider(provider: 'zapper' | 'bank'): void {
+    this.paymentProvider.set(provider);
+    this.bankDetails.set(null);
+    this.bankReference.set(null);
+    this.bankInstructions.set(null);
+    this.bankAmount.set(null);
+    this.showBankDetails.set(false);
+    this.bankSubmitted.set(false);
+  }
+
+  copyBankReference(): void {
+    const ref = this.bankReference();
+    if (ref) {
+      navigator.clipboard?.writeText(ref);
+    }
+  }
+
+  hideBankDetails(): void {
+    this.showBankDetails.set(false);
+  }
+
+  /**
+   * The user has completed the EFT. Record that the transfer was made so the
+   * platform can verify/match it, then show a clear pending state.
+   */
+  confirmBankTransfer(): void {
+    const reference = this.bankReference();
+    this.hideBankDetails();
+    if (!reference) return;
+
+    this.http.post<any>(`${environment.apiUrl}/payments/bank/confirm`, { reference }).subscribe({
+      next: () => this.bankSubmitted.set(true),
+      // Even if the confirmation call fails, the payment intent is already
+      // recorded server-side, so still show the pending message.
+      error: () => this.bankSubmitted.set(true)
+    });
+  }
 
   getPrice(plan: SubscriptionPlan): number {
     return this.billingCycle() === 'yearly' ? plan.yearly_price : plan.monthly_price;
@@ -123,30 +168,7 @@ export class SubscribeComponent implements OnInit {
   }
 
   getFeaturesList(plan: SubscriptionPlan): string[] {
-    const features = plan.features || {};
-    const list: string[] = [];
-
-    if (features.menuManagement) list.push(`Up to ${plan.max_menu_items || 'unlimited'} menu items`);
-    if (features.onlineBookings) list.push('Online table bookings');
-    if (features.reviewManagement) list.push('Review management');
-    if (features.analytics) list.push('Analytics dashboard');
-    if (features.advancedAnalytics) list.push('Advanced analytics & insights');
-    if (features.marketingTools) list.push('Marketing tools');
-    if (features.emailMarketing) list.push('Email marketing campaigns');
-    if (features.smsNotifications) list.push('SMS notifications');
-    if (features.prioritySupport) list.push('Priority support');
-    if (features.dedicatedManager) list.push('Dedicated account manager');
-    if (features.customBranding) list.push('Custom branding');
-    if (features.apiAccess) list.push('API access');
-    if (features.multiLocation) list.push(`Multi-location support (${plan.max_locations || 1})`);
-    if (plan.advertising_credits > 0) list.push(`R${plan.advertising_credits} ad credits/month`);
-    if (features.portfolioShowcase) list.push('Portfolio showcase');
-    if (features.clientBookings) list.push('Client booking system');
-    if (features.exclusiveContent) list.push('Exclusive content access');
-    if (features.earlyAccess) list.push('Early access to features');
-    if (features.adFreeExperience) list.push('Ad-free experience');
-
-    return list.length > 0 ? list : ['Basic features included'];
+    return resolvePlanFeatures(plan.features, plan);
   }
 
   subscribeToPlan(plan: SubscriptionPlan): void {
@@ -163,29 +185,77 @@ export class SubscribeComponent implements OnInit {
 
     this.processingPlanId.set(plan.id);
 
-    this.http.post<any>(`${environment.apiUrl}/subscriptions/subscribe`, {
-      userId,
-      planId: plan.id,
-      billingCycle: this.billingCycle(),
-      email: userEmail
-    }).subscribe({
-      next: (response) => {
-        this.processingPlanId.set(null);
-        if (response.success && response.authorization_url) {
-          // Redirect to Paystack
-          window.location.href = response.authorization_url;
-        } else if (response.success) {
-          // Free plan activated
+    const handleError = (err: any) => {
+      this.processingPlanId.set(null);
+      this.error.set(err?.error?.error || 'Failed to process payment');
+      setTimeout(() => this.error.set(null), 5000);
+    };
+
+    const price = this.getPrice(plan);
+
+    // Free plans are activated immediately regardless of payment provider
+    if (price === 0) {
+      this.http.post<any>(`${environment.apiUrl}/subscriptions/subscribe`, {
+        userId,
+        planId: plan.id,
+        billingCycle: this.billingCycle(),
+        email: userEmail
+      }).subscribe({
+        next: (response) => {
+          this.processingPlanId.set(null);
           this.router.navigate(['/dashboard'], {
             queryParams: { subscribed: 'true', plan: plan.name }
           });
+        },
+        error: handleError
+      });
+      return;
+    }
+
+    // Zapper: initialize a Hosted Payment Page session and redirect
+    if (this.paymentProvider() === 'zapper') {
+      this.http.post<any>(`${environment.apiUrl}/payments/zapper/initialize`, {
+        type: 'subscription',
+        amountZAR: price,
+        planId: plan.id,
+        billingCycle: this.billingCycle()
+      }).subscribe({
+        next: (response) => {
+          this.processingPlanId.set(null);
+          if (response?.redirectUrl) {
+            localStorage.setItem('zapper_session_id', response.sessionId);
+            window.location.href = response.redirectUrl;
+          } else {
+            this.error.set(response?.error || 'Failed to create Zapper session');
+            setTimeout(() => this.error.set(null), 5000);
+          }
+        },
+        error: handleError
+      });
+      return;
+    }
+
+    // Bank transfer / EFT: show the business banking details with a reference
+    this.http.post<any>(`${environment.apiUrl}/payments/bank/initialize`, {
+      type: 'subscription',
+      amountZAR: price,
+      planId: plan.id,
+      billingCycle: this.billingCycle()
+    }).subscribe({
+      next: (response) => {
+        this.processingPlanId.set(null);
+        if (response?.success) {
+          this.bankDetails.set(response.bankDetails);
+          this.bankReference.set(response.reference);
+          this.bankInstructions.set(response.instructions);
+          this.bankAmount.set(price);
+          this.showBankDetails.set(true);
+        } else {
+          this.error.set(response?.error || 'Failed to create bank transfer instruction');
+          setTimeout(() => this.error.set(null), 5000);
         }
       },
-      error: (err) => {
-        this.processingPlanId.set(null);
-        this.error.set(err.error?.error || 'Failed to process subscription');
-        setTimeout(() => this.error.set(null), 5000);
-      }
+      error: handleError
     });
   }
 

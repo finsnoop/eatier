@@ -315,6 +315,10 @@ export class CartService {
         console.error('❌ Error incrementing quantity:', err);
         console.error('   Item ID:', item.id);
         console.error('   Target quantity:', item.quantity + 1);
+        // If cart is converted, reload carts
+        if (err.status === 409 || err.error?.error?.includes('checked out')) {
+          this.loadCarts().subscribe();
+        }
       }
     });
   }
@@ -628,6 +632,7 @@ export class CartService {
     // This will require contact information (email, phone, name)
     const guestOrderRequest = {
       businessId: cart.businessId,
+      cartId: cartId,
       orderType: cart.orderType,
       items: cart.items.map(item => ({
         menuItemId: item.menuItemId,

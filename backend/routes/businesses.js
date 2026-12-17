@@ -1,39 +1,186 @@
 const express = require('express');
 const pool = require('../config/database');
 const router = express.Router();
+const { setBusinessCuisines, refreshPriceClassification } = require('../utils/businessCuisines');
 
 // Get all businesses
 router.get('/', async (req, res) => {
-  try {
-    const { page = 1, limit = 10, type, country } = req.query;
-    const offset = (page - 1) * limit;
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        type,
+        country,
+        cuisine,
+        cuisines,
+        priceRange,
+        search
+      } = req.query;
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+      const offset = (pageNum - 1) * limitNum;
 
-    let query = `
-      SELECT
-        b.*,
-        u.first_name || ' ' || u.last_name as owner_name,
-        u.email as owner_email
-      FROM public.businesses b
-      JOIN public.users u ON b.owner_id = u.id
-      WHERE b.account_status != 'deleted'
-    `;
+      // Build the shared WHERE clauses once so the page query and the count query
+      // cannot drift apart (previously `total` ignored every filter).
+      const where = [`b.account_status != 'deleted'`];
+      const params = [];
+      const add = (sql, value) => {
+        params.push(value);
+        // replaceAll: some filters bind the same value in several places.
+        where.push(sql.replaceAll('$?', `$${params.length}`));
+      };
 
-    const params = [];
+      if (type) add(` AND b.business_type = $?`, String(type));
+      if (country) add(` AND b.country = $?`, String(country));
+      if (priceRange) add(` AND b.price_range = $?`, String(priceRange));
 
-    if (type) {
-      query += ` AND b.business_type = $${params.length + 1}`;
-      params.push(type);
+      // Accept ?cuisine=a,b,c and ?cuisines=a&cuisines=b; match ANY.
+      const cuisineList = []
+        .concat(cuisines || [])
+        .concat(cuisine ? String(cuisine).split(',') : [])
+        .map(c => String(c).trim().toLowerCase())
+        .filter(Boolean);
+      if (cuisineList.length) {
+        // Normalise slugs so 'Italian', 'italian' and 'Pad Thai' all match the
+        // catalog slug stored in business_cuisines.cuisine_id.
+        const slugged = [...new Set(cuisineList.map(c =>
+          c.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+        ))].filter(Boolean);
+        if (slugged.length) {
+          add(` AND EXISTS (
+                  SELECT 1
+                    FROM business_cuisines bc
+                    JOIN cuisines c ON c.id = bc.cuisine_id
+                   WHERE bc.business_id = b.id
+                     AND c.slug = ANY($?::text[])
+              )`, slugged);
+        }
+      }
+
+      if (search) {
+        const term = String(search).trim();
+        if (term) {
+          // Matches name, description, address, city and cuisine name, so a
+          // diner searching "pizza" finds a pizza place even when the owner
+          // tagged it "Italian".
+          add(` AND (
+                  b.business_name ILIKE $?
+               OR COALESCE(b.description, '') ILIKE $?
+               OR COALESCE(b.address, '')      ILIKE $?
+               OR COALESCE(b.city, '')         ILIKE $?
+               OR EXISTS (
+                    SELECT 1
+                      FROM business_cuisines bc2
+                      JOIN cuisines c2 ON c2.id = bc2.cuisine_id
+                     WHERE bc2.business_id = b.id
+                       AND c2.name ILIKE $?
+               )
+          )`, `%${term}%`);
+        }
+      }
+
+      const whereSql = where.join('\n              ');
+
+      const countResult = await pool.query(
+        `SELECT count(*)::int AS total
+           FROM public.businesses b
+              JOIN public.users u ON b.owner_id = u.id
+           WHERE ${whereSql}`,
+        params
+      );
+      const total = countResult.rows[0]?.total || 0;
+
+      // LIMIT/OFFSET are positional, so append them after all filter params.
+      const listQuery = `
+        SELECT
+          b.*,
+          u.first_name || ' ' || u.last_name as owner_name,
+          u.email as owner_email
+        FROM public.businesses b
+        JOIN public.users u ON b.owner_id = u.id
+        WHERE ${whereSql}
+        ORDER BY b.is_featured DESC, b.created_at DESC
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+      `;
+      const result = await pool.query(listQuery, [...params, limitNum, offset]);
+
+    // Fetch the per-day opening hours for this page of businesses in ONE query.
+    //
+    // The owner-facing Hours tab writes to business_hours, but this endpoint previously
+    // returned only the businesses.opens_at / closes_at columns - which nothing in the
+    // owner UI ever writes. So an owner could set their hours and the public Open/Closed
+    // badge would not change, because it was reading a different, permanently-NULL pair of
+    // columns. Return the real rows so the badge reflects what was actually saved.
+const businessIds = result.rows.map(b => b.id);
+
+      // Fetch the relational cuisines (with display names) for this page in ONE query.
+      // `businesses.cuisine_types` is the legacy slug array; the catalog join gives
+      // us proper display names and lets the UI bind to the catalog dropdown.
+      const cuisinesByBusiness = new Map();
+      if (businessIds.length) {
+        const cuisineResult = await pool.query(
+          `SELECT bc.business_id, c.slug, c.name
+             FROM business_cuisines bc
+             JOIN cuisines c ON c.id = bc.cuisine_id
+            WHERE bc.business_id = ANY($1::uuid[])
+            ORDER BY bc.is_primary DESC, c.sort_order, c.name`,
+          [businessIds]
+        );
+        for (const row of cuisineResult.rows) {
+          const list = cuisinesByBusiness.get(row.business_id) || [];
+          list.push({ slug: row.slug, name: row.name });
+          cuisinesByBusiness.set(row.business_id, list);
+        }
+      }
+
+      // Fetch business photos from the business_photos table
+      // The businesses.profile_photos column is legacy; actual photos are in business_photos
+      const photosByBusiness = new Map();
+      if (businessIds.length) {
+        const photosResult = await pool.query(
+          `SELECT business_id, photo_url, photo_type, is_primary
+             FROM business_photos
+            WHERE business_id = ANY($1::uuid[])
+            ORDER BY is_primary DESC, display_order ASC`,
+          [businessIds]
+        );
+        
+        // Get the base URL for constructing photo URLs
+        const baseUrl = process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 3001}`;
+        
+        for (const row of photosResult.rows) {
+          const list = photosByBusiness.get(row.business_id) || [];
+          // Construct full URL from relative path
+          let photoUrl = row.photo_url;
+          if (photoUrl && !photoUrl.startsWith('http')) {
+            photoUrl = `${baseUrl}${photoUrl}`;
+          }
+          list.push(photoUrl);
+          photosByBusiness.set(row.business_id, list);
+        }
+      }
+
+      const hoursByBusiness = new Map();
+    if (businessIds.length) {
+      const hoursResult = await pool.query(
+        `SELECT business_id, day_of_week, open_time, close_time, is_closed
+           FROM business_hours
+          WHERE business_id = ANY($1::uuid[])
+          ORDER BY day_of_week`,
+        [businessIds]
+      );
+      for (const row of hoursResult.rows) {
+        const list = hoursByBusiness.get(row.business_id) || [];
+        list.push({
+          dayOfWeek: row.day_of_week,
+          // TIME columns come back as 'HH:MM:SS'; trim to the 'HH:MM' an <input type="time"> expects.
+          openTime: row.open_time ? String(row.open_time).slice(0, 5) : null,
+          closeTime: row.close_time ? String(row.close_time).slice(0, 5) : null,
+          isClosed: row.is_closed
+        });
+        hoursByBusiness.set(row.business_id, list);
+      }
     }
-
-    if (country) {
-      query += ` AND b.country = $${params.length + 1}`;
-      params.push(country);
-    }
-
-    query += ` ORDER BY b.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, offset);
-
-    const result = await pool.query(query, params);
 
     const businesses = result.rows.map(business => ({
       id: business.id,
@@ -42,18 +189,30 @@ router.get('/', async (req, res) => {
       ownerEmail: business.owner_email,
       businessName: business.business_name,
       businessType: business.business_type,
-      cuisineTypes: business.cuisine_types || [], // Array of cuisines
+      cuisineTypes: business.cuisine_types || [], // Array of cuisine slugs (legacy)
+      // Catalog-backed cuisines with display names: [{ slug, name }].
+      cuisines: cuisinesByBusiness.get(business.id) || [],
       email: business.email,
       phone: business.phone,
       country: business.country,
       address: business.address,
       sustainabilityEthos: business.sustainability_ethos,
+      // Legacy single-window columns, kept for existing consumers. Prefer `hours`.
       opensAt: business.opens_at,
       closesAt: business.closes_at,
+      // The per-day hours the owner actually set. Null when they have never set any,
+      // which callers should treat as "assume open" rather than "closed".
+      hours: hoursByBusiness.get(business.id) || null,
+      // The API already selected these columns all along and then used to drop them, which is why
+      // every restaurant card showed "New" and "No reviews yet" regardless of reviews.
+      averageRating: business.average_rating !== undefined && business.average_rating !== null
+        ? parseFloat(business.average_rating) : 0,
+      totalReviews: business.total_reviews || 0,
       facilities: business.facilities || [],
       locationLinks: business.location_links || [],
       bio: business.bio,
-      profilePhotos: business.profile_photos || [],
+      // Use photos from business_photos table, not the legacy profile_photos column
+      profilePhotos: photosByBusiness.get(business.id) || [],
       backgroundImage: business.background_image,
       accountStatus: business.account_status,
       priceRange: business.price_range, // Auto-calculated based on menu prices
@@ -61,14 +220,17 @@ router.get('/', async (req, res) => {
       updatedAt: business.updated_at
     }));
 
-    res.json({
-      businesses,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        hasMore: businesses.length === parseInt(limit)
-      }
-    });
+res.json({
+        businesses,
+        total,
+        pagination: {
+          page: pageNum,
+          limit: limitNum,
+          total,
+          totalPages: Math.ceil(total / limitNum),
+          hasMore: offset + businesses.length < total
+        }
+      });
 
   } catch (error) {
     console.error('Error fetching businesses:', error);
@@ -96,11 +258,29 @@ router.get('/:businessId', async (req, res) => {
       WHERE ${isUUID ? 'b.id = $1' : 'b.slug = $1'} AND b.account_status != 'deleted'
     `;
 
-    const result = await pool.query(query, [businessId]);
+const result = await pool.query(query, [businessId]);
+  
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
-    }
+      // Catalog cuisines with display names for the detail page.
+      let detailCuisines = [];
+      try {
+        const cuisineResult = await pool.query(
+          `SELECT c.slug, c.name
+             FROM business_cuisines bc
+             JOIN cuisines c ON c.id = bc.cuisine_id
+            WHERE bc.business_id = $1
+            ORDER BY bc.is_primary DESC, c.sort_order, c.name`,
+          [result.rows[0].id]
+        );
+        detailCuisines = cuisineResult.rows;
+      } catch (cuisineError) {
+        // Migration 050 may not have run yet on this environment; fall back to
+        // the legacy slug array rather than failing the whole page.
+        console.error('Error fetching business cuisines:', cuisineError.message);
+      }
 
     const business = result.rows[0];
 
@@ -112,6 +292,26 @@ router.get('/:businessId', async (req, res) => {
       ORDER BY day_of_week
     `, [businessId]);
 
+    // Fetch business photos from business_photos table
+    const photosResult = await pool.query(`
+      SELECT photo_url, photo_type, is_primary
+      FROM business_photos
+      WHERE business_id = $1
+      ORDER BY is_primary DESC, display_order ASC
+    `, [businessId]);
+
+    // Get the base URL for constructing photo URLs
+    const baseUrl = process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 3001}`;
+    
+    const profilePhotos = photosResult.rows.map(row => {
+      // Construct full URL from relative path
+      let photoUrl = row.photo_url;
+      if (photoUrl && !photoUrl.startsWith('http')) {
+        photoUrl = `${baseUrl}${photoUrl}`;
+      }
+      return photoUrl;
+    });
+
     res.json({
       business: {
         id: business.id,
@@ -120,7 +320,10 @@ router.get('/:businessId', async (req, res) => {
         ownerEmail: business.owner_email,
         businessName: business.business_name,
         businessType: business.business_type,
-        cuisineTypes: business.cuisine_types || [], // Array of cuisines
+        // Legacy slug array, kept for existing consumers.
+        cuisineTypes: business.cuisine_types || [],
+        // Catalog-backed cuisines with display names: [{ slug, name }].
+ cuisines: detailCuisines,
         email: business.email,
         phone: business.phone,
         country: business.country,
@@ -131,13 +334,27 @@ router.get('/:businessId', async (req, res) => {
         facilities: business.facilities || [],
         locationLinks: business.location_links || [],
         bio: business.bio,
-        profilePhotos: business.profile_photos || [],
+        // Use photos from business_photos table, not the legacy profile_photos column
+        profilePhotos: profilePhotos,
         backgroundImage: business.background_image,
         accountStatus: business.account_status,
         priceRange: business.price_range, // Auto-calculated based on menu prices
         freezeUntil: business.freeze_until,
         freezeDuration: business.freeze_duration,
-        hours: hoursResult.rows, // Include business hours
+        // Same camelCase / 'HH:MM' shape the list endpoint returns, so a caller can use
+        // one format for both. Previously these were raw rows (snake_case keys, and TIME
+        // values serialised as 'HH:MM:SS' which an <input type="time"> rejects).
+        hours: hoursResult.rows.length
+          ? hoursResult.rows.map(row => ({
+              dayOfWeek: row.day_of_week,
+              openTime: row.open_time ? String(row.open_time).slice(0, 5) : null,
+              closeTime: row.close_time ? String(row.close_time).slice(0, 5) : null,
+              isClosed: row.is_closed
+            }))
+          : null,
+        averageRating: business.average_rating !== undefined && business.average_rating !== null
+          ? parseFloat(business.average_rating) : 0,
+        totalReviews: business.total_reviews || 0,
         createdAt: business.created_at,
         updatedAt: business.updated_at
       }
@@ -163,10 +380,11 @@ router.post('/', async (req, res) => {
       sustainabilityEthos,
       opensAt,
       closesAt,
-      facilities = [],
-      locationLinks = [],
-      bio
-    } = req.body;
+facilities = [],
+        locationLinks = [],
+        bio,
+        cuisines
+      } = req.body;
 
     // Validate required fields
     if (!ownerId || !businessName || !businessType || !email || !phone || !country) {
@@ -195,15 +413,31 @@ router.post('/', async (req, res) => {
       locationLinks, bio
     ]);
 
-    const business = result.rows[0];
-
-    res.status(201).json({
-      message: 'Business created successfully',
-      business: {
-        id: business.id,
-        ownerId: business.owner_id,
-        businessName: business.business_name,
-        businessType: business.business_type,
+const business = result.rows[0];
+  
+      // Persist cuisines to the relational catalog. Without this the business
+      // had cuisine_types = NULL and was invisible to the cuisine filter.
+      let savedCuisines = { slugs: [], cuisines: [], unknown: [] };
+      try {
+        savedCuisines = await setBusinessCuisines(pool, business.id, cuisines, {
+          primarySlug: Array.isArray(cuisines) ? cuisines[0] : cuisines
+        });
+      } catch (cuisineError) {
+        // Migration 050 may not be applied on this environment; do not fail
+        // business creation, just report that cuisines were not saved.
+        console.error('Error saving business cuisines:', cuisineError.message);
+      }
+  
+      res.status(201).json({
+        message: 'Business created successfully',
+        business: {
+          id: business.id,
+          ownerId: business.owner_id,
+          businessName: business.business_name,
+          businessType: business.business_type,
+          // Catalog objects, matching the list/detail endpoints.
+          cuisines: savedCuisines.cuisines,
+          unknownCuisines: savedCuisines.unknown,
         email: business.email,
         phone: business.phone,
         country: business.country,
@@ -243,7 +477,8 @@ router.put('/:businessId', async (req, res) => {
       locationLinks,
       bio,
       profilePhotos,
-      backgroundImage
+        backgroundImage,
+        cuisines
     } = req.body;
 
     // Build dynamic update query
@@ -308,34 +543,72 @@ router.put('/:businessId', async (req, res) => {
       values.push(backgroundImage);
     }
 
-    if (updates.length === 0) {
-      return res.status(400).json({ error: 'No fields to update' });
-    }
+// `cuisines` is written to the relational catalog rather than to the
+      // businesses row, so a cuisines-only request legitimately produces no SQL
+      // SET clause. Fetch the row instead of rejecting it.
+      if (updates.length === 0 && cuisines === undefined) {
+        return res.status(400).json({ error: 'No fields to update' });
+      }
 
-    values.push(businessId);
+      let result;
+      if (updates.length > 0) {
+        values.push(businessId);
+        const query = `
+          UPDATE businesses
+          SET ${updates.join(', ')}
+          WHERE id = $${paramCount} AND account_status != 'deleted'
+          RETURNING *
+        `;
+        result = await pool.query(query, values);
 
-    const query = `
-      UPDATE businesses
-      SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $${paramCount} AND account_status != 'deleted'
-      RETURNING *
-    `;
+        if (result.rows.length === 0) {
+          return res.status(404).json({ error: 'Business not found' });
+        }
+      } else {
+result = await pool.query(
+            `SELECT * FROM businesses
+              WHERE id = $1 AND account_status != 'deleted'`,
+            [businessId]
+          );
+          if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Business not found' });
+          }
+        }
 
-    const result = await pool.query(query, values);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
-    }
-
-    const business = result.rows[0];
-
-    res.json({
-      message: 'Business updated successfully',
-      business: {
-        id: business.id,
-        ownerId: business.owner_id,
-        businessName: business.business_name,
-        businessType: business.business_type,
+      const business = result.rows[0];
+  
+      // Cuisines live in the relational catalog, not in the businesses row, so
+      // they are written separately. Only when the client sends the field -
+      // an absent field must not wipe existing cuisines.
+      let savedCuisines = null;
+      let unknownCuisines = [];
+      if (cuisines !== undefined) {
+        try {
+          const written = await setBusinessCuisines(pool, business.id, cuisines, {
+            primarySlug: Array.isArray(cuisines) ? cuisines[0] : cuisines
+          });
+          savedCuisines = written.cuisines;
+          unknownCuisines = written.unknown;
+          // Re-read so the response reflects the trigger-updated column.
+          const refreshed = await pool.query(
+            'SELECT cuisine_types FROM businesses WHERE id = $1', [business.id]
+          );
+          business.cuisine_types = refreshed.rows[0]?.cuisine_types || [];
+        } catch (cuisineError) {
+          console.error('Error saving business cuisines:', cuisineError.message);
+        }
+      }
+  
+      res.json({
+        message: 'Business updated successfully',
+        business: {
+          id: business.id,
+          ownerId: business.owner_id,
+          businessName: business.business_name,
+          businessType: business.business_type,
+          cuisineTypes: business.cuisine_types || [],
+          cuisines: savedCuisines,
+          unknownCuisines,
         email: business.email,
         phone: business.phone,
         country: business.country,

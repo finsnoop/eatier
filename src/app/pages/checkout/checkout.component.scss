@@ -137,11 +137,18 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     border-radius: 12px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 
     &:hover {
       color: #ff6b35;
       transform: translateX(-4px);
       box-shadow: 0 4px 12px rgba(255, 107, 53, 0.15);
+      
+      lucide-icon {
+        color: #ff6b35;
+      }
     }
   }
 
@@ -159,12 +166,25 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .alert-error {
   background: linear-gradient(135deg, #fee2e2, #fecaca);
   color: #dc2626;
-  padding: 1rem 1.25rem;
-  border-radius: 16px;
-  margin-bottom: 1.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
   border: 1px solid rgba(220, 38, 38, 0.2);
   animation: fadeInUp 0.4s ease-out;
   box-shadow: 0 4px 15px rgba(220, 38, 38, 0.1);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  max-width: 100%;
+  
+  @media (max-width: 480px) {
+    padding: 0.75rem;
+    font-size: 0.85rem;
+    border-radius: 10px;
+    margin-left: -0.25rem;
+    margin-right: -0.25rem;
+  }
 }
 
 .checkout-grid {
@@ -378,6 +398,36 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     font-weight: 600;
     color: #444;
     font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    
+    lucide-icon {
+      color: #888;
+    }
+  }
+
+  .contact-hint {
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: #888;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    
+    &::before {
+      content: 'ℹ';
+      font-size: 1rem;
+    }
+  }
+
+  .field-hint {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: #999;
+    font-style: italic;
   }
 
   input, select, textarea {
@@ -405,7 +455,40 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   textarea {
     resize: vertical;
-    min-height: 80px;
+    min-height: 100px;
+    font-family: inherit;
+    line-height: 1.6;
+  }
+}
+
+.textarea-wrapper {
+  position: relative;
+  
+  textarea {
+    width: 100%;
+    padding: 1rem;
+    border: 2px solid rgba(0, 0, 0, 0.08);
+    border-radius: 12px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    background: white;
+    
+    &:focus {
+      outline: none;
+      border-color: #ff6b35;
+      box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+    }
+    
+    &::placeholder {
+      color: #aaa;
+    }
+  }
+  
+  .textarea-hint {
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: #888;
+    font-style: italic;
   }
 }
 
@@ -450,6 +533,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .payment-option {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem;
   border: 2px solid rgba(0, 0, 0, 0.06);
@@ -461,21 +545,47 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
   input { display: none; }
 
-  .payment-icon {
-    font-size: 1.5rem;
-    width: 40px;
-    height: 40px;
+  .payment-option-content {
     display: flex;
     align-items: center;
-    justify-content: center;
-    background: #f8f9fa;
-    border-radius: 12px;
-    transition: all 0.3s ease;
+    gap: 1rem;
+    flex: 1;
+    
+    lucide-icon {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8f9fa;
+      border-radius: 12px;
+      transition: all 0.3s ease;
+      color: #666;
+    }
   }
 
-  span:last-child {
-    font-weight: 500;
-    color: #333;
+  .payment-option-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    
+    .payment-option-label {
+      font-weight: 600;
+      font-size: 1rem;
+      color: #333;
+    }
+    
+    .payment-option-description {
+      font-size: 0.85rem;
+      color: #888;
+    }
+  }
+
+  .payment-check {
+    color: #ff6b35;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: all 0.3s ease;
   }
 
   &:hover {
@@ -483,8 +593,9 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     transform: translateX(4px);
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
 
-    .payment-icon {
+    .payment-option-content lucide-icon {
       background: #fff5f0;
+      color: #ff6b35;
     }
   }
 
@@ -493,14 +604,15 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     background: linear-gradient(135deg, #fff8f5, #fff5f0);
     box-shadow: 0 4px 20px rgba(255, 107, 53, 0.12);
 
-    .payment-icon {
+    .payment-option-content lucide-icon {
       background: $primary-gradient;
+      color: white;
       box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
     }
-
-    span:last-child {
-      color: #ff6b35;
-      font-weight: 600;
+    
+    .payment-check {
+      opacity: 1;
+      transform: scale(1);
     }
   }
 }
@@ -542,8 +654,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   border-radius: 12px;
   margin-bottom: 1.25rem;
 
-  .business-icon {
-    font-size: 1.5rem;
+  lucide-icon {
     width: 44px;
     height: 44px;
     display: flex;
@@ -551,7 +662,9 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     justify-content: center;
     background: $primary-gradient;
     border-radius: 12px;
+    color: white;
   }
+  
   .business-name {
     font-weight: 700;
     color: #333;
@@ -617,6 +730,7 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 .summary-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   padding: 0.6rem 0;
   font-size: 0.95rem;
   color: #666;
@@ -647,21 +761,44 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
   }
 }
 
+.delivery-info-detail {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  color: #888;
+  background: rgba(255, 107, 53, 0.05);
+  border-radius: 6px;
+  margin-top: -0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.calculating-badge {
+  font-size: 0.75rem;
+  color: #ff6b35;
+  font-weight: 500;
+  margin-left: 0.5rem;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
 .btn-place-order {
   width: 100%;
-  padding: 1.25rem;
-  margin-top: 1.75rem;
+  padding: 1rem;
+  margin-top: 1.5rem;
   background: $primary-gradient;
   border: none;
-  border-radius: 16px;
+  border-radius: 14px;
   color: white;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
   box-shadow: 0 4px 20px rgba(255, 107, 53, 0.3);
+  word-wrap: break-word;
+  white-space: normal;
+  text-align: center;
 
   &::before {
     content: '';
@@ -691,6 +828,11 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     opacity: 0.7;
     cursor: not-allowed;
     box-shadow: none;
+  }
+
+  @media (max-width: 480px) {
+    padding: 0.875rem;
+    font-size: 0.9rem;
   }
 }
 
@@ -744,7 +886,11 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
     position: relative;
     top: 0;
     border-radius: 20px;
-    padding: 1.5rem;
+    padding: 1.25rem;
+
+    h2 {
+      font-size: 1.1rem;
+    }
   }
 
   .order-type-buttons {
@@ -752,6 +898,97 @@ $shadow-hover: 0 12px 40px rgba(255, 107, 53, 0.2);
 
     .type-btn {
       padding: 1rem;
+    }
+  }
+
+  .summary-totals {
+    .summary-row {
+      font-size: 0.9rem;
+      
+      &.total {
+        font-size: 1.1rem;
+        padding: 0.875rem 0.75rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .checkout-page {
+    padding: 0.75rem 0.5rem 2rem;
+  }
+
+  .checkout-header {
+    margin-bottom: 1.5rem;
+    
+    h1 {
+      font-size: 1.25rem;
+    }
+
+    .back-btn {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.85rem;
+    }
+  }
+
+  .form-section {
+    padding: 1rem;
+    margin-bottom: 1rem;
+
+    h2 {
+      font-size: 1rem;
+    }
+  }
+
+  .order-summary {
+    padding: 1rem;
+    border-radius: 16px;
+  }
+
+  .summary-business {
+    padding: 0.75rem;
+    
+    .business-name {
+      font-size: 0.9rem;
+    }
+  }
+
+  .summary-item {
+    font-size: 0.85rem;
+    padding: 0.5rem 0;
+  }
+
+  .new-address-form {
+    gap: 1rem;
+  }
+
+  .form-group {
+    input, select, textarea {
+      padding: 0.875rem;
+      font-size: 0.9rem;
+    }
+  }
+
+  .form-row {
+    gap: 0.75rem;
+  }
+
+  .payment-option {
+    padding: 1rem;
+    
+    .payment-option-content {
+      lucide-icon {
+        width: 36px;
+        height: 36px;
+      }
+    }
+    
+    .payment-option-label {
+      font-size: 0.9rem;
+    }
+    
+    .payment-option-description {
+      font-size: 0.8rem;
     }
   }
 }

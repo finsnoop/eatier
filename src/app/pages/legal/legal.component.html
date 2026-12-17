@@ -208,10 +208,12 @@
             <h3>7.1 Payment Methods</h3>
             <p>Itiyum accepts various payment methods including:</p>
             <ul>
-              <li>Credit and debit cards (Visa, Mastercard, American Express)</li>
+              <li>Credit and debit cards (Visa, Mastercard, American Express) via Zapper</li>
+              <!-- Hidden: mobile money is not offered. Itiyum settles in ZAR via Zapper (card/QR) and bank transfer.
               <li>Mobile money services (M-Pesa, Airtel Money, MTN Mobile Money)</li>
+              -->
               <li>Itiyum Wallet credits</li>
-              <li>Bank transfers (for certain transactions)</li>
+              <li>Bank transfers (EFT)</li>
             </ul>
 
             <h3>7.2 Transaction Fees</h3>
@@ -396,7 +398,10 @@
               <li><strong>Account Information:</strong> Name, email address, phone number, password, profile photo</li>
               <li><strong>Profile Information:</strong> Dietary preferences, cuisine preferences, allergies, location</li>
               <li><strong>Business Information:</strong> Business name, address, registration details, tax ID, bank account information (for specialists and business owners)</li>
+              <!-- Hidden: mobile money numbers are not collected. Payment details are handled by Zapper.
               <li><strong>Payment Information:</strong> Credit/debit card details, mobile money numbers, billing address</li>
+              -->
+              <li><strong>Payment Information:</strong> Credit/debit card details, billing address</li>
               <li><strong>Booking Information:</strong> Reservation details, event requirements, guest counts, special requests</li>
               <li><strong>Communications:</strong> Messages sent through the Platform, support inquiries, feedback</li>
               <li><strong>User Content:</strong> Reviews, ratings, photos, comments you post</li>
@@ -482,7 +487,7 @@
             <h3>4.2 With Third-Party Service Providers</h3>
             <p>We use trusted third parties for:</p>
             <ul>
-              <li>Payment processing (Stripe, Flutterwave, M-Pesa)</li>
+              <li>Payment processing (Zapper)</li>
               <li>Cloud hosting (AWS, Google Cloud)</li>
               <li>Analytics (Google Analytics, Mixpanel)</li>
               <li>Email delivery (SendGrid, Mailchimp)</li>
@@ -816,8 +821,7 @@
 
             <h3>Payment Processors</h3>
             <ul>
-              <li><strong>Stripe:</strong> Processes secure payments</li>
-              <li><strong>PayFast:</strong> South African payment gateway</li>
+              <li><strong>Zapper:</strong> Processes secure card and QR payments via a hosted payment page</li>
             </ul>
 
             <p>These third parties have their own privacy policies and cookie policies. We recommend reviewing their policies to understand how they use cookies.</p>

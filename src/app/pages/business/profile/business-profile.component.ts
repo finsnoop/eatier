@@ -1,7 +1,13 @@
 import { BUSINESS_PROFILE_CONSTRAINTS, BusinessProfile, BusinessProfileUpdateData } from '../../../shared/models/business-profile.model';
 import { Business, BusinessOwnerService } from '../../../core/services/business-owner.service';
+import {
+  CatalogCuisine,
+  CatalogBusinessType,
+  CatalogService
+} from '../../../core/services/catalog.service';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, catchError, finalize, of, takeUntil } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
@@ -19,8 +25,11 @@ import { LucideAngularModule, CheckCircle, AlertTriangle, ClipboardList, MapPin,
 export class BusinessProfileComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
+  private catalog = inject(CatalogService);
   private businessOwnerService = inject(BusinessOwnerService);
   private http = inject(HttpClient);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroy$ = new Subject<void>();
 
   profileForm: FormGroup;
@@ -34,6 +43,16 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
 
   // Form sections
   activeSection = signal<string>('basic');
+
+  /**
+   * The tabs this component can show, in tab order.
+   *
+   * The active tab is mirrored into the URL as ?section=..., so it survives a refresh and
+   * a tab can be linked to directly. Without this, reloading after clicking "Business
+   * Hours" silently dropped the owner back on the Basic tab, which reads as the setting
+   * having not saved.
+   */
+  private readonly VALID_SECTIONS = ['basic', 'address', 'details', 'facilities', 'hours', 'media'];
 
   // File uploads
   profilePhotos = signal<string[]>([]);
@@ -69,10 +88,22 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
   ];
 
   // Business types as specified
-  readonly businessTypes = [
-    'Restaurant', 'Cafe', 'Bar', 'Food Truck', 'Catering', 'Bakery',
-    'Fast Food', 'Fine Dining', 'Buffet', 'Takeaway', 'Other'
-  ];
+  /**
+   * Business types come from the `business_types` table via
+   * GET /api/catalog/business-types. The old hardcoded list used display strings
+   * such as 'Restaurant' / 'Food Truck', which are not the slugs stored in
+   * businesses.business_type (now FK-referenced by business_types.slug), so the
+   * saved value never matched the catalog.
+   */
+  readonly businessTypes = signal<CatalogBusinessType[]>([]);
+  readonly cuisineOptions = signal<CatalogCuisine[]>([]);
+  readonly cuisineRegions = signal<{ region: string; cuisines: CatalogCuisine[] }[]>([]);
+  /** Cuisines currently selected by the owner (catalog slugs). */
+  readonly selectedCuisines = signal<string[]>([]);
+  readonly cuisineSearch = signal<string>('');
+
+  // Time format preference (12h or 24h)
+  readonly timeFormat = signal<'12h' | '24h'>(this.loadTimeFormatPreference());
 
   // Lucide Icons
   readonly CheckCircle = CheckCircle;
@@ -114,6 +145,8 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
       // Basic Information
       businessName: ['', [Validators.required, Validators.minLength(2)]],
       businessType: ['', Validators.required],
+      // Cuisines the owner serves (catalog slugs) -> business_cuisines
+      cuisines: [[]],   // array of arrays = multiple checkbox control
       email: ['', [Validators.required, Validators.email]],
       contactNumber: ['', [Validators.required, Validators.pattern(/^\+?[\d\s\-\(\)]+$/)]],
       country: ['', Validators.required],
@@ -169,12 +202,83 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Restore the tab from the URL first so a deep link (or a refresh on the hours tab)
+    // opens the right section rather than always landing on Basic.
+    const requested = this.route.snapshot.queryParamMap.get('section');
+    if (requested && this.VALID_SECTIONS.includes(requested)) {
+      this.activeSection.set(requested);
+    }
+
+    // Follow later navigations to the same route, e.g. in-app back/forward.
+    this.route.queryParamMap
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(params => {
+        const section = params.get('section');
+        if (section && this.VALID_SECTIONS.includes(section)) {
+          this.activeSection.set(section);
+        }
+      });
+
+    // Load catalog data (business types and cuisines) so owner sees the same options
+    // as visitors filtering on the public pages.
+    this.loadCatalogData();
     this.loadBusinessProfile();
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private loadTimeFormatPreference(): '12h' | '24h' {
+    const saved = localStorage.getItem('itiyum_time_format');
+    return (saved === '24h' || saved === '12h') ? saved : '12h';
+  }
+
+  toggleTimeFormat(): void {
+    const newFormat = this.timeFormat() === '12h' ? '24h' : '12h';
+    this.timeFormat.set(newFormat);
+    localStorage.setItem('itiyum_time_format', newFormat);
+  }
+
+  private loadCatalogData(): void {
+    // Load business types from catalog - same source as public filter dropdown
+    this.catalog.getBusinessTypes()
+      .pipe(
+        takeUntil(this.destroy$),
+        catchError(error => {
+          console.error('Error loading business types:', error);
+          return of([]);
+        })
+      )
+      .subscribe(types => {
+        this.businessTypes.set(types);
+      });
+
+    // Load cuisines from catalog - same source as public filter dropdown
+    this.catalog.getCuisines()
+      .pipe(
+        takeUntil(this.destroy$),
+        catchError(error => {
+          console.error('Error loading cuisines:', error);
+          return of([]);
+        })
+      )
+      .subscribe(cuisines => {
+        this.cuisineOptions.set(cuisines);
+        // Group cuisines by region for the searchable picker
+        const grouped = new Map<string, CatalogCuisine[]>();
+        cuisines.forEach(c => {
+          const region = c.region || 'Other';
+          if (!grouped.has(region)) grouped.set(region, []);
+          grouped.get(region)!.push(c);
+        });
+        this.cuisineRegions.set(
+          Array.from(grouped.entries())
+            .map(([region, cuisines]) => ({ region, cuisines }))
+            .sort((a, b) => a.region.localeCompare(b.region))
+        );
+      });
   }
 
   loadBusinessProfile(): void {
@@ -218,6 +322,9 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
     this.profileForm.patchValue({
       businessName: business.business_name || '',
       businessType: business.business_type || '',
+      cuisines: business.cuisine_types || [],
+      // keep the multi-select chips in sync with the form control
+      selectedCuisines: business.cuisine_types || [],
       email: business.email || '',
       contactNumber: business.phone || '',
       country: business.country || '',
@@ -278,6 +385,17 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
 
   setActiveSection(section: string): void {
     this.activeSection.set(section);
+
+    // Mirror the tab into the URL so a refresh or a shared link lands on the same tab.
+    // Guard against the router feedback loop the queryParamMap subscription above sets up.
+    if (this.route.snapshot.queryParamMap.get('section') !== section) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { section },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
   }
 
   onSubmit(): void {
@@ -311,7 +429,8 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
         sustainabilityEthos: formValue.sustainabilityEthos,
         bio: formValue.bio,
         website: formValue.website,
-        facilities: facilities // Include facilities array
+          facilities: facilities, // Include facilities array
+          cuisines: this.selectedCuisines()
       };
 
       this.businessOwnerService.updateMyBusiness(updateData)
@@ -333,6 +452,15 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
 
             this.successMessage.set('Profile updated successfully!');
             this.loadBusinessProfile(); // Reload to get updated data
+
+            // Scroll to the success message so the user sees it - it's at the top of the
+            // page while the save button is at the bottom, so without this the feedback
+            // is invisible unless they happen to scroll up.
+            setTimeout(() => {
+              const msg = document.querySelector('.success-message');
+              if (msg) msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+
             setTimeout(() => this.successMessage.set(null), 3000);
           }
         });
@@ -359,8 +487,13 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
       };
     });
 
-    // Only update if at least one day has hours set
-    const hasHours = hours.some(h => h.open_time || h.close_time);
+    // Only skip the update when the owner has genuinely left the whole form blank. The
+    // previous check was "no day has a time", which made it impossible to save the one
+    // combination that matters most: a business that is closed every day (every row has
+    // is_closed = true and no times, so hasHours was false and the save was silently
+    // dropped). A day counts as configured when it has times or is explicitly closed.
+    const hasHours = hours.some(h => h.open_time || h.close_time || h.is_closed);
+
     if (hasHours) {
       this.businessOwnerService.updateBusinessHours(hours)
         .pipe(
@@ -537,6 +670,46 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
 
   getFacilityIconLucide(facility: string): LucideIconData {
     return this.facilityIconsLucide[facility] || Building2;
+  }
+
+  /**
+   * Toggle one cuisine in the multi-select.
+   * The signal is the source of truth so the chips and the form control cannot
+   * disagree about what is selected.
+   */
+  toggleCuisine(slug: string, checked: boolean): void {
+    this.selectedCuisines.update(current =>
+      checked ? [...new Set([...current, slug])] : current.filter(c => c !== slug)
+    );
+    this.profileForm.get('cuisines')?.setValue(this.selectedCuisines());
+    this.profileForm.markAsDirty();
+  }
+
+  isCuisineSelected(slug: string): boolean {
+    return this.selectedCuisines().includes(slug);
+  }
+
+  onCuisineSearch(value: string): void {
+    this.cuisineSearch.set(value);
+  }
+
+  /** Cuisine rows matching the owner's search box, still grouped by region. */
+  get filteredCuisineRegions(): { region: string; cuisines: CatalogCuisine[] }[] {
+    const term = this.cuisineSearch().trim().toLowerCase();
+    if (!term) return this.cuisineRegions();
+    return this.cuisineRegions()
+      .map(g => ({
+        region: g.region,
+        cuisines: g.cuisines.filter(
+          c => c.name.toLowerCase().includes(term) || c.slug.includes(term)
+        )
+      }))
+      .filter(g => g.cuisines.length > 0);
+  }
+
+  /** Resolve a selected slug to its display name for the summary chips. */
+  cuisineLabel(slug: string): string {
+    return this.cuisineOptions().find(c => c.slug === slug)?.name ?? slug;
   }
 
   private markFormGroupTouched(): void {

@@ -336,6 +336,43 @@ $radius-lg: 1rem;
         border-color: rgba($pastel-red, 0.4);
       }
     }
+
+    .upgrade-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.8rem $space-md;
+      margin-bottom: 0.6rem;
+      background: linear-gradient(135deg, #ff8c00 0%, #ff6b00 100%);
+      border: none;
+      color: #fff;
+      font-family: $font-body;
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border-radius: $radius-sm;
+      box-shadow: 0 6px 18px rgba(255, 140, 0, 0.28);
+
+      .nav-icon {
+        font-size: 1rem;
+        flex-shrink: 0;
+      }
+
+      .nav-label {
+        flex: 1;
+        text-align: left;
+      }
+
+      &:hover {
+        filter: brightness(0.95);
+        transform: translateY(-1px);
+      }
+    }
   }
 }
 

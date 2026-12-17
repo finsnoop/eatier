@@ -17,6 +17,34 @@
       </div>
     </div>
 
+    <!-- Subscription & Upgrade -->
+    <div class="upgrade-section">
+      <div class="upgrade-head">
+        <h2>Your Subscription</h2>
+        <p>Upgrade to a higher tier to unlock more features. Payments are processed securely via Zapper, or pay by bank transfer.</p>
+        <div class="upgrade-billing">
+          <button type="button" [class.active]="billingCycle() === 'monthly'" (click)="setBillingCycle('monthly')">Monthly</button>
+          <button type="button" [class.active]="billingCycle() === 'yearly'" (click)="setBillingCycle('yearly')">Yearly</button>
+        </div>
+      </div>
+      <div class="upgrade-plans">
+        @for (plan of plans(); track plan.id) {
+          <div class="upgrade-card" [class.popular]="plan.isPopular">
+            @if (plan.isPopular) { <span class="up-badge">Popular</span> }
+            <h3>{{ plan.name }}</h3>
+            <div class="up-price">R{{ getPlanPrice(plan) }}<span>/{{ billingCycle() === 'yearly' ? 'year' : 'month' }}</span></div>
+            <ul>
+              @for (f of plan.features; track f) { <li>{{ f }}</li> }
+            </ul>
+            <button type="button" class="upgrade-btn" (click)="openUpgrade(plan)">
+              Upgrade
+              <lucide-icon [img]="ChevronRight" [size]="15"></lucide-icon>
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+
     @if (accountStatus() === 'frozen') {
       <div class="status-alert frozen">
         <lucide-icon [img]="PauseCircle" [size]="28" class="alert-icon orange"></lucide-icon>
@@ -505,6 +533,55 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+}
+
+<!-- Upgrade Payment Modal -->
+@if (showUpgradeModal() && selectedPlan()) {
+  <div class="modal-overlay" (click)="closeUpgradeModal()" role="dialog" aria-modal="true">
+    <div class="modal-card upgrade-modal" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="closeUpgradeModal()">&times;</button>
+      <h2>Upgrade to {{ selectedPlan()!.name }}</h2>
+      <p class="upgrade-total">R{{ getPlanPrice(selectedPlan()!) }}/{{ billingCycle() === 'yearly' ? 'year' : 'month' }}</p>
+
+      <div class="payment-gateway-selector">
+        <button type="button" class="gateway-option" [class.active]="paymentProvider() === 'zapper'" (click)="setPaymentProvider('zapper')">Zapper</button>
+        <button type="button" class="gateway-option" [class.active]="paymentProvider() === 'bank'" (click)="setPaymentProvider('bank')">Bank Transfer / EFT</button>
+      </div>
+      <p class="pay-note">Prices include 15% VAT. Choose Zapper for instant card/QR payment, or pay via bank transfer.</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" (click)="closeUpgradeModal()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="isProcessing()" (click)="confirmUpgrade()">
+          @if (isProcessing()) { Processing... } @else { @if (paymentProvider() === 'zapper') { Pay with Zapper } @else { Show Bank Details } }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Bank Transfer / EFT Modal -->
+@if (showBankDetails() && bankDetails()) {
+  <div class="modal-overlay" (click)="hideBankDetails()" role="dialog" aria-modal="true">
+    <div class="modal-card bank-modal" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="hideBankDetails()">&times;</button>
+      <h2>Pay by Bank Transfer / EFT</h2>
+      <p class="bank-summary">Transfer <strong>R{{ bankAmount() }}</strong> using your payment reference below:</p>
+      <div class="bank-reference">
+        <span>Payment Reference</span>
+        <strong>{{ bankReference() }}</strong>
+        <button type="button" class="copy-btn" (click)="copyBankReference()">Copy</button>
+      </div>
+      <div class="bank-details">
+        <div class="bank-row"><span>Bank</span><strong>{{ bankDetails().bankName }}</strong></div>
+        <div class="bank-row"><span>Account Holder</span><strong>{{ bankDetails().accountHolder }}</strong></div>
+        <div class="bank-row"><span>Account Type</span><strong>{{ bankDetails().accountType }}</strong></div>
+        <div class="bank-row"><span>Account Number</span><strong>{{ bankDetails().accountNumber }}</strong></div>
+        <div class="bank-row"><span>Branch Code</span><strong>{{ bankDetails().branchCode }}</strong></div>
+      </div>
+      @if (bankInstructions()) { <p class="bank-note">{{ bankInstructions() }}</p> }
+      <button type="button" class="btn-primary bank-done" (click)="hideBankDetails()">Done</button>
     </div>
   </div>
 }

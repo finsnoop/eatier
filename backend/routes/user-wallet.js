@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
 // ============================================================================
 // Helper: Get or create wallet for user
@@ -454,9 +454,10 @@ router.get('/tiers', authenticateToken, async (req, res) => {
 });
 
 // ============================================================================
-// POST /api/wallet/add-credit (Admin/System use - for order completion, etc.)
+// POST /api/wallet/add-credit (Admin only - for order completion, etc.)
+// SECURITY: Only platform admins may credit wallets.
 // ============================================================================
-router.post('/add-credit', authenticateToken, async (req, res) => {
+router.post('/add-credit', authenticateToken, requireAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

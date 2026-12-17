@@ -44,6 +44,12 @@
     </ul>
 
     <div class="nav-footer">
+      @if (canUpgrade()) {
+        <a [routerLink]="[basePath(), 'accounts']" class="upgrade-btn" (click)="closeMobileMenu()">
+          <lucide-icon [img]="Crown" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Upgrade Plan</span>
+        </a>
+      }
       <button type="button" class="logout-btn" (click)="logout()">
         <lucide-icon [img]="LogOut" [size]="20" class="nav-icon"></lucide-icon>
         <span class="nav-label">Logout</span>

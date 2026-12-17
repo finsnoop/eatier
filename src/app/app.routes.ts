@@ -11,29 +11,71 @@ export const routes: Routes = [
         component: LayoutComponent,
         children: [
             { path: '', redirectTo: 'about', pathMatch: 'full' },
-            { path: 'about', loadComponent: () => import('./pages/about/about.component').then(m => m.AboutComponent) },
-            { path: 'grow', loadComponent: () => import('./pages/grow/grow.component').then(m => m.GrowComponent) },
-            { path: 'help', loadComponent: () => import('./pages/help-centre/help-centre.component').then(m => m.HelpCentreComponent) },
-            { path: 'feedback', loadComponent: () => import('./pages/feedback/feedback.component').then(m => m.FeedbackComponent) },
-            { path: 'community', loadComponent: () => import('./pages/community/community.component').then(m => m.CommunityComponent) },
-            { path: 'faqs', loadComponent: () => import('./pages/faqs/faqs.component').then(m => m.FaqsComponent) },
-            { path: 'legal/terms', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'terms' } },
-            { path: 'legal/privacy', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'privacy' } },
-            { path: 'legal/cookies', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'cookies' } },
+            {
+                path: 'about',
+                loadComponent: () => import('./pages/about/about.component').then(m => m.AboutComponent),
+                data: { seo: { title: 'About Us', description: 'Learn how Itiyum connects restaurants, chefs, culinary specialists and food lovers on one platform — and how you can grow with us.' } }
+            },
+            {
+                path: 'grow',
+                loadComponent: () => import('./pages/grow/grow.component').then(m => m.GrowComponent),
+                data: { seo: { title: 'Advertise & Grow', description: 'Advertise your restaurant, service or brand on Itiyum. Choose from Basic to Featured tiers, target diners by region, and track real performance.' } }
+            },
+            {
+                path: 'help',
+                loadComponent: () => import('./pages/help-centre/help-centre.component').then(m => m.HelpCentreComponent),
+                data: { seo: { title: 'Help Centre', description: 'Answers to common questions about accounts, bookings, menus, advertising and using the Itiyum platform.' } }
+            },
+            {
+                path: 'feedback',
+                loadComponent: () => import('./pages/feedback/feedback.component').then(m => m.FeedbackComponent),
+                data: { seo: { title: 'Send Feedback', description: 'Share your feedback and help us improve the Itiyum experience for restaurants and diners.' } }
+            },
+            {
+                path: 'community',
+                loadComponent: () => import('./pages/community/community.component').then(m => m.CommunityComponent),
+                data: { seo: { title: 'Community', description: 'Join the Itiyum community — discover posts, trending topics and featured chefs from across the food world.' } }
+            },
+            {
+                path: 'faqs',
+                loadComponent: () => import('./pages/faqs/faqs.component').then(m => m.FaqsComponent),
+                data: { seo: { title: 'FAQs', description: 'Frequently asked questions about Itiyum accounts, restaurants, specialists, bookings and advertising.' } }
+            },
+            { path: 'legal/terms', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'terms', seo: { title: 'Terms of Service', description: 'The terms and conditions governing your use of the Itiyum platform.' } } },
+            { path: 'legal/privacy', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'privacy', seo: { title: 'Privacy Policy', description: 'How Itiyum collects, uses and protects your personal information.' } } },
+            { path: 'legal/cookies', loadComponent: () => import('./pages/legal/legal.component').then(m => m.LegalComponent), data: { page: 'cookies', seo: { title: 'Cookie Policy', description: 'How Itiyum uses cookies and similar technologies on the platform.' } } },
             { path: 'legal', redirectTo: 'legal/terms', pathMatch: 'full' },
-            { path: 'careers', loadComponent: () => import('./pages/careers/careers.component').then(m => m.CareersComponent) },
-            { path: 'accessibility', loadComponent: () => import('./pages/accessibility/accessibility.component').then(m => m.AccessibilityComponent) },
-            { path: 'contact', loadComponent: () => import('./pages/contact/contact.component').then(m => m.ContactComponent) },
-            { path: 'system-status', loadComponent: () => import('./pages/system-status/system-status.component').then(m => m.SystemStatusComponent) },
+            {
+                path: 'careers',
+                loadComponent: () => import('./pages/careers/careers.component').then(m => m.CareersComponent),
+                data: { seo: { title: 'Careers', description: 'Build the future of food with Itiyum. Explore open roles and join our team.' } }
+            },
+            {
+                path: 'accessibility',
+                loadComponent: () => import('./pages/accessibility/accessibility.component').then(m => m.AccessibilityComponent),
+                data: { seo: { title: 'Accessibility', description: 'Itiyum is committed to making food discovery accessible to everyone. Read our accessibility statement.' } }
+            },
+            {
+                path: 'contact',
+                loadComponent: () => import('./pages/contact/contact.component').then(m => m.ContactComponent),
+                data: { seo: { title: 'Contact Us', description: 'Get in touch with the Itiyum team for support, partnerships and enquiries.' } }
+            },
+            {
+                path: 'system-status',
+                loadComponent: () => import('./pages/system-status/system-status.component').then(m => m.SystemStatusComponent),
+                data: { seo: { title: 'System Status', description: 'Live availability and health of Itiyum platform services.' } }
+            },
 
             // Public restaurant discovery
             {
                 path: 'restaurants',
-                loadComponent: () => import('./pages/restaurants/restaurant-list/restaurant-list.component').then(m => m.RestaurantListComponent)
+                loadComponent: () => import('./pages/restaurants/restaurant-list/restaurant-list.component').then(m => m.RestaurantListComponent),
+                data: { seo: { title: 'Discover Restaurants', description: 'Browse restaurants on Itiyum — explore menus, cuisines, prices and reviews, and find your next meal.' } }
             },
             {
                 path: 'restaurants/:id',
-                loadComponent: () => import('./pages/restaurants/restaurant-detail/restaurant-detail.component').then(m => m.RestaurantDetailComponent)
+                loadComponent: () => import('./pages/restaurants/restaurant-detail/restaurant-detail.component').then(m => m.RestaurantDetailComponent),
+                data: { seo: { title: 'Restaurant', description: 'View the menu, hours, location and reviews for this restaurant on Itiyum.' } }
             },
 
             // Checkout (requires authentication)
@@ -51,33 +93,39 @@ export const routes: Routes = [
             // Public specialist discovery
             {
                 path: 'specialists',
-                loadComponent: () => import('./pages/specialists/specialist-list/specialist-list.component').then(m => m.SpecialistListComponent)
+                loadComponent: () => import('./pages/specialists/specialist-list/specialist-list.component').then(m => m.SpecialistListComponent),
+                data: { seo: { title: 'Find Culinary Specialists', description: 'Hire chefs, caterers and culinary specialists on Itiyum. Compare services, prices and reviews for your next event.' } }
             },
             {
                 path: 'specialists/:id',
-                loadComponent: () => import('./pages/specialists/specialist-detail/specialist-detail.component').then(m => m.SpecialistDetailComponent)
+                loadComponent: () => import('./pages/specialists/specialist-detail/specialist-detail.component').then(m => m.SpecialistDetailComponent),
+                data: { seo: { title: 'Culinary Specialist', description: 'View services, availability, pricing and reviews for this culinary specialist on Itiyum.' } }
             },
 
             // Public blog routes
             {
                 path: 'blog',
-                loadComponent: () => import('./pages/blog/blog-list/blog-list.component').then(m => m.BlogListComponent)
+                loadComponent: () => import('./pages/blog/blog-list/blog-list.component').then(m => m.BlogListComponent),
+                data: { seo: { title: 'Food Stories & Insights', description: 'Read the latest food stories, guides and insights from the Itiyum editorial team.' } }
             },
             {
                 path: 'blog/:slug',
-                loadComponent: () => import('./pages/blog/blog-post/blog-post.component').then(m => m.BlogPostComponent)
+                loadComponent: () => import('./pages/blog/blog-post/blog-post.component').then(m => m.BlogPostComponent),
+                data: { seo: { title: 'Article', description: 'Read this article on the Itiyum blog.' } }
             },
 
             // Pricing/Subscription page
             {
                 path: 'pricing',
-                loadComponent: () => import('./pages/subscribe/subscribe.component').then(m => m.SubscribeComponent)
+                loadComponent: () => import('./pages/subscribe/subscribe.component').then(m => m.SubscribeComponent),
+                data: { seo: { title: 'Pricing & Plans', description: 'Compare Itiyum plans for restaurants, specialists and users. Choose the features and advertising budget that fit your goals.' } }
             },
 
             // Public user profile
             {
                 path: 'profile/:id',
-                loadComponent: () => import('./pages/user/public-profile/public-profile.component').then(m => m.PublicProfileComponent)
+                loadComponent: () => import('./pages/user/public-profile/public-profile.component').then(m => m.PublicProfileComponent),
+                data: { seo: { title: 'Profile', description: 'View this member profile on Itiyum.' } }
             },
 
             // Social page (requires authentication)
@@ -105,6 +153,12 @@ export const routes: Routes = [
     {
         path: 'payment/callback',
         loadComponent: () => import('./pages/payment/payment-callback.component').then(m => m.PaymentCallbackComponent)
+    },
+
+    // Guest payment page (no layout - standalone page)
+    {
+        path: 'payment/guest/:transactionId',
+        loadComponent: () => import('./pages/payment/guest/guest-payment.component').then(m => m.GuestPaymentComponent)
     },
 
     // Booking confirmation page (public - no login required)

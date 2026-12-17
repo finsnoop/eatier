@@ -235,11 +235,8 @@
                       <lucide-icon [img]="Eye" [size]="15"></lucide-icon>
                     </button>
                     @if (campaign.status === 'draft') {
-                      <button class="btn-icon btn-success" (click)="startCampaign(campaign.id)" title="Start Campaign">
+                      <button class="btn-icon btn-success" (click)="startCampaign(campaign)" title="Start Campaign">
                         <lucide-icon [img]="Play" [size]="15"></lucide-icon>
-                      </button>
-                      <button class="btn-icon" (click)="editCampaign(campaign)" title="Edit">
-                        <lucide-icon [img]="Edit" [size]="15"></lucide-icon>
                       </button>
                     }
                     @if (campaign.status === 'active') {
@@ -385,7 +382,7 @@
 
       <div class="modal-footer">
         @if (selectedCampaign()!.status === 'draft') {
-          <button type="button" class="btn-success" (click)="startCampaign(selectedCampaign()!.id); closeDetailsModal()">
+          <button type="button" class="btn-success" (click)="startCampaign(selectedCampaign()!); closeDetailsModal()">
             <lucide-icon [img]="Play" [size]="16"></lucide-icon> Start Campaign
           </button>
           <button type="button" class="btn-primary" (click)="editCampaign(selectedCampaign()!); closeDetailsModal()">

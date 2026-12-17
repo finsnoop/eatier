@@ -1,9 +1,21 @@
 import { AccountFreezeRequest, UserAccountActivity, UserNotificationSettings } from '../../../shared/models/user-profile.model';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Settings, Bell, ClipboardList, Shield, User, Calendar, Eye, Download, PauseCircle, Trash2, PlayCircle, Key, Smartphone, Mail, MessageSquare, RefreshCw, X, AlertTriangle, CheckCircle, LogIn, LogOut, FileText, CreditCard, Image, Edit, Terminal, EyeOff } from 'lucide-angular';
+import { LucideAngularModule, Settings, Bell, ClipboardList, Shield, User, Calendar, Eye, Download, PauseCircle, Trash2, PlayCircle, Key, Smartphone, Mail, MessageSquare, RefreshCw, X, AlertTriangle, CheckCircle, LogIn, LogOut, FileText, CreditCard, Image, Edit, Terminal, EyeOff, Star, Check, ChevronRight } from 'lucide-angular';
+import { environment } from '../../../../environments/environment';
+import { resolvePlanFeatures } from '../../../shared/subscription-features';
+
+export interface PlanOption {
+  id: string;
+  name: string;
+  price: number;
+  yearlyPrice: number;
+  features: string[];
+  isPopular?: boolean;
+}
 
 @Component({
   selector: 'app-user-accounts-center',
@@ -14,6 +26,8 @@ import { LucideAngularModule, Settings, Bell, ClipboardList, Shield, User, Calen
 })
 export class UserAccountsCenterComponent implements OnInit {
   private fb = inject(FormBuilder);
+  private http = inject(HttpClient);
+  private apiUrl = environment.apiUrl;
 
   readonly Settings = Settings;
   readonly Bell = Bell;
@@ -42,6 +56,9 @@ export class UserAccountsCenterComponent implements OnInit {
   readonly Edit = Edit;
   readonly Terminal = Terminal;
   readonly EyeOff = EyeOff;
+  readonly Star = Star;
+  readonly Check = Check;
+  readonly ChevronRight = ChevronRight;
 
   activeSection = signal<string>('overview');
   isLoading = signal<boolean>(false);
@@ -50,6 +67,19 @@ export class UserAccountsCenterComponent implements OnInit {
   showFreezeModal = signal<boolean>(false);
   showDeleteModal = signal<boolean>(false);
   showReactivateModal = signal<boolean>(false);
+
+  // Subscription upgrade
+  plans = signal<PlanOption[]>([]);
+  billingCycle = signal<'monthly' | 'yearly'>('monthly');
+  selectedPlan = signal<PlanOption | null>(null);
+  showUpgradeModal = signal(false);
+  paymentProvider = signal<'zapper' | 'bank'>('zapper');
+  isProcessing = signal(false);
+  bankDetails = signal<any | null>(null);
+  bankReference = signal<string | null>(null);
+  bankAmount = signal<number | null>(null);
+  bankInstructions = signal<string | null>(null);
+  showBankDetails = signal(false);
 
   notificationForm: FormGroup;
   freezeForm: FormGroup;
@@ -109,8 +139,106 @@ export class UserAccountsCenterComponent implements OnInit {
     });
   }
 
+  // ===================================
+  // SUBSCRIPTION UPGRADE
+  // ===================================
+
+  private getUserType(): string {
+    try {
+      const u = JSON.parse(localStorage.getItem('itiyum_user') || '{}');
+      const role = (u.role || '').toLowerCase();
+      if (role.includes('food')) return 'food_enthusiast';
+      if (role.includes('specialist')) return 'specialist';
+      if (role.includes('business')) return 'business_owner';
+      return 'normal_user';
+    } catch {
+      return 'normal_user';
+    }
+  }
+
+  loadSubscriptionPlans(): void {
+    const type = this.getUserType();
+    this.http.get<any[]>(`${this.apiUrl}/subscriptions/plans?userType=${type}`).subscribe({
+      next: (plans) => {
+        this.plans.set((plans || []).map(p => ({
+          id: p.plan_code || p.id,
+          name: p.name,
+          price: parseFloat(p.monthly_price) || 0,
+          yearlyPrice: parseFloat(p.yearly_price) || 0,
+          features: this.parseFeatures(p.features),
+          isPopular: !!p.is_popular
+        })));
+      },
+      error: (e) => console.error('Error loading plans:', e)
+    });
+  }
+
+  private parseFeatures(features: any): string[] {
+    return resolvePlanFeatures(features, { advertising_credits: 0, max_menu_items: -1, max_locations: 1 });
+  }
+
+  getPlanPrice(plan: PlanOption): number {
+    return this.billingCycle() === 'yearly' ? Math.round(plan.yearlyPrice) : plan.price;
+  }
+
+  setBillingCycle(cycle: 'monthly' | 'yearly'): void {
+    this.billingCycle.set(cycle);
+  }
+
+  setPaymentProvider(provider: 'zapper' | 'bank'): void {
+    this.paymentProvider.set(provider);
+  }
+
+  openUpgrade(plan: PlanOption): void {
+    this.selectedPlan.set(plan);
+    this.showUpgradeModal.set(true);
+  }
+
+  closeUpgradeModal(): void {
+    this.showUpgradeModal.set(false);
+    this.selectedPlan.set(null);
+  }
+
+  confirmUpgrade(): void {
+    const plan = this.selectedPlan();
+    if (!plan) return;
+    this.isProcessing.set(true);
+    const amount = this.getPlanPrice(plan);
+
+    if (this.paymentProvider() === 'zapper') {
+      this.http.post<any>(`${this.apiUrl}/payments/zapper/initialize`, {
+        type: 'subscription', amountZAR: amount, planId: plan.id, billingCycle: this.billingCycle()
+      }).subscribe({
+        next: (r) => {
+          this.isProcessing.set(false);
+          if (r?.redirectUrl) { localStorage.setItem('zapper_session_id', r.sessionId); window.location.href = r.redirectUrl; }
+          else this.errorMessage.set(r?.error || 'Failed to create Zapper session');
+        },
+        error: (e) => { this.isProcessing.set(false); this.errorMessage.set(e.error?.error || 'Failed to start Zapper payment'); }
+      });
+    } else {
+      this.http.post<any>(`${this.apiUrl}/payments/bank/initialize`, {
+        type: 'subscription', amountZAR: amount, planId: plan.id, billingCycle: this.billingCycle()
+      }).subscribe({
+        next: (r) => {
+          this.isProcessing.set(false);
+          if (r?.success) {
+            this.bankDetails.set(r.bankDetails); this.bankReference.set(r.reference);
+            this.bankAmount.set(amount); this.bankInstructions.set(r.instructions);
+            this.showUpgradeModal.set(false); this.showBankDetails.set(true);
+          } else this.errorMessage.set(r?.error || 'Failed to create bank transfer instruction');
+        },
+        error: (e) => { this.isProcessing.set(false); this.errorMessage.set(e.error?.error || 'Failed to create bank transfer instruction'); }
+      });
+    }
+  }
+
+  hideBankDetails(): void { this.showBankDetails.set(false); }
+  copyBankReference(): void { if (this.bankReference()) navigator.clipboard?.writeText(this.bankReference()!); }
+
   ngOnInit(): void {
     this.loadAccountData();
+    this.loadSubscriptionPlans();
   }
 
   loadAccountData(): void {

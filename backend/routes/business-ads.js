@@ -1,7 +1,8 @@
 const express = require('express');
 const pool = require('../config/database');
-const paystackService = require('../services/paystackService');
+const zapperService = require('../services/zapperService');
 const adTrackingService = require('../services/adTrackingService');
+const { authenticateToken } = require('../middleware/auth');
 const router = express.Router();
 
 // =====================================================
@@ -121,10 +122,13 @@ router.get('/cities/country/:countryId', async (req, res) => {
 // =====================================================
 
 // Get all ads for current user/business
-router.get('/my-ads', async (req, res) => {
+router.get('/my-ads', authenticateToken, async (req, res) => {
   try {
-    const { userId, businessId } = req.query;
+    const { businessId } = req.query;
     const { status, page = 1, limit = 10 } = req.query;
+
+    // SECURITY: Derive identity from the authenticated user
+    const userId = req.user.userId;
 
     if (!userId && !businessId) {
       return res.status(400).json({ error: 'User ID or Business ID is required' });
@@ -211,14 +215,10 @@ router.get('/my-ads', async (req, res) => {
 });
 
 // Get single ad by ID
-router.get('/my-ads/:adId', async (req, res) => {
+router.get('/my-ads/:adId', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       SELECT
@@ -260,11 +260,9 @@ router.get('/my-ads/:adId', async (req, res) => {
  * RBAC: Only business owners and specialists can create ads
  * Multi-tenancy: Uses user's tenant_id from database
  */
-router.post('/my-ads', async (req, res) => {
+router.post('/my-ads', authenticateToken, async (req, res) => {
   try {
     const {
-      userId,
-      tenantId: providedTenantId,
       businessId: providedBusinessId,
       tierId,
       placementId,
@@ -287,6 +285,9 @@ router.post('/my-ads', async (req, res) => {
       startDate,
       endDate
     } = req.body;
+
+    // SECURITY: Derive identity from the authenticated user
+    const userId = req.user.userId;
 
     // Validation
     if (!userId) {
@@ -320,9 +321,20 @@ router.post('/my-ads', async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Use provided values or fall back to database values
-    const tenantId = providedTenantId || userQuery.rows[0].tenant_id;
+    // SECURITY: Always derive tenant/business from the database, not the client
+    const tenantId = userQuery.rows[0].tenant_id;
     const businessId = providedBusinessId || userQuery.rows[0].business_id;
+
+    // SECURITY: Ensure a provided business_id actually belongs to this user
+    if (providedBusinessId) {
+      const bizCheck = await pool.query(
+        'SELECT id FROM businesses WHERE id = $1 AND owner_id = $2',
+        [providedBusinessId, userId]
+      );
+      if (bizCheck.rows.length === 0) {
+        return res.status(403).json({ error: 'The selected business does not belong to your account' });
+      }
+    }
 
     if (!tenantId) {
       return res.status(400).json({ error: 'User is not associated with a tenant' });
@@ -359,6 +371,27 @@ router.post('/my-ads', async (req, res) => {
 
     const dailyBudgetValue = dailyBudget || totalBudget;
 
+    // MONEY: Enforce the plan's advertising-credit allowance BEFORE creating the
+    // campaign, so a rejected request never leaves an orphaned draft behind.
+    {
+      const { getUserPlanLimits } = require('../services/subscriptionService');
+      const limits = await getUserPlanLimits(userId);
+      const credits = limits.advertising_credits || 0;
+      if (credits <= 0) {
+        return res.status(403).json({
+          error: `Your current plan (${limits.plan_name}) does not include advertising. Please upgrade to run ads.`,
+          plan: limits.plan_name
+        });
+      }
+      if (parseFloat(totalBudget) > credits) {
+        return res.status(403).json({
+          error: `Your plan includes R${limits.advertising_credits} in advertising credits. Increase your plan to run a larger campaign.`,
+          credits: limits.advertising_credits,
+          plan: limits.plan_name
+        });
+      }
+    }
+
     const result = await pool.query(`
       INSERT INTO ad_campaigns (
         tenant_id, user_id, business_id,
@@ -390,41 +423,47 @@ router.post('/my-ads', async (req, res) => {
 
     const adCampaign = result.rows[0];
 
-    // Initialize Paystack payment for the ad campaign
-    // Get user email for payment
+    // Initialize Zapper Hosted Payment Page for the ad campaign
     const userResult = await pool.query(`SELECT email FROM users WHERE id = $1`, [userId]);
     const userEmail = userResult.rows[0]?.email;
 
     if (userEmail && totalBudget > 0) {
       try {
         const reference = `AD_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        const paymentResult = await paystackService.initializeTransaction({
-          email: userEmail,
-          amount: totalBudget,
-          reference,
-          callback_url: process.env.PAYSTACK_CALLBACK_URL,
-          metadata: {
-            type: 'ad_campaign',
-            ad_campaign_id: adCampaign.id,
-            tier_id: tierId,
-            user_id: userId,
-            tenant_id: tenantId
-          }
+        const callback = process.env.ZAPPER_CALLBACK_URL || 'https://itiyum.com/payment/callback';
+        let origin = 'https://itiyum.com';
+        try { origin = new URL(callback).origin; } catch (_) { /* keep default */ }
+
+        const zapperResult = await zapperService.createSession({
+          requestId: zapperService.uuid(),
+          merchantOrderId: reference,
+          amountZAR: totalBudget,
+          notificationUrl: process.env.ZAPPER_WEBHOOK_URL || `${origin}/api/payments/zapper/webhook`,
+          returnUrl: `${callback}?provider=zapper`,
+          cancelUrl: `${callback}?provider=zapper&cancelled=1`,
+          origin,
+          siteName: 'Itiyum Ads',
+          customFields: [
+            { key: 'Payment Type', value: 'ad_campaign' },
+            { key: 'Ad', value: adCampaign.id }
+          ]
         });
 
         // Store pending payment transaction
         await pool.query(`
           INSERT INTO payment_transactions (tenant_id, user_id, reference, email, amount, currency, status, ad_campaign_id, metadata)
           VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)
-        `, [tenantId, userId, reference, userEmail, totalBudget, currency || 'ZAR', adCampaign.id, { tier_id: tierId }]);
+        `, [tenantId, userId, reference, userEmail, totalBudget, currency || 'ZAR', adCampaign.id,
+             { type: 'ad_campaign', ad_campaign_id: adCampaign.id, tier_id: tierId, user_id: userId, tenant_id: tenantId, zapper_session_id: zapperResult.sessionId }]);
 
         res.status(201).json({
           message: 'Ad campaign created successfully. Complete payment to activate.',
           ad: adCampaign,
           paymentRequired: true,
           payment: {
-            authorization_url: paymentResult.authorization_url,
-            reference: paymentResult.reference,
+            redirectUrl: zapperResult.redirectUrl,
+            sessionId: zapperResult.sessionId,
+            reference: zapperResult.reference && zapperResult.reference !== reference ? zapperResult.reference : reference,
             amount: totalBudget
           }
         });
@@ -452,14 +491,10 @@ router.post('/my-ads', async (req, res) => {
 });
 
 // Update ad
-router.put('/my-ads/:adId', async (req, res) => {
+router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.userId;
 
     const {
       title,
@@ -493,6 +528,35 @@ router.put('/my-ads/:adId', async (req, res) => {
       tierId,
       placementId
     } = req.body;
+
+    // MONEY: block activating a campaign without a completed payment / budget.
+    if (status === 'active') {
+      const ownerResult = await pool.query(
+        'SELECT total_budget, payment_required, payment_completed_at, COALESCE(remaining_amount, 0) AS remaining_amount FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+        [adId, userId]
+      );
+      if (ownerResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Ad not found' });
+      }
+      const ownAd = ownerResult.rows[0];
+      const paid = parseFloat(ownAd.total_budget) > 0
+        ? (ownAd.payment_required === false && ownAd.payment_completed_at !== null)
+        : true; // Free ads may activate freely
+      if (!paid) {
+        return res.status(402).json({
+          error: 'Payment required before activating this ad. Complete payment first.',
+          paymentRequired: true,
+          adId
+        });
+      }
+      if (parseFloat(ownAd.remaining_amount) <= 0) {
+        return res.status(402).json({
+          error: 'This ad has no remaining budget. Add funds before reactivating.',
+          budgetExhausted: true,
+          adId
+        });
+      }
+    }
 
     // Build dynamic update query
     const updates = [];
@@ -652,14 +716,10 @@ router.put('/my-ads/:adId', async (req, res) => {
 });
 
 // Delete ad
-router.delete('/my-ads/:adId', async (req, res) => {
+router.delete('/my-ads/:adId', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       DELETE FROM ad_campaigns
@@ -687,9 +747,10 @@ router.delete('/my-ads/:adId', async (req, res) => {
 // =====================================================
 
 // Get ad statistics for current user
-router.get('/stats', async (req, res) => {
+router.get('/stats', authenticateToken, async (req, res) => {
   try {
-    const { userId, businessId } = req.query;
+    const userId = req.user.userId;
+    const { businessId } = req.query;
 
     if (!userId && !businessId) {
       return res.status(400).json({ error: 'User ID or Business ID is required' });
@@ -747,13 +808,14 @@ router.get('/stats', async (req, res) => {
 // =====================================================
 
 /**
- * Initialize Paystack payment for an existing ad campaign
- * Returns payment authorization URL for redirect
+ * Initialize payment for an existing ad campaign
+ * Returns the Zapper Hosted Payment Page redirect URL
  */
-router.post('/my-ads/:adId/payment', async (req, res) => {
+router.post('/my-ads/:adId/payment', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId, email } = req.body;
+    const userId = req.user.userId;
+    const email = req.body.email || req.user.email;
 
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
@@ -783,20 +845,22 @@ router.post('/my-ads/:adId/payment', async (req, res) => {
       return res.status(400).json({ error: 'This ad has already been paid for' });
     }
 
-    // Initialize Paystack payment
+    // Initialize Zapper payment session
     const reference = `AD_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const paymentResult = await paystackService.initializeTransaction({
-      email: userEmail,
-      amount: parseFloat(ad.total_budget),
-      reference,
-      callback_url: process.env.PAYSTACK_CALLBACK_URL,
-      metadata: {
-        type: 'ad_campaign',
-        ad_campaign_id: adId,
-        tier_id: ad.tier_id,
-        user_id: userId,
-        tenant_id: ad.tenant_id
-      }
+    const callback = process.env.ZAPPER_CALLBACK_URL || 'https://itiyum.com/payment/callback';
+    let origin = 'https://itiyum.com';
+    try { origin = new URL(callback).origin; } catch (_) { /* keep default */ }
+
+    const paymentResult = await zapperService.createSession({
+      requestId: zapperService.uuid(),
+      merchantOrderId: reference,
+      amountZAR: parseFloat(ad.total_budget),
+      notificationUrl: process.env.ZAPPER_WEBHOOK_URL || `${origin}/api/payments/zapper/webhook`,
+      returnUrl: `${callback}?provider=zapper`,
+      cancelUrl: `${callback}?provider=zapper&cancelled=1`,
+      origin,
+      siteName: 'Itiyum Ads',
+      customFields: [{ key: 'Payment Type', value: 'ad_campaign' }]
     });
 
     // Store pending payment transaction
@@ -804,13 +868,15 @@ router.post('/my-ads/:adId/payment', async (req, res) => {
       INSERT INTO payment_transactions (tenant_id, user_id, reference, email, amount, currency, status, ad_campaign_id, metadata)
       VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)
       ON CONFLICT (reference) DO NOTHING
-    `, [ad.tenant_id, userId, reference, userEmail, ad.total_budget, ad.currency || 'ZAR', adId, { tier_id: ad.tier_id }]);
+    `, [ad.tenant_id, userId, reference, userEmail, ad.total_budget, ad.currency || 'ZAR', adId,
+         { type: 'ad_campaign', ad_campaign_id: adId, tier_id: ad.tier_id, user_id: userId, tenant_id: ad.tenant_id, zapper_session_id: paymentResult.sessionId }]);
 
     res.json({
       success: true,
       message: 'Payment initialized. Redirect to complete payment.',
       payment: {
-        authorization_url: paymentResult.authorization_url,
+        redirectUrl: paymentResult.redirectUrl,
+        sessionId: paymentResult.sessionId,
         reference: paymentResult.reference,
         amount: ad.total_budget
       },
@@ -824,47 +890,96 @@ router.post('/my-ads/:adId/payment', async (req, res) => {
 });
 
 /**
- * Verify ad payment (called after Paystack redirect)
+ * Verify ad payment (called after the Zapper redirect)
  * Activates the ad campaign if payment is successful
  */
-router.post('/my-ads/:adId/verify-payment', async (req, res) => {
+router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { reference, userId } = req.body;
+    const { reference, sessionId } = req.body;
+    const userId = req.user.userId;
 
-    if (!reference) {
-      return res.status(400).json({ error: 'Payment reference is required' });
+    if (!reference && !sessionId) {
+      return res.status(400).json({ error: 'Payment reference or sessionId is required' });
     }
 
-    // Verify payment with Paystack
-    const paymentResult = await paystackService.verifyTransaction(reference);
+    // Verify payment with Zapper (by reference or session)
+    let paymentResult;
+    if (sessionId) {
+      paymentResult = await zapperService.getPaymentBySession(sessionId);
+    } else {
+      paymentResult = await zapperService.getPaymentByReference(reference);
+    }
 
-    if (paymentResult.status !== 'success') {
+    if (paymentResult.paymentStatus !== 'Success') {
       return res.status(400).json({
         error: 'Payment not successful',
-        status: paymentResult.status
+        status: paymentResult.paymentStatus,
+        userMessage: paymentResult.userMessage
       });
+    }
+
+    // Zapper echoes the merchant order reference; fall back to it when the
+    // client verified with a sessionId only.
+    const txReference = reference || paymentResult.merchantOrderId;
+
+    // SECURITY: only the owner may verify/activate their own campaign.
+    const adCheck = await pool.query(
+      'SELECT id, total_budget, payment_required FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+      [adId, userId]
+    );
+    if (adCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Ad not found' });
+    }
+    const ad = adCheck.rows[0];
+
+    if (ad.payment_required === false) {
+      // Already funded/activated (e.g. webhook already processed it).
+      const existing = await pool.query('SELECT * FROM ad_campaigns WHERE id = $1', [adId]);
+      return res.json({
+        success: true,
+        message: 'Payment already verified. Your ad is active.',
+        ad: existing.rows[0]
+      });
+    }
+
+    const paidAmount = Math.round(((paymentResult.amount || 0) / 100) * 100) / 100;
+    if (!(paidAmount > 0)) {
+      return res.status(400).json({ error: 'Payment amount could not be verified' });
     }
 
     // Update payment transaction
     await pool.query(`
       UPDATE payment_transactions
-      SET status = 'success', paid_at = NOW(), channel = $1
-      WHERE reference = $2
-    `, [paymentResult.channel, reference]);
+      SET status = 'success', paid_at = NOW(), channel = 'zapper'
+      WHERE reference = $1
+    `, [txReference]);
 
-    // Activate the ad campaign
+    // MONEY: fund the campaign with exactly what was paid and activate it.
     const result = await pool.query(`
       UPDATE ad_campaigns
       SET
         payment_required = false,
         payment_completed_at = CURRENT_TIMESTAMP,
+        amount_paid = $2,
+        total_budget = $2,
+        remaining_amount = $2,
+        spent = 0,
         status = 'active',
         is_active = true,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $3 AND payment_required = true
       RETURNING *
-    `, [adId]);
+    `, [adId, paidAmount, userId]);
+
+    if (result.rows.length === 0) {
+      const existing = await pool.query('SELECT * FROM ad_campaigns WHERE id = $1 AND user_id = $2', [adId, userId]);
+      return res.json({
+        success: true,
+        message: 'Payment already verified. Your ad is active.',
+        ad: existing.rows[0]
+      });
+    }
 
     res.json({
       success: true,
@@ -882,14 +997,41 @@ router.post('/my-ads/:adId/verify-payment', async (req, res) => {
 // 5. AD STATUS MANAGEMENT
 // =====================================================
 
-// Start ad (activate a draft ad without payment - for testing/demo purposes)
-router.post('/my-ads/:adId/start', async (req, res) => {
+// Start ad (activate a draft ad).
+// SECURITY/MONEY: A paid ad can ONLY be activated after successful payment.
+// Only zero-budget (free) ads may be activated without payment.
+router.post('/my-ads/:adId/start', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
+    const userId = req.user.userId;
 
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
+    // Load the ad to verify ownership and payment state
+    const adResult = await pool.query(`
+      SELECT id, user_id, total_budget, payment_required, payment_completed_at, status
+      FROM ad_campaigns
+      WHERE id = $1 AND user_id = $2
+    `, [adId, userId]);
+
+    if (adResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Ad not found' });
+    }
+
+    const ad = adResult.rows[0];
+
+    if (ad.status !== 'draft') {
+      return res.status(400).json({ error: 'Only draft ads can be started' });
+    }
+
+    // Enforce payment before activation for any paid (budgeted) ad
+    if (parseFloat(ad.total_budget) > 0) {
+      const paid = ad.payment_required === false && ad.payment_completed_at !== null;
+      if (!paid) {
+        return res.status(402).json({
+          error: 'Payment required to start this ad. Complete payment first.',
+          paymentRequired: true,
+          adId: ad.id
+        });
+      }
     }
 
     const result = await pool.query(`
@@ -915,14 +1057,10 @@ router.post('/my-ads/:adId/start', async (req, res) => {
 });
 
 // Pause ad
-router.post('/my-ads/:adId/pause', async (req, res) => {
+router.post('/my-ads/:adId/pause', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       UPDATE ad_campaigns
@@ -947,14 +1085,10 @@ router.post('/my-ads/:adId/pause', async (req, res) => {
 });
 
 // Resume ad
-router.post('/my-ads/:adId/resume', async (req, res) => {
+router.post('/my-ads/:adId/resume', authenticateToken, async (req, res) => {
   try {
     const { adId } = req.params;
-    const { userId } = req.query;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       UPDATE ad_campaigns

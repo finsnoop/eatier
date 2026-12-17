@@ -5,14 +5,15 @@ import {
   SpecialistDetail,
   SpecialistService
 } from '../../../core/services/public-specialist.service';
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { InsightsService } from '../../../core/services/insights.service';
+import { SeoService } from '../../../core/services/seo.service';
 import { environment } from '../../../../environments/environment';
 import { LucideAngularModule, AlertTriangle, ArrowLeft, CalendarCheck, Share2, UtensilsCrossed, Users, Clock, Star, PenLine, CheckCircle, X, Calendar, ChevronLeft, ChevronRight } from 'lucide-angular';
 
@@ -38,6 +39,8 @@ export class SpecialistDetailComponent implements OnInit {
   private publicSpecialistService = inject(PublicSpecialistService);
   private authService = inject(AuthService);
   private insightsService = inject(InsightsService);
+  private seo = inject(SeoService);
+  private platformId = inject(PLATFORM_ID);
   private fb = inject(FormBuilder);
   private http = inject(HttpClient);
 
@@ -160,6 +163,7 @@ export class SpecialistDetailComponent implements OnInit {
       next: (specialist) => {
         this.specialist.set(specialist);
         this.loading.set(false);
+        this.applySeo(specialist);
         // Track page view for the specialist (using specialist ID as business ID for analytics)
         this.trackPageView(specialist.id, 'specialist_profile');
       },
@@ -168,6 +172,58 @@ export class SpecialistDetailComponent implements OnInit {
         this.error.set('Failed to load specialist details');
         this.loading.set(false);
       }
+    });
+  }
+
+  private applySeo(specialist: SpecialistDetail): void {
+    const name = specialist.fullName || `${specialist.firstName} ${specialist.lastName}`.trim();
+    const description = specialist.bio
+      || `Hire ${name} on Itiyum — view services, pricing, availability and reviews.`;
+
+    const jsonLd: Record<string, any> = {
+      '@context': 'https://schema.org',
+      '@type': 'Person',
+      name,
+      jobTitle: 'Culinary Specialist',
+      url: this.seo.absoluteUrl(`/specialists/${specialist.id}`)
+    };
+    if (description) jsonLd['description'] = description;
+    if (specialist.profilePhoto) jsonLd['image'] = this.seo.absoluteUrl(specialist.profilePhoto);
+    if (specialist.averageRating > 0 && specialist.reviewCount > 0) {
+      jsonLd['aggregateRating'] = {
+        '@type': 'AggregateRating',
+        ratingValue: specialist.averageRating,
+        reviewCount: specialist.reviewCount,
+        bestRating: 5,
+        worstRating: 1
+      };
+    }
+    if (specialist.services?.length) {
+      const prices = specialist.services
+        .map(s => Number(s.basePrice))
+        .filter(p => Number.isFinite(p) && p > 0);
+      if (prices.length) {
+        jsonLd['makesOffer'] = {
+          '@type': 'Offer',
+          priceCurrency: 'ZAR',
+          price: Math.min(...prices),
+          priceSpecification: {
+            '@type': 'PriceSpecification',
+            minPrice: Math.min(...prices),
+            maxPrice: Math.max(...prices),
+            priceCurrency: 'ZAR'
+          }
+        };
+      }
+    }
+
+    this.seo.update({
+      title: name,
+      description,
+      image: specialist.profilePhoto || undefined,
+      type: 'profile',
+      canonicalPath: `/specialists/${specialist.id}`,
+      jsonLd
     });
   }
 
@@ -385,6 +441,7 @@ export class SpecialistDetailComponent implements OnInit {
   }
 
   private trackPageView(businessId: string, pageType: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     const deviceInfo = this.insightsService.getDeviceInfo();
     const user = this.authService.currentUser();
     const isReturningVisitor = this.insightsService.isReturningVisitor(businessId);

@@ -1,7 +1,10 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { TitleStrategy } from '@angular/router';
 
+import { SeoTitleStrategy } from './core/seo/seo-title.strategy';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { errorToastInterceptor } from './core/interceptors/error-toast.interceptor';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 
@@ -10,8 +13,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
+    { provide: TitleStrategy, useClass: SeoTitleStrategy },
     provideHttpClient(
-      withInterceptors([authInterceptor])
+      withFetch(),
+      withInterceptors([authInterceptor, errorToastInterceptor])
     )
   ]
 };

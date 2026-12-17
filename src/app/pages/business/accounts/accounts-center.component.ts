@@ -5,11 +5,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { resolvePlanFeatures } from '../../../shared/subscription-features';
 
 export interface SubscriptionPlan {
   id: string;
   name: string;
   price: number;
+  yearlyPrice?: number;
   billingCycle: 'monthly' | 'yearly';
   features: string[];
   isPopular?: boolean;
@@ -83,6 +85,25 @@ export class AccountsCenterComponent implements OnInit {
 
   // Payment form
   paymentType = signal('card');
+  paymentProvider = signal<'zapper' | 'bank'>('zapper');
+  bankDetails = signal<any | null>(null);
+  bankReference = signal<string | null>(null);
+  bankAmount = signal<number | null>(null);
+  bankInstructions = signal<string | null>(null);
+  showBankDetails = signal(false);
+  showCancelSupport = signal(false);
+  cancelEmail = 'support@itiyum.com';
+
+  // API & Integrations (Enterprise)
+  planFeatures = signal<any>({});
+  apiKey = signal<string | null>(null);
+  apiKeyLoading = signal(false);
+  webhooks = signal<any[]>([]);
+  webhookUrl = signal('');
+  webhookEvents = signal<string[]>(['booking.created', 'review.created', 'order.created']);
+  webhookLoading = signal(false);
+  webhookMessage = signal<string | null>(null);
+
   cardHolderName = signal('');
   cardNumber = signal('');
   expiryMonth = signal('');
@@ -107,50 +128,8 @@ export class AccountsCenterComponent implements OnInit {
   // 2FA form
   twoFAMethod = signal<'email' | 'mobile'>('email');
 
-  // Subscription Plans
-  readonly subscriptionPlans: SubscriptionPlan[] = [
-    {
-      id: 'basic',
-      name: 'Basic',
-      price: 29.99,
-      billingCycle: 'monthly',
-      features: [
-        'Up to 50 menu items',
-        'Basic analytics',
-        'Email support',
-        'Standard listing'
-      ]
-    },
-    {
-      id: 'professional',
-      name: 'Professional',
-      price: 79.99,
-      billingCycle: 'monthly',
-      features: [
-        'Unlimited menu items',
-        'Advanced analytics',
-        'Priority support',
-        'Featured listing',
-        'Customer insights',
-        'Booking management'
-      ],
-      isPopular: true
-    },
-    {
-      id: 'enterprise',
-      name: 'Enterprise',
-      price: 199.99,
-      billingCycle: 'monthly',
-      features: [
-        'Everything in Professional',
-        'Multi-location support',
-        'API access',
-        'Dedicated account manager',
-        'Custom integrations',
-        'White-label options'
-      ]
-    }
-  ];
+  // Subscription Plans - loaded from the same API as the /pricing page so they always match
+  subscriptionPlans: SubscriptionPlan[] = [];
 
   // Freeze duration options
   readonly freezeDurations = [
@@ -172,6 +151,83 @@ export class AccountsCenterComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadAccountData();
+    this.loadPlanFeatures();
+  }
+
+  // ===================================
+  // API & INTEGRATIONS (Enterprise)
+  // ===================================
+
+  loadPlanFeatures(): void {
+    const userId = localStorage.getItem('user_id');
+    if (!userId) return;
+    this.http.get<any>(`${environment.apiUrl}/subscriptions/user/${userId}`).subscribe({
+      next: (res) => {
+        if (res?.subscription) {
+          this.planFeatures.set(res.subscription.features || {});
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  hasFeature(key: string): boolean {
+    return this.planFeatures()?.[key] === true;
+  }
+
+  loadApiKey(): void {
+    this.apiKeyLoading.set(true);
+    const userId = localStorage.getItem('user_id');
+    if (!userId) return;
+    this.http.get<any>(`${environment.apiUrl}/api-access/key`).subscribe({
+      next: (res) => { this.apiKey.set(res.apiKey || null); this.apiKeyLoading.set(false); },
+      error: (e) => { this.apiKeyLoading.set(false); this.errorMessage.set(e.error?.error || 'Failed to load API key'); }
+    });
+  }
+
+  copyApiKey(): void {
+    if (this.apiKey()) navigator.clipboard?.writeText(this.apiKey()!);
+  }
+
+  loadWebhooks(): void {
+    this.webhookLoading.set(true);
+    this.http.get<any>(`${environment.apiUrl}/webhooks`).subscribe({
+      next: (res) => { this.webhooks.set(res.webhooks || []); this.webhookLoading.set(false); },
+      error: (e) => { this.webhookLoading.set(false); this.webhookMessage.set(e.error?.error || 'Failed to load webhooks'); }
+    });
+  }
+
+  addWebhook(): void {
+    if (!/^https?:\/\//.test(this.webhookUrl().trim())) {
+      this.webhookMessage.set('Enter a valid webhook URL');
+      return;
+    }
+    this.http.post<any>(`${environment.apiUrl}/webhooks`, {
+      url: this.webhookUrl().trim(),
+      events: this.webhookEvents()
+    }).subscribe({
+      next: () => { this.webhookUrl.set(''); this.webhookMessage.set('Webhook added'); this.loadWebhooks(); },
+      error: (e) => { this.webhookMessage.set(e.error?.error || 'Failed to add webhook'); }
+    });
+  }
+
+  removeWebhook(id: string): void {
+    this.http.delete(`${environment.apiUrl}/webhooks/${id}`).subscribe({
+      next: () => this.loadWebhooks(),
+      error: (e) => this.webhookMessage.set(e.error?.error || 'Failed to delete webhook')
+    });
+  }
+
+  testWebhook(id: string): void {
+    this.http.post(`${environment.apiUrl}/webhooks/${id}/test`, {}).subscribe({
+      next: () => this.webhookMessage.set('Test event sent'),
+      error: (e) => this.webhookMessage.set(e.error?.error || 'Test failed')
+    });
+  }
+
+  toggleWebhookEvent(event: string): void {
+    const cur = this.webhookEvents();
+    this.webhookEvents.set(cur.includes(event) ? cur.filter(e => e !== event) : [...cur, event]);
   }
 
   loadAccountData(): void {
@@ -198,6 +254,38 @@ export class AccountsCenterComponent implements OnInit {
         this.isLoading.set(false);
       }
     });
+    this.loadSubscriptionPlans();
+  }
+
+  /**
+   * Load subscription plans from the backend so prices match the /pricing page.
+   */
+  loadSubscriptionPlans(): void {
+    this.http.get<any[]>(`${environment.apiUrl}/subscriptions/plans?userType=business_owner`)
+      .subscribe({
+        next: (plans: any[]) => {
+          this.subscriptionPlans = (plans || []).map(p => ({
+            id: p.plan_code || p.id,
+            name: p.name,
+            price: parseFloat(p.monthly_price) || 0,
+            yearlyPrice: parseFloat(p.yearly_price) || 0,
+            billingCycle: 'monthly',
+            features: this.parseFeatures(p.features),
+            isPopular: !!p.is_popular
+          }));
+        },
+        error: (error) => {
+          console.error('Error loading subscription plans:', error);
+        }
+      });
+  }
+
+  private parseFeatures(features: any): string[] {
+    return resolvePlanFeatures(features, { advertising_credits: 0, max_menu_items: -1, max_locations: 1 });
+  }
+
+  private humanize(key: string): string {
+    return key.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
   }
 
   loadNotificationSettings(): void {
@@ -412,9 +500,44 @@ export class AccountsCenterComponent implements OnInit {
     this.billingCycle.set(cycle);
   }
 
+  setPaymentProvider(provider: 'zapper' | 'bank'): void {
+    this.paymentProvider.set(provider);
+  }
+
+  copyBankReference(): void {
+    const ref = this.bankReference();
+    if (ref) navigator.clipboard?.writeText(ref);
+  }
+
+  hideBankDetails(): void {
+    this.showBankDetails.set(false);
+  }
+
+  openCancelSupport(): void {
+    this.showCancelSupport.set(true);
+  }
+
+  closeCancelSupport(): void {
+    this.showCancelSupport.set(false);
+  }
+
+  copyCancelEmail(): void {
+    navigator.clipboard?.writeText(this.cancelEmail);
+  }
+
+  mailCancelSupport(): void {
+    const plan = this.subscription()?.plan || 'my plan';
+    const email = this.subscription()?.status === 'active' ? this.subscription()?.price : '';
+    const subject = encodeURIComponent('Subscription cancellation request');
+    const body = encodeURIComponent(
+      `Hi,\n\nI'd like to discuss cancelling my Itiyum subscription (${plan}).\n\nPlease let me know what the next steps are.\n\nThank you.`
+    );
+    window.location.href = `mailto:${this.cancelEmail}?subject=${subject}&body=${body}`;
+  }
+
   getPlanPrice(plan: SubscriptionPlan): number {
     if (this.billingCycle() === 'yearly') {
-      return Math.round(plan.price * 10);
+      return Math.round(plan.yearlyPrice ?? plan.price * 10);
     }
     return plan.price;
   }
@@ -499,16 +622,72 @@ export class AccountsCenterComponent implements OnInit {
         email: userEmail
       };
 
-      console.log('Sending payment request:', payload);
-      console.log('API URL:', `${environment.apiUrl}/subscriptions/subscribe`);
+      // Zapper: create a Hosted Payment Page session and redirect
+      if (this.paymentProvider() === 'zapper') {
+        const amountZAR = this.getPlanPrice(this.selectedPlan()!);
+        this.http.post<any>(`${environment.apiUrl}/payments/zapper/initialize`, {
+          type: 'subscription',
+          amountZAR,
+          planId: this.selectedPlan()!.id,
+          billingCycle: this.billingCycle()
+        }).subscribe({
+          next: (response) => {
+            this.isProcessingPayment.set(false);
+            if (response?.redirectUrl) {
+              localStorage.setItem('zapper_session_id', response.sessionId);
+              window.location.href = response.redirectUrl;
+            } else {
+              this.errorMessage.set(response?.error || 'Failed to create Zapper session');
+              setTimeout(() => this.errorMessage.set(null), 5000);
+            }
+          },
+          error: (error) => {
+            this.isProcessingPayment.set(false);
+            this.errorMessage.set(error.error?.error || 'Failed to initialize Zapper payment.');
+            setTimeout(() => this.errorMessage.set(null), 5000);
+          }
+        });
+        return;
+      }
 
-      this.http.post<any>(`${environment.apiUrl}/subscriptions/subscribe`, payload).subscribe({
+      // Bank transfer / EFT: show business banking details with a reference
+      const bankAmount = this.getPlanPrice(this.selectedPlan()!);
+      this.http.post<any>(`${environment.apiUrl}/payments/bank/initialize`, {
+        type: 'subscription',
+        amountZAR: bankAmount,
+        planId: this.selectedPlan()!.id,
+        billingCycle: this.billingCycle()
+      }).subscribe({
+        next: (response) => {
+          this.isProcessingPayment.set(false);
+          if (response?.success) {
+            this.bankDetails.set(response.bankDetails);
+            this.bankReference.set(response.reference);
+            this.bankAmount.set(bankAmount);
+            this.bankInstructions.set(response.instructions);
+            this.showPaymentModal.set(false);
+            this.showBankDetails.set(true);
+          } else {
+            this.errorMessage.set(response?.error || 'Failed to create bank transfer instruction');
+            setTimeout(() => this.errorMessage.set(null), 5000);
+          }
+        },
+        error: (error) => {
+          this.isProcessingPayment.set(false);
+          this.errorMessage.set(error.error?.error || 'Failed to create bank transfer instruction.');
+          setTimeout(() => this.errorMessage.set(null), 5000);
+        }
+      });
+      return;
+
+    // Legacy hosted-page payment path (kept for safety; no longer surfaced in the UI)
+    this.http.post<any>(`${environment.apiUrl}/subscriptions/subscribe`, payload).subscribe({
         next: (response) => {
           console.log('Payment response:', response);
           this.isProcessingPayment.set(false);
 
           if (response.success && response.authorization_url) {
-            console.log('Redirecting to Paystack:', response.authorization_url);
+            console.log('Redirecting to hosted payment page:', response.authorization_url);
             window.location.href = response.authorization_url;
           } else if (response.success && response.subscription) {
             console.log('Free plan activated');

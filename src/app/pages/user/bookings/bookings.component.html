@@ -3,9 +3,12 @@
     <div class="page-header">
       <div class="header-text">
         <h1 class="section-title">My Bookings</h1>
-        <p class="tag">Manage your restaurant reservations</p>
+        <p class="tag">Manage your restaurant and specialist reservations</p>
       </div>
-      <a routerLink="/restaurants" class="btn-primary">Find Restaurants</a>
+      <div class="header-actions">
+        <a routerLink="/restaurants" class="btn-secondary">Find Restaurants</a>
+        <a routerLink="/specialists" class="btn-primary">Find Specialists</a>
+      </div>
     </div>
 
     <!-- Tabs -->
@@ -69,7 +72,12 @@
                   <div class="restaurant-avatar">{{ (booking.business_name || 'R').charAt(0) }}</div>
                   <div class="restaurant-details">
                     <h3>{{ booking.business_name }}</h3>
-                    <span class="booking-ref">Ref: {{ booking.booking_reference }}</span>
+                    <div class="booking-meta">
+                      <span class="booking-ref">Ref: {{ booking.booking_reference }}</span>
+                      <span class="booking-type" [class]="getBookingTypeClass(booking)">
+                        {{ getBookingTypeLabel(booking) }}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <span class="status-badge" [class]="getStatusClass(booking.status)">

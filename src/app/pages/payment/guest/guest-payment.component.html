@@ -1,0 +1,77 @@
+<div class="guest-payment-page">
+  <div class="payment-container">
+    @if (errorMessage()) {
+      <div class="error-banner">
+        <lucide-icon [img]="XCircle" [size]="24"></lucide-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (paymentStatus() === 'pending') {
+      <div class="payment-pending">
+        <div class="payment-icon">
+          <lucide-icon [img]="CreditCard" [size]="64"></lucide-icon>
+        </div>
+        <h1>Complete Your Payment</h1>
+        <p class="order-info">Order {{ orderNumber() }}</p>
+        <p class="amount">R {{ amount() | number:'1.2-2' }}</p>
+        
+        <div class="payment-info">
+          <p>You will be redirected to our secure payment gateway to complete your order.</p>
+        </div>
+
+        <div class="payment-actions">
+          <button class="btn-primary" (click)="processPayment()">
+            <lucide-icon [img]="CreditCard" [size]="20"></lucide-icon>
+            Pay Now
+          </button>
+          <button class="btn-secondary" (click)="cancelPayment()">
+            Cancel
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (paymentStatus() === 'processing') {
+      <div class="payment-processing">
+        <div class="payment-icon">
+          <lucide-icon [img]="Loader" [size]="64" class="spin"></lucide-icon>
+        </div>
+        <h1>Processing Payment</h1>
+        <p>Please wait while we process your payment...</p>
+      </div>
+    }
+
+    @if (paymentStatus() === 'success') {
+      <div class="payment-success">
+        <div class="payment-icon success">
+          <lucide-icon [img]="CheckCircle" [size]="64"></lucide-icon>
+        </div>
+        <h1>Payment Successful!</h1>
+        <p class="order-info">Order {{ orderNumber() }}</p>
+        <p>Your payment has been processed successfully.</p>
+        <p class="redirect-notice">Redirecting to order confirmation...</p>
+      </div>
+    }
+
+    @if (paymentStatus() === 'failed') {
+      <div class="payment-failed">
+        <div class="payment-icon failed">
+          <lucide-icon [img]="XCircle" [size]="64"></lucide-icon>
+        </div>
+        <h1>Payment Failed</h1>
+        <p>Unfortunately, your payment could not be processed.</p>
+        <p class="order-info">Order {{ orderNumber() }}</p>
+        
+        <div class="payment-actions">
+          <button class="btn-primary" (click)="processPayment()">
+            Try Again
+          </button>
+          <button class="btn-secondary" (click)="cancelPayment()">
+            Return to Checkout
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

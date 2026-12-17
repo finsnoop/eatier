@@ -4,6 +4,7 @@ import { RouterModule, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { LucideAngularModule, Heart } from 'lucide-angular';
+import { SeoService } from '../../../core/services/seo.service';
 import { environment } from '../../../../environments/environment';
 
 interface BlogPost {
@@ -19,6 +20,9 @@ interface BlogPost {
   view_count: number;
   like_count: number;
   published_at: string;
+  updated_at?: string;
+  meta_title?: string;
+  meta_description?: string;
   author_name: string;
   author_avatar: string;
   author_bio: string;
@@ -47,6 +51,7 @@ export class BlogPostComponent implements OnInit {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private sanitizer = inject(DomSanitizer);
+  private seo = inject(SeoService);
 
   // Lucide Icons
   readonly Heart = Heart;
@@ -77,6 +82,7 @@ export class BlogPostComponent implements OnInit {
         this.liked.set(response.post.user_liked);
         this.likeCount.set(response.post.like_count);
         this.loading.set(false);
+        this.applySeo(response.post);
         this.loadRelatedPosts(slug);
       },
       error: (err) => {
@@ -87,6 +93,38 @@ export class BlogPostComponent implements OnInit {
     });
   }
   
+  private applySeo(post: BlogPost): void {
+    const title = post.meta_title || post.title;
+    const description = post.meta_description || post.excerpt || '';
+    const image = post.featured_image;
+    const published = post.published_at ? new Date(post.published_at).toISOString() : undefined;
+    const modified = post.updated_at ? new Date(post.updated_at).toISOString() : published;
+
+    const jsonLd: Record<string, any> = {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.title,
+      url: this.seo.absoluteUrl(`/blog/${post.slug}`),
+      mainEntityOfPage: this.seo.absoluteUrl(`/blog/${post.slug}`)
+    };
+    if (description) jsonLd['description'] = description;
+    if (image) jsonLd['image'] = this.seo.absoluteUrl(image);
+    if (post.author_name) jsonLd['author'] = { '@type': 'Person', name: post.author_name };
+    if (published) jsonLd['datePublished'] = published;
+    if (modified) jsonLd['dateModified'] = modified;
+    if (post.tags?.length) jsonLd['keywords'] = post.tags.join(', ');
+    if (post.category) jsonLd['articleSection'] = post.category;
+
+    this.seo.update({
+      title,
+      description,
+      image,
+      type: 'article',
+      canonicalPath: `/blog/${post.slug}`,
+      jsonLd
+    });
+  }
+
   loadRelatedPosts(slug: string): void {
     this.http.get<any>(`${environment.apiUrl}/blog/related/${slug}`).subscribe({
       next: (response) => {

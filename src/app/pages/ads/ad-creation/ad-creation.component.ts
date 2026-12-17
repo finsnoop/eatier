@@ -1,4 +1,5 @@
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { getAdSpace } from '../../../core/services/ad-spaces';
 import {
   AdBudget,
   AdContent,
@@ -20,7 +21,7 @@ import { CurrencyService, CurrencyInfo, Country } from '../../../core/services/c
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
-import { LucideAngularModule, Edit, Rocket, Image, Video, X, Check, ChevronLeft, ChevronRight } from 'lucide-angular';
+import { LucideAngularModule, Edit, Rocket, Image, Video, X, Check, ChevronLeft, ChevronRight, AlertTriangle, CheckCircle } from 'lucide-angular';
 
 interface StepValidation {
   isValid: boolean;
@@ -63,6 +64,8 @@ export class AdCreationComponent implements OnInit {
   readonly Check = Check;
   readonly ChevronLeft = ChevronLeft;
   readonly ChevronRight = ChevronRight;
+  readonly AlertTriangle = AlertTriangle;
+  readonly CheckCircle = CheckCircle;
 
   // Edit mode signals
   isEditMode = signal(false);
@@ -155,6 +158,12 @@ export class AdCreationComponent implements OnInit {
   uploadedVideos = signal<UploadedMedia[]>([]);
   errorMessage = signal<string | null>(null);
   successMessage = signal<string | null>(null);
+  errorNeedsUpgrade = signal(false);
+
+  // Advertising allowance (from the user's active plan)
+  advertisingCredits = signal<number>(0);
+  planName = signal<string>('');
+  planLoaded = signal(false);
 
   // Computed properties
   // Writable signals for reactive form dependencies
@@ -256,6 +265,7 @@ export class AdCreationComponent implements OnInit {
     this.loadTiersAndPlacements();
     this.loadGeoData(); // Load regions, countries, and cities
     this.loadCurrencies(); // Load available currencies
+    this.loadPlanCredits();
 
     // Check if we're in edit mode
     const adId = this.route.snapshot.paramMap.get('adId');
@@ -264,6 +274,46 @@ export class AdCreationComponent implements OnInit {
       this.editCampaignId.set(adId);
       this.loadCampaignForEdit(adId);
     }
+  }
+
+  /**
+   * Load the user's active plan advertising allowance.
+   */
+  loadPlanCredits(): void {
+    const userId = localStorage.getItem('user_id');
+    if (!userId) return;
+    this.http.get<any>(`${environment.apiUrl}/subscriptions/user/${userId}`).subscribe({
+      next: (res) => {
+        if (res?.subscription) {
+          this.advertisingCredits.set(parseFloat(res.subscription.advertising_credits) || 0);
+          this.planName.set(res.subscription.plan_name || '');
+          this.planLoaded.set(true);
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  /** Reactive allowance check against the current total budget. */
+  hasEnoughAdCredits(): boolean {
+    if (!this.planLoaded()) return true; // don't block before the plan loads
+    const credits = this.advertisingCredits();
+    if (credits <= 0) return false; // plan doesn't include advertising
+    const budget = parseFloat(this.budgetForm.get('totalBudget')?.value) || 0;
+    return budget <= credits;
+  }
+
+  advertisingNotice(): string | null {
+    const credits = this.advertisingCredits();
+    if (!this.planLoaded() || credits <= 0) {
+      return credits > 0 ? null :
+        `Your current plan (${this.planName() || 'Starter'}) does not include advertising. Upsize your plan to run campaigns.`;
+    }
+    const budget = parseFloat(this.budgetForm.get('totalBudget')?.value) || 0;
+    if (budget > credits) {
+      return `Your plan includes R${credits} in advertising credits. Increase your plan to run a R${budget} campaign.`;
+    }
+    return null;
   }
 
   // Load campaign data for editing
@@ -311,20 +361,11 @@ export class AdCreationComponent implements OnInit {
       cities: campaign.targeting?.geographic?.cities || [],
       radius: campaign.targeting?.geographic?.radius || 25,
       ageMin: campaign.targeting?.demographic?.ageRange?.min || 18,
-      ageMax: campaign.targeting?.demographic?.ageRange?.max || 65,
-      gender: campaign.targeting?.demographic?.gender || ['all'],
-      languages: campaign.targeting?.demographic?.languages || ['English'],
-      userTypes: campaign.targeting?.targetAudience || ['food_enthusiast', 'normal_user'],
-      interests: campaign.targeting?.interests || [],
-      keywords: campaign.targeting?.keywords || [],
-      excludedKeywords: campaign.targeting?.excludedKeywords || []
+      ageMax: campaign.targeting?.demographic?.ageRange?.max || 65
     });
 
     // Content
     this.contentForm.patchValue({
-      headline: campaign.content?.text?.headline || '',
-      description: campaign.content?.text?.description || '',
-      subheading: campaign.content?.text?.subheading || '',
       ctaType: campaign.content?.callToAction?.type || 'book_now',
       ctaText: campaign.content?.callToAction?.text || 'Book Now',
       ctaUrl: campaign.content?.callToAction?.url || '',
@@ -359,9 +400,7 @@ export class AdCreationComponent implements OnInit {
     // Budget
     this.budgetForm.patchValue({
       totalBudget: campaign.budget?.totalBudget || 100,
-      dailyBudget: campaign.budget?.dailyBudget || 10,
-      currency: campaign.budget?.currency || 'ZAR',
-      billingCycle: campaign.budget?.billingCycle || 'daily'
+      dailyBudget: campaign.budget?.dailyBudget || 10
     });
 
     // Schedule - use direct properties from transformed campaign
@@ -370,8 +409,7 @@ export class AdCreationComponent implements OnInit {
     this.scheduleForm.patchValue({
       startDate: startDateValue,
       endDate: endDateValue,
-      runContinuously: !campaign.endDate,
-      timezone: 'UTC'
+      runContinuously: !campaign.endDate
     });
 
     // Trigger form change counter to update validation
@@ -415,6 +453,20 @@ export class AdCreationComponent implements OnInit {
   selectPlacement(placement: any): void {
     this.selectedPlacement.set(placement);
     this.tierPlacementForm.patchValue({ placementId: placement.id });
+  }
+
+  /**
+   * Human-readable name of the exact ad space this placement refers to, so a buyer can
+   * tell the two sidebar columns apart. page_location is 'all_pages' for both sidebar
+   * spaces, so it cannot be used to identify them - position can.
+   */
+  placementLabel(placement: any): string {
+    const known = getAdSpace(placement?.position);
+    if (known) return known.label;
+    if (placement?.position) return String(placement.position).replace(/_/g, ' ');
+    // Deliberately not placement.pageLocation: those are internal values ('all_pages',
+    // 'specialists') and printing them on a purchase form misleads the buyer.
+    return 'Site-wide';
   }
 
   // Load geo-targeting data (regions, countries, cities)
@@ -480,6 +532,7 @@ export class AdCreationComponent implements OnInit {
 
   // Load available currencies
   private loadCurrencies(): void {
+    // Currency is fixed to ZAR for the ad budget; no per-ad currency selection needed.
     this.currencyService.getAvailableCurrencies().subscribe({
       next: (currencies) => {
         this.currencies = currencies.map(c => ({
@@ -487,12 +540,6 @@ export class AdCreationComponent implements OnInit {
           label: c.name,
           symbol: c.symbol
         }));
-
-        // Set default currency based on user's location or business country (ZAR)
-        const currentCurrency = this.currencyService.getCurrentCurrency();
-        if (currentCurrency && !this.isEditMode()) {
-          this.budgetForm.patchValue({ currency: currentCurrency.code as Currency });
-        }
       },
       error: (error) => console.error('Error loading currencies:', error)
     });
@@ -507,7 +554,7 @@ export class AdCreationComponent implements OnInit {
   }
 
   private initializeForms(): void {
-    // Basic Info Form
+    // Basic Info: title = ad headline, description = the ad copy
     this.basicInfoForm = this.fb.group({
       title: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]],
       description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(500)]],
@@ -522,27 +569,18 @@ export class AdCreationComponent implements OnInit {
       placementId: ['', Validators.required]
     });
 
-    // Targeting Form
+    // Targeting Form - kept light to avoid overwhelming the user
     this.targetingForm = this.fb.group({
       region: ['', Validators.required], // Will be set to 'southern-africa' after data loads
       countries: [[], this.arrayNotEmpty.bind(this)], // Will be set to South Africa after data loads
       cities: [[]],
       radius: [25, [Validators.min(5), Validators.max(100)]],
       ageMin: [18, [Validators.min(13), Validators.max(100)]],
-      ageMax: [65, [Validators.min(13), Validators.max(100)]],
-      gender: [['all'], Validators.required],
-      languages: [['English'], Validators.required],
-      userTypes: [['food_enthusiast', 'normal_user'], this.arrayNotEmpty.bind(this)],
-      interests: [[]],
-      keywords: [[]],
-      excludedKeywords: [[]]
+      ageMax: [65, [Validators.min(13), Validators.max(100)]]
     });
 
-    // Content Form
+    // Content Form - creative + call to action (no duplicate headline/description)
     this.contentForm = this.fb.group({
-      headline: ['', [Validators.required, Validators.maxLength(100)]],
-      description: ['', [Validators.required, Validators.maxLength(300)]],
-      subheading: ['', Validators.maxLength(150)],
       ctaType: ['book_now', Validators.required],
       ctaText: ['Book Now', Validators.required],
       ctaUrl: [''],
@@ -552,21 +590,17 @@ export class AdCreationComponent implements OnInit {
       videos: [[]]
     });
 
-    // Budget Form - Use detected currency from CurrencyService
-    const detectedCurrency = this.currencyService.getCurrentCurrency();
+    // Budget Form - total + daily (currency fixed to ZAR, no billing cycle needed)
     this.budgetForm = this.fb.group({
       totalBudget: [100, [Validators.required, Validators.min(5)]],
-      dailyBudget: [10, [Validators.required, Validators.min(5)]],
-      currency: [detectedCurrency.code, Validators.required],
-      billingCycle: ['daily', Validators.required]
+      dailyBudget: [10, [Validators.required, Validators.min(5)]]
     });
 
     // Schedule Form
     this.scheduleForm = this.fb.group({
       startDate: [new Date().toISOString().split('T')[0], Validators.required],
       endDate: [''],
-      runContinuously: [false],
-      timezone: ['UTC', Validators.required]
+      runContinuously: [false]
     });
 
     // Set up form watchers
@@ -689,8 +723,20 @@ export class AdCreationComponent implements OnInit {
       } else {
         // Create new campaign
         console.log('Creating new campaign...');
-        campaign = await this.adService.createCampaign(campaignData);
-        console.log('Campaign created successfully:', campaign);
+        const result = await this.adService.createCampaign(campaignData);
+        console.log('Campaign created successfully:', result.campaign);
+
+        // Redirect to Zapper to pay for the ad before activation
+        if (result.paymentRequired && result.payment?.redirectUrl) {
+          this.successMessage.set('Ad created. Redirecting to secure payment to activate your ad...');
+          localStorage.setItem('zapper_session_id', result.payment.sessionId);
+          setTimeout(() => {
+            window.location.href = result.payment!.redirectUrl!;
+          }, 800);
+          return;
+        }
+
+        campaign = result.campaign;
         this.successMessage.set('Campaign created successfully! Redirecting...');
       }
 
@@ -704,7 +750,9 @@ export class AdCreationComponent implements OnInit {
       }, 1500);
     } catch (error: any) {
       console.error('Error saving campaign:', error);
-      this.errorMessage.set(error?.message || `Failed to ${this.isEditMode() ? 'update' : 'create'} campaign. Please try again.`);
+      const message = error?.error?.error || error?.message || `Failed to ${this.isEditMode() ? 'update' : 'create'} campaign. Please try again.`;
+      this.errorMessage.set(message);
+      this.errorNeedsUpgrade.set(/upgrade|advertis|credit|include./i.test(message));
     } finally {
       this.isSubmitting.set(false);
     }
@@ -776,21 +824,20 @@ export class AdCreationComponent implements OnInit {
             min: targeting.ageMin,
             max: targeting.ageMax
           },
-          gender: targeting.gender,
-          languages: targeting.languages,
-          userTypes: targeting.userTypes
+          gender: ['all'],
+          languages: ['English'],
+          userTypes: ['food_enthusiast', 'normal_user']
         },
-        interests: targeting.interests,
-        keywords: targeting.keywords,
-        excludedKeywords: targeting.excludedKeywords
+        interests: [],
+        keywords: [],
+        excludedKeywords: []
       },
       content: {
         images: content.images || [],
         videos: content.videos || [],
         text: {
-          headline: content.headline,
-          description: content.description,
-          subheading: content.subheading
+          headline: basicInfo.title,
+          description: basicInfo.description
         },
         callToAction: {
           type: content.ctaType,
@@ -805,14 +852,14 @@ export class AdCreationComponent implements OnInit {
         dailyBudget: budget.dailyBudget,
         spentAmount: 0,
         remainingAmount: budget.totalBudget,
-        currency: budget.currency,
-        billingCycle: budget.billingCycle,
+        currency: 'ZAR',
+        billingCycle: 'daily',
         minimumSpend: this.selectedAdType()?.minBudget || 5
       },
       schedule: {
         startDate: new Date(schedule.startDate),
         endDate: schedule.endDate ? new Date(schedule.endDate) : undefined,
-        timezone: schedule.timezone,
+        timezone: 'UTC',
         runContinuously: schedule.runContinuously
       }
     };
@@ -954,21 +1001,6 @@ export class AdCreationComponent implements OnInit {
   loadCitiesForSelectedCountries(): void {
     // Cities are already loaded and filtered by the availableCities computed signal
     // This method is here for future enhancements if needed
-  }
-
-  toggleUserType(userType: string): void {
-    const currentTypes = this.targetingForm.get('userTypes')?.value || [];
-    const index = currentTypes.indexOf(userType);
-    if (index === -1) {
-      this.targetingForm.patchValue({ userTypes: [...currentTypes, userType] });
-    } else {
-      this.targetingForm.patchValue({ userTypes: currentTypes.filter((t: string) => t !== userType) });
-    }
-  }
-
-  isUserTypeSelected(userType: string): boolean {
-    const types = this.targetingForm.get('userTypes')?.value || [];
-    return types.includes(userType);
   }
 
   toggleObjective(objective: string): void {

@@ -1,10 +1,10 @@
 import { Ad, AdServingService } from '../../../../core/services/ad-serving.service';
-import { Component, Input, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Megaphone } from 'lucide-angular';
 import { Subscription, interval } from 'rxjs';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 
 @Component({
   selector: 'app-header-ad',
@@ -22,6 +22,7 @@ export class HeaderAdComponent implements OnInit, OnDestroy {
   @Input() animationType: 'carousel' | 'fade' = 'fade'; // fade or carousel
 
   private adService = inject(AdServingService);
+  private platformId = inject(PLATFORM_ID);
   private router = inject(Router);
 
   ads = signal<Ad[]>([]);
@@ -65,6 +66,7 @@ export class HeaderAdComponent implements OnInit, OnDestroy {
   }
 
   private startRotation(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     this.rotationSubscription = interval(this.rotationInterval).subscribe(() => {
       this.nextAd();
     });

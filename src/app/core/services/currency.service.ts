@@ -52,14 +52,17 @@ export class CurrencyService {
   private countriesCache: Country[] | null = null;
 
   constructor() {
-    // Try to load saved currency preference
+    // Restore a saved preference ONLY if it is ZAR. The platform transacts in
+    // Rand (Zapper is ZAR-only for Itiyum), so we always default to ZAR.
     const savedCurrency = this.getSavedCurrency();
-    if (savedCurrency) {
+    if (savedCurrency && savedCurrency.code === 'ZAR') {
       this.currentCurrencySubject.next(savedCurrency);
     } else {
-      // Detect user's location and set currency
-      this.detectUserLocation();
+      this.currentCurrencySubject.next(this.DEFAULT_CURRENCY);
     }
+
+    // Detect location for context, but do NOT switch currency away from ZAR.
+    this.detectUserLocation();
   }
 
   /**
@@ -100,24 +103,16 @@ export class CurrencyService {
   }
 
   /**
-   * Set user location and currency by country code
+   * Set user location and currency by country code.
+   * Only the location is recorded here; the display currency stays ZAR so
+   * the platform consistently shows R / ZAR.
    */
   private setUserLocationByCountryCode(countryCode: string): void {
     this.getCountries().subscribe(countries => {
       const country = countries.find(c => c.code === countryCode);
       if (country) {
         this.userLocationSubject.next(country);
-
-        // Set currency based on user's location
-        const currency: CurrencyInfo = {
-          code: country.currency_code,
-          symbol: country.currency_symbol,
-          name: country.currency_name,
-          countryCode: country.code,
-          countryName: country.name
-        };
-
-        this.setCurrency(currency);
+        // Intentionally do NOT call setCurrency() - currency is locked to ZAR.
       }
     });
   }

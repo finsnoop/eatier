@@ -75,6 +75,17 @@
         </a>
       </li>
       <li>
+        <!--
+          This is the only entry point to the business profile editor (opening hours,
+          address, facilities, media). The route has always existed but was not linked from
+          anywhere in the app, so the page was unreachable and owners had no way to find it.
+        -->
+        <a routerLink="/dashboard/business/profile" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
+          <lucide-icon [img]="Settings" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Business Profile</span>
+        </a>
+      </li>
+      <li>
         <a routerLink="/dashboard/business/digital-card" routerLinkActive="active" class="nav-link" (click)="closeMobileMenu()">
           <lucide-icon [img]="Store" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Digital Card</span>
@@ -113,6 +124,10 @@
     </ul>
 
     <div class="nav-footer">
+      <a routerLink="/dashboard/business/accounts" class="upgrade-btn" (click)="closeMobileMenu()">
+        <lucide-icon [img]="Crown" [size]="20" class="nav-icon"></lucide-icon>
+        <span class="nav-label">Upgrade Plan</span>
+      </a>
       <button type="button" class="logout-btn" (click)="logout()">
         <lucide-icon [img]="LogOut" [size]="20" class="nav-icon"></lucide-icon>
         <span class="nav-label">Logout</span>

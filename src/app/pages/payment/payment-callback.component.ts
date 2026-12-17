@@ -37,7 +37,26 @@ export class PaymentCallbackComponent implements OnInit {
   errorMessage = signal('');
 
   ngOnInit(): void {
-    // Get reference from query params
+    const provider = this.route.snapshot.queryParamMap.get('provider');
+
+    // Zapper Hosted Payment Page flow: poll the session status
+    if (provider === 'zapper') {
+      const sessionId = this.route.snapshot.queryParamMap.get('sessionId') ||
+                        this.route.snapshot.queryParamMap.get('sid') ||
+                        localStorage.getItem('zapper_session_id');
+      const reference = this.route.snapshot.queryParamMap.get('reference') ||
+                        localStorage.getItem('zapper_reference') || '';
+      if (sessionId || reference) {
+        this.verifyZapper(sessionId || '', reference, 0);
+      } else {
+        this.loading.set(false);
+        this.paymentStatus.set('error');
+        this.errorMessage.set('No Zapper session reference found');
+      }
+      return;
+    }
+
+    // Legacy fallback for the retired hosted-page redirect flow
     const reference = this.route.snapshot.queryParamMap.get('reference') ||
                       this.route.snapshot.queryParamMap.get('trxref');
 
@@ -48,6 +67,75 @@ export class PaymentCallbackComponent implements OnInit {
       this.paymentStatus.set('error');
       this.errorMessage.set('No payment reference found');
     }
+  }
+
+  private readonly maxVerifyAttempts = 10;
+
+  /**
+   * Verify a Zapper payment by polling the backend (which finalizes the order server-side).
+   * Retries while the payment is still pending. Success is only shown once the
+   * backend confirms it, and it is never downgraded to a failure afterwards.
+   */
+  private verifyZapper(sessionId: string, reference: string, attempt: number): void {
+    let url = `${environment.apiUrl}/payments/zapper/verify`;
+    if (sessionId) url = `${url}?sessionId=${encodeURIComponent(sessionId)}`;
+    else url = `${url}?reference=${encodeURIComponent(reference)}`;
+
+    this.http.get<{ success: boolean; status: string; paymentReference?: string; userMessage?: string }>(url)
+      .subscribe({
+        next: (response) => {
+          if (response.success) {
+            this.loading.set(false);
+            this.paymentStatus.set('success');
+            this.paymentDetails.set({
+              success: true,
+              status: 'success',
+              reference: response.paymentReference || reference,
+              amount: 0,
+              currency: 'ZAR',
+              customer: { email: '' },
+              paid_at: new Date().toISOString(),
+              channel: 'zapper',
+              metadata: null
+            });
+            return;
+          }
+
+          if (response.status === 'Failed') {
+            this.loading.set(false);
+            this.paymentStatus.set('failed');
+            this.errorMessage.set(response.userMessage || 'Payment not completed. You can retry or contact support.');
+            return;
+          }
+
+          // Pending: keep polling for a while, then leave it as "processing"
+          // rather than showing a failure the payment may not have.
+          if (attempt < this.maxVerifyAttempts) {
+            setTimeout(() => this.verifyZapper(sessionId, reference, attempt + 1), 2000);
+          } else {
+            this.loading.set(false);
+            this.paymentStatus.set('pending');
+            if (reference) {
+              this.paymentDetails.set({
+                success: false,
+                status: 'pending',
+                reference,
+                amount: 0,
+                currency: 'ZAR',
+                customer: { email: '' },
+                paid_at: new Date().toISOString(),
+                channel: 'zapper',
+                metadata: null
+              });
+            }
+          }
+        },
+      error: (error) => {
+        this.loading.set(false);
+        this.paymentStatus.set('error');
+        this.errorMessage.set(error.error?.error || 'Failed to verify Zapper payment. The webhook may still be processing — details will be updated automatically.');
+      }
+    });
   }
 
   verifyPayment(reference: string): void {

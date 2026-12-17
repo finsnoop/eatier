@@ -5,7 +5,7 @@ const { authenticateToken, optionalAuth } = require('../middleware/auth');
 const { notifyBookingConfirmed } = require('../utils/notificationHelper');
 const router = express.Router();
 
-// Get all bookings for a user
+// Get all bookings for a user (unified: restaurant + specialist bookings)
 router.get('/user/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
@@ -36,13 +36,14 @@ router.get('/user/:userId', async (req, res) => {
       console.log('Could not fetch user email:', err.message);
     }
 
-    // Query bookings by user_id OR by email (for guest bookings)
-    let query = `
+    // Query restaurant bookings by user_id OR by email (for guest bookings)
+    let restaurantQuery = `
       SELECT
         b.*,
         bus.business_name,
         bus.phone as business_phone,
-        bus.email as business_email
+        bus.email as business_email,
+        'restaurant' as booking_type
       FROM bookings b
       JOIN businesses bus ON b.business_id = bus.id
       WHERE (b.user_id = $1`;
@@ -51,28 +52,96 @@ router.get('/user/:userId', async (req, res) => {
 
     // Also include guest bookings made with the same email
     if (userEmail) {
-      query += ` OR (b.user_id IS NULL AND LOWER(b.contact_email) = LOWER($${params.length + 1})))`;
+      restaurantQuery += ` OR (b.user_id IS NULL AND LOWER(b.contact_email) = LOWER($${params.length + 1})))`;
       params.push(userEmail);
     } else {
-      query += `)`;
+      restaurantQuery += `)`;
     }
 
     if (status) {
-      query += ` AND b.status = $${params.length + 1}`;
+      restaurantQuery += ` AND b.status = $${params.length + 1}`;
       params.push(status);
     }
 
-    query += ` ORDER BY b.booking_date DESC, b.booking_time DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, offset);
+    restaurantQuery += ` ORDER BY b.booking_date DESC, b.booking_time DESC`;
 
-    const result = await pool.query(query, params);
+    // Query specialist bookings for the same user
+    let specialistQuery = `
+      SELECT
+        sb.id,
+        sb.booking_reference,
+        sb.booking_date,
+        sb.guest_count as party_size,
+        sb.total_price as total_amount,
+        sb.status,
+        sb.event_type,
+        sb.event_city,
+        sb.event_address,
+        sb.special_requests,
+        sb.payment_status,
+        sb.completed_at,
+        sb.cancelled_at,
+        sb.cancellation_reason,
+        sb.has_testimonial,
+        sb.created_at,
+        sb.updated_at,
+        -- Specialist info as business-like fields
+        u.first_name || ' ' || u.last_name as business_name,
+        u.email as business_email,
+        u.phone as business_phone,
+        'specialist' as booking_type,
+        -- Map specialist fields to restaurant-like fields for unified display
+        sb.booking_date as booking_date,
+        '00:00:00' as booking_time,
+        sb.guest_count as party_size,
+        sb.total_price as total_amount,
+        sb.status,
+        sb.special_requests,
+        u.first_name || ' ' || u.last_name as contact_name,
+        u.email as contact_email,
+        u.phone as contact_phone,
+        sb.event_type as occasion,
+        'specialist' as booking_tier,
+        0 as tier_price,
+        sb.booking_reference
+      FROM specialist_bookings sb
+      JOIN users u ON sb.specialist_id = u.id
+      WHERE sb.client_id = $1`;
+
+    const specialistParams = [userId];
+
+    if (status) {
+      specialistQuery += ` AND sb.status = $${specialistParams.length + 1}`;
+      specialistParams.push(status);
+    }
+
+    specialistQuery += ` ORDER BY sb.booking_date DESC`;
+
+    // Execute both queries in parallel
+    const [restaurantResult, specialistResult] = await Promise.all([
+      pool.query(restaurantQuery, params),
+      pool.query(specialistQuery, specialistParams)
+    ]);
+
+    // Combine and sort all bookings by date
+    const allBookings = [
+      ...restaurantResult.rows,
+      ...specialistResult.rows
+    ].sort((a, b) => {
+      const dateA = new Date(a.booking_date);
+      const dateB = new Date(b.booking_date);
+      return dateB - dateA; // Descending order (newest first)
+    });
+
+    // Apply pagination
+    const paginatedBookings = allBookings.slice(offset, offset + parseInt(limit));
 
     res.json({
-      bookings: result.rows,
+      bookings: paginatedBookings,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
-        total: result.rows.length
+        total: allBookings.length
       }
     });
 

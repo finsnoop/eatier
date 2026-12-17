@@ -27,6 +27,7 @@ interface Campaign {
   startDate: string;
   endDate?: string;
   createdAt: string;
+  paymentRequired?: boolean;
 }
 
 interface DashboardStats {
@@ -155,7 +156,8 @@ export class AdManagementComponent implements OnInit {
         clickThroughRate: c.analytics?.clickThroughRate || 0,
         startDate: c.startDate,
         endDate: c.endDate,
-        createdAt: c.createdAt
+        createdAt: c.createdAt,
+        paymentRequired: !!c.paymentRequired
       }));
 
       this.campaigns.set(campaigns);
@@ -205,8 +207,21 @@ export class AdManagementComponent implements OnInit {
     this.router.navigate(['ads', campaign.id, 'edit'], { relativeTo: this.route.parent });
   }
 
-  startCampaign(campaignId: string): void {
-    this.adService.startCampaign(campaignId).then(() => {
+  startCampaign(campaign: Campaign): void {
+    // Paid draft ads must be paid for before they can be activated
+    if (campaign.status === 'draft' && campaign.paymentRequired) {
+      this.adService.initiatePayment(campaign.id).then(payment => {
+        localStorage.setItem('zapper_session_id', payment.sessionId);
+        window.location.href = payment.redirectUrl;
+      }).catch(error => {
+        console.error('Error initiating payment:', error);
+        this.errorMessage.set('Could not start payment. Please try again.');
+        setTimeout(() => this.errorMessage.set(null), 3000);
+      });
+      return;
+    }
+
+    this.adService.startCampaign(campaign.id).then(() => {
       this.successMessage.set('Campaign started successfully');
       this.loadCampaigns();
       setTimeout(() => this.successMessage.set(null), 3000);

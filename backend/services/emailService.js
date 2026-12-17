@@ -42,17 +42,65 @@ const BRAND = {
 };
 
 // Create reusable transporter
+// Supports a plain SMTP provider (SMTP_HOST/USER/PASS) OR SendGrid
+// (SENDGRID_API_KEY). Fails loudly (logged) when neither is configured.
+const MAIL_FROM = process.env.EMAIL_FROM || `"${BRAND.name}" <info@itiyum.com>`;
+
+// Email addresses for different purposes
+const EMAIL_ADDRESSES = {
+  info: process.env.EMAIL_INFO || 'info@itiyum.com',
+  support: process.env.EMAIL_SUPPORT || 'support@itiyum.com',
+  help: process.env.EMAIL_HELP || 'help@itiyum.com',
+  sales: process.env.EMAIL_SALES || 'sales@itiyum.com',
+  marketing: process.env.EMAIL_MARKETING || 'marketing@itiyum.com',
+  it: process.env.EMAIL_IT || 'it@itiyum.com',
+  inquiries: process.env.EMAIL_INQUIRIES || 'inquiries@itiyum.com',
+  clients: process.env.EMAIL_CLIENTS || 'clients@itiyum.com',
+  partnerships: process.env.EMAIL_PARTNERSHIPS || 'partnerships@itiyum.com',
+  noReply: process.env.EMAIL_NO_REPLY || 'no-reply@itiyum.com'
+};
+
+/**
+ * Get the appropriate FROM address based on email type
+ */
+function getFromAddress(type = 'info') {
+  const email = EMAIL_ADDRESSES[type] || EMAIL_ADDRESSES.info;
+  return `"${BRAND.name}" <${email}>`;
+}
+
 const createTransporter = () => {
+  if (!isEmailConfigured()) {
+    console.warn('⚠️  Email is NOT configured. Set SMTP_HOST/SMTP_USER/SMTP_PASS or SENDGRID_API_KEY to enable transactional email.');
+  }
+
+  // SendGrid via SMTP when an API key is present and no custom SMTP host
+  if (process.env.SENDGRID_API_KEY && !process.env.SMTP_HOST) {
+    return nodemailer.createTransport({
+      host: 'smtp.sendgrid.net',
+      port: 465,
+      secure: true,
+      auth: { user: 'apikey', pass: process.env.SENDGRID_API_KEY }
+    });
+  }
+
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: parseInt(process.env.SMTP_PORT) || 587,
-    secure: false,
+    secure: parseInt(process.env.SMTP_PORT) === 465,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     }
   });
 };
+
+/**
+ * Whether any email transport is configured.
+ */
+function isEmailConfigured() {
+  return !!process.env.SENDGRID_API_KEY ||
+    (!!process.env.SMTP_HOST && !!process.env.SMTP_USER && !!process.env.SMTP_PASS);
+}
 
 /**
  * Generate the email header with logo and branding
@@ -354,7 +402,7 @@ async function sendBookingConfirmation(booking, businessName) {
   `;
 
   const mailOptions = {
-    from: `"${BRAND.name}" <${process.env.SMTP_USER}>`,
+    from: getFromAddress('clients'),
     to: booking.contact_email,
     subject: `✅ Booking Confirmed at ${businessName} - ${formattedDate}`,
     html: generateEmailWrapper(emailContent, previewText)
@@ -434,7 +482,7 @@ async function sendWelcomeEmail(user) {
   `;
 
   const mailOptions = {
-    from: `"${BRAND.name}" <${process.env.SMTP_USER}>`,
+    from: getFromAddress('info'),
     to: user.email,
     subject: `🎉 Welcome to ${BRAND.name}, ${user.firstName}!`,
     html: generateEmailWrapper(emailContent, previewText)
@@ -511,7 +559,7 @@ async function sendPaymentConfirmation(payment) {
   `;
 
   const mailOptions = {
-    from: `"${BRAND.name}" <${process.env.SMTP_USER}>`,
+    from: getFromAddress('clients'),
     to: payment.email,
     subject: `💳 Payment Confirmed - R${payment.amount.toFixed(2)}`,
     html: generateEmailWrapper(emailContent, previewText)
@@ -585,7 +633,7 @@ async function sendSubscriptionEmail(subscription) {
   `;
 
   const mailOptions = {
-    from: `"${BRAND.name}" <${process.env.SMTP_USER}>`,
+    from: getFromAddress('clients'),
     to: subscription.email,
     subject: `👑 Welcome to ${subscription.planName} - Subscription Activated`,
     html: generateEmailWrapper(emailContent, previewText)
@@ -601,11 +649,213 @@ async function sendSubscriptionEmail(subscription) {
   }
 }
 
+/**
+ * Send password reset email to users who have requested a password reset
+ */
+async function sendPasswordResetEmail(user, resetLink) {
+  const transporter = createTransporter();
+  const firstName = user.firstName || user.first_name || 'there';
+  const previewText = `Reset your ${BRAND.name} password`;
+
+  const emailContent = `
+    ${generateHeader('Password Reset')}
+
+    <!-- Main Content -->
+    <tr>
+      <td style="padding: 45px 40px;" class="padding-mobile">
+
+        <!-- Icon -->
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto 25px;">
+          <tr>
+            <td style="width: 80px; height: 80px; background: linear-gradient(135deg, ${BRAND.colors.primary} 0%, ${BRAND.colors.accent} 100%); border-radius: 50%; text-align: center; vertical-align: middle;">
+              <span style="font-size: 38px; line-height: 80px;">🔑</span>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Greeting -->
+        <h1 style="margin: 0 0 10px; font-size: 28px; font-weight: 700; color: ${BRAND.colors.secondary}; text-align: center; font-family: 'Georgia', serif;">
+          Reset Your Password
+        </h1>
+        <p style="margin: 0 0 30px; font-size: 16px; color: ${BRAND.colors.textLight}; text-align: center; line-height: 1.6;">
+          Hi <strong style="color: ${BRAND.colors.text};">${firstName}</strong>, we received a request to reset your ${BRAND.name} account password. Click the button below to choose a new one.
+        </p>
+
+        <!-- CTA Button -->
+        ${generateButton('Reset My Password', resetLink)}
+
+        <!-- Safety Note -->
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background: #fffbeb; border-radius: 12px; border-left: 4px solid ${BRAND.colors.warning}; margin-top: 30px;">
+          <tr>
+            <td style="padding: 20px 25px;">
+              <p style="margin: 0 0 8px; font-size: 14px; font-weight: 600; color: ${BRAND.colors.text};">
+                🔒 Security Tips
+              </p>
+              <ul style="margin: 0; padding-left: 20px; color: ${BRAND.colors.textLight}; font-size: 14px; line-height: 1.8;">
+                <li>For your security, this link expires in 24 hours.</li>
+                <li>Your password won't change until you access the link above.</li>
+                <li>If you didn't request this, you can safely ignore this email — nothing will change.</li>
+              </ul>
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+
+    ${generateFooter()}
+  `;
+
+  const mailOptions = {
+    from: getFromAddress('help'),
+    to: user.email,
+    subject: `🔑 Reset your ${BRAND.name} password`,
+    html: generateEmailWrapper(emailContent, previewText)
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log('✅ Password reset email sent:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('❌ Error sending password reset email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Send order confirmation email
+ */
+async function sendOrderConfirmation(order, user, businessName) {
+  const transporter = createTransporter();
+  const previewText = `Your order from ${businessName} is confirmed - ${BRAND.name}`;
+
+  const orderTypeIcon = order.order_type === 'delivery' ? '🚗' : '🏪';
+  const orderTypeText = order.order_type === 'delivery' ? 'Delivery' : 'Pickup';
+
+  const emailContent = `
+    ${generateHeader('Order Confirmed')}
+
+    <!-- Main Content -->
+    <tr>
+      <td style="padding: 45px 40px;" class="padding-mobile">
+
+        <!-- Success Icon -->
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto 25px;">
+          <tr>
+            <td style="width: 70px; height: 70px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 50%; text-align: center; vertical-align: middle;">
+              <span style="font-size: 32px; line-height: 70px;">✓</span>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Greeting -->
+        <h1 style="margin: 0 0 10px; font-size: 28px; font-weight: 700; color: ${BRAND.colors.secondary}; text-align: center; font-family: 'Georgia', serif;">
+          Thank You for Your Order!
+        </h1>
+        <p style="margin: 0 0 30px; font-size: 16px; color: ${BRAND.colors.textLight}; text-align: center; line-height: 1.6;">
+          Hi <strong style="color: ${BRAND.colors.text};">${user.firstName || user.email}</strong>, your order from <strong style="color: ${BRAND.colors.primary};">${businessName}</strong> has been confirmed.
+        </p>
+
+        <!-- Order Details Card -->
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background: linear-gradient(180deg, #fefefe 0%, #f9fafb 100%); border: 1px solid ${BRAND.colors.border}; border-radius: 12px; overflow: hidden; margin-bottom: 30px;">
+
+          <!-- Card Header -->
+          <tr>
+            <td style="padding: 20px; background: ${BRAND.colors.secondary}; text-align: center;">
+              <span style="font-size: 12px; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 1px;">Order Number</span>
+              <p style="margin: 8px 0 0; font-size: 24px; font-weight: 700; color: ${BRAND.colors.primary}; letter-spacing: 2px; font-family: 'Courier New', monospace;">
+                ${order.order_number}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Card Body -->
+          ${generateInfoRow('🍽️ Restaurant', businessName)}
+          ${generateInfoRow(`${orderTypeIcon} Order Type`, orderTypeText)}
+          ${generateInfoRow('💰 Total', `R${parseFloat(order.total_amount).toFixed(2)}`)}
+          ${order.order_type === 'delivery' && order.delivery_address ? generateInfoRow('📍 Delivery Address', JSON.parse(order.delivery_address).addressLine1 + ', ' + JSON.parse(order.delivery_address).city) : ''}
+          ${generateInfoRow('📅 Order Date', new Date(order.created_at).toLocaleDateString('en-ZA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }), true)}
+        </table>
+
+        <!-- Order Items -->
+        ${order.items ? `
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background: #ffffff; border: 1px solid ${BRAND.colors.border}; border-radius: 12px; overflow: hidden; margin-bottom: 30px;">
+          <tr>
+            <td style="padding: 15px 20px; background: ${BRAND.colors.background}; border-bottom: 1px solid ${BRAND.colors.border};">
+              <span style="font-size: 14px; font-weight: 600; color: ${BRAND.colors.text};">Items Ordered</span>
+            </td>
+          </tr>
+          ${JSON.parse(order.items).map((item, index) => `
+            <tr${index < JSON.parse(order.items).length - 1 ? ' style="border-bottom: 1px solid ' + BRAND.colors.border + ';"' : ''}>
+              <td style="padding: 12px 20px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                  <tr>
+                    <td style="font-size: 14px; color: ${BRAND.colors.text};">
+                      <strong>${item.quantity}x</strong> ${item.name}
+                    </td>
+                    <td style="font-size: 14px; color: ${BRAND.colors.text}; text-align: right; font-weight: 600;">
+                      R${parseFloat(item.totalPrice || item.price || 0).toFixed(2)}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          `).join('')}
+        </table>
+        ` : ''}
+
+        <!-- CTA Button -->
+        ${generateButton('Track My Order', `${BRAND.website}/dashboard/user/orders`)}
+
+        <!-- What's Next Section -->
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background: #fffbeb; border-radius: 12px; border-left: 4px solid ${BRAND.colors.warning}; margin-top: 30px;">
+          <tr>
+            <td style="padding: 20px 25px;">
+              <p style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: ${BRAND.colors.text};">
+                💡 What's Next?
+              </p>
+              <ul style="margin: 0; padding-left: 20px; color: ${BRAND.colors.textLight}; font-size: 14px; line-height: 1.8;">
+                ${order.order_type === 'delivery' ? '<li>The restaurant is preparing your order</li><li>You\'ll receive updates on your delivery status</li><li>Estimated delivery time will be provided soon</li>' : '<li>The restaurant is preparing your order</li><li>You\'ll receive a notification when your order is ready for pickup</li><li>Please bring your order number for collection</li>'}
+              </ul>
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+
+    ${generateFooter()}
+  `;
+
+  const mailOptions = {
+    from: getFromAddress('clients'),
+    to: user.email,
+    subject: `✅ Order Confirmed at ${businessName} - ${order.order_number}`,
+    html: generateEmailWrapper(emailContent, previewText)
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log('✅ Order confirmation email sent:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('❌ Error sending order confirmation email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmation,
   sendWelcomeEmail,
   sendPaymentConfirmation,
   sendSubscriptionEmail,
+  sendPasswordResetEmail,
+  sendOrderConfirmation,
+  isEmailConfigured,
+  MAIL_FROM,
+  EMAIL_ADDRESSES,
+  getFromAddress,
   // Export utilities for custom emails
   generateEmailWrapper,
   generateHeader,

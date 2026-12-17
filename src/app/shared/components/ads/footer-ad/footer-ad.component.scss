@@ -236,14 +236,28 @@
 // Responsive
 @media (max-width: 768px) {
   .footer-ad {
-    height: 160px; // Increased mobile height
+    // The band switches to a stacked column on mobile, and the base `height` +
+    // `overflow: hidden` then clipped the CTA button off the bottom, so "Book Now" and
+    // friends were invisible on a phone. Grow to fit the content instead.
+    height: auto;
+    min-height: 150px;
+  }
+
+  .ad-background {
+    // The band is auto-height on mobile, so `height: 100%` from the base rule has no
+    // definite height to resolve against. The CTA and title are white, so if this
+    // collapsed the text would be unreadable.
+    inset: 0;
+    height: auto;
   }
 
   .ad-content {
     flex-direction: column;
     align-items: flex-start;
-    padding: 1.5rem 1.5rem; // Increased vertical padding
-    gap: 1rem;
+    // `height: 100%` from the base rule resolves against an auto-height parent.
+    height: auto;
+    padding: 1.25rem 1.25rem;
+    gap: 0.75rem;
 
     .ad-left {
       .ad-title {
@@ -265,6 +279,7 @@
         justify-content: center;
         padding: 0.5rem 1.2rem;
         font-size: 0.75rem;
+        max-width: 100%;
       }
     }
   }

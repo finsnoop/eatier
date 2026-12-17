@@ -35,7 +35,7 @@
           <span class="stat-label">Restaurants</span>
         </div>
         <div class="stat-item">
-          <span class="stat-value">{{ cuisineTypes.length - 1 }}</span>
+          <span class="stat-value">{{ cuisineTypes().length }}</span>
           <span class="stat-label">Cuisines</span>
         </div>
         <div class="stat-item">
@@ -57,34 +57,79 @@
     <div class="filters-inner">
       <div class="filter-selects">
         <div class="filter-group">
-          <label class="filter-label">Cuisine</label>
+          <label class="filter-label" for="cuisineFilter">Cuisine</label>
           <select
+            id="cuisineFilter"
             [value]="selectedCuisine()"
             (change)="onCuisineChange($any($event.target).value)"
             class="filter-select"
           >
-            @for (cuisine of cuisineTypes; track cuisine) {
-              <option [value]="cuisine === 'All Cuisines' ? '' : cuisine">{{ cuisine }}</option>
+            <option value="">All Cuisines</option>
+            @for (group of cuisineRegions(); track group.region) {
+              <optgroup [label]="group.region">
+                @for (cuisine of group.cuisines; track cuisine.slug) {
+                  <option [value]="cuisine.slug">{{ cuisine.name }}</option>
+                }
+              </optgroup>
             }
           </select>
         </div>
         <div class="filter-group">
-          <label class="filter-label">Price Range</label>
+          <label class="filter-label" for="priceFilter">Price Range</label>
           <select
+            id="priceFilter"
             [value]="selectedPriceRange()"
             (change)="onPriceRangeChange($any($event.target).value)"
             class="filter-select"
           >
-            @for (range of priceRanges; track range.value) {
-              <option [value]="range.value">{{ range.label }}</option>
+            <option value="">All Prices</option>
+            @for (band of priceRanges(); track band.slug) {
+              <!-- One shared label format across the whole site: tier name plus the
+                   ZAR range. This used to emit "Budget ($)" style options while the
+                   cards rendered "RR". -->
+              <option [value]="band.slug">{{ priceBandLabel(band) }}</option>
             }
           </select>
         </div>
-        @if (searchQuery() || selectedCuisine() || selectedPriceRange()) {
+        <div class="filter-group">
+          <label class="filter-label" for="typeFilter">Type</label>
+          <select
+            id="typeFilter"
+            [value]="selectedBusinessType()"
+            (change)="onBusinessTypeChange($any($event.target).value)"
+            class="filter-select"
+          >
+            <option value="">All Types</option>
+            @for (type of businessTypeOptions(); track type.slug) {
+              <option [value]="type.slug">{{ type.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="countryFilter">Country</label>
+          <select
+            id="countryFilter"
+            [value]="selectedCountry()"
+            (change)="onCountryChange($any($event.target).value)"
+            class="filter-select"
+          >
+            <option value="">All Countries</option>
+            @for (country of countryOptions(); track country.code) {
+              <option [value]="country.code">{{ country.name }} ({{ country.businessCount }})</option>
+            }
+          </select>
+        </div>
+        @if (searchQuery() || selectedCuisine() || selectedPriceRange() || selectedBusinessType() || selectedCountry()) {
           <button type="button" class="clear-btn" (click)="clearAllFilters()">Clear Filters</button>
         }
       </div>
-      <span class="results-count">{{ filteredRestaurants().length }} restaurants found</span>
+      <span class="results-count">
+        @if (loading()) {
+          Searching&hellip;
+        } @else {
+          {{ total() }} {{ total() === 1 ? 'restaurant' : 'restaurants' }} found
+        }
+      </span>
     </div>
   </section>
 
@@ -125,7 +170,9 @@
 
             <div class="card-meta">
               <span class="card-tag cuisine">{{ restaurant.cuisine }}</span>
-              <span class="card-tag price">{{ restaurant.priceRange }}</span>
+              @if (priceLabel(restaurant.priceRange); as label) {
+                <span class="card-tag price" [title]="'Price tier: ' + label">{{ label }}</span>
+              }
             </div>
 
             @if (restaurant.address && restaurant.address !== 'Address not provided') {

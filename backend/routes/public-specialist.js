@@ -8,9 +8,134 @@ const router = express.Router();
  */
 router.get('/', async (req, res) => {
   try {
-    const { specialty, country, minRating, minPrice, maxPrice, cuisine, limit = 20, offset = 0 } = req.query;
+    const {
+      specialty,
+      country,
+      minRating,
+      minPrice,
+      maxPrice,
+      priceRange,
+      cuisine,
+      search,
+      limit = 20,
+      offset = 0
+    } = req.query;
 
-    let query = `
+    // Filters live in a WHERE clause that is shared by the data query and the count
+    // query. The count used to be an unrelated query with no filters at all, so
+    // `total` always reported the size of the whole table and pagination never
+    // advanced past page 1.
+    const where = [
+      `LOWER(r.name) = LOWER('Specialist')`,
+      `u.account_status = 'active'`
+    ];
+    const params = [];
+    const add = (sql, value) => {
+      params.push(value);
+      // replaceAll, not replace: some filters reuse the same placeholder more than once
+      // (e.g. matching a cuisine token in either snake_case or spaced form) and they
+      // must all bind to the single parameter that was pushed.
+      where.push(sql.replaceAll('$?', `$${params.length}`));
+    };
+
+    if (specialty) {
+      // The dropdown sends tokens ('private_chef'); older rows may hold the label
+      // ('Private Chef'), so match either form.
+      add(
+        `(LOWER(ss.service_type) = LOWER($?) OR REPLACE(LOWER(COALESCE(ss.service_type,'')), ' ', '_') = LOWER($?))`,
+        specialty
+      );
+    }
+
+    if (country) {
+      add(`u.country ILIKE $?`, country);
+    }
+
+    if (cuisine) {
+      // specialist_dishes holds dish names, not cuisines, and is JSONB - the previous
+      // `unnest(u.specialty_dishes)` raised "function unnest(jsonb) does not exist" and
+      // 500'd the endpoint. Cuisines now live on specialist_profiles.cuisines and
+      // specialist_services.cuisines (migration 049), both TEXT[].
+      const cuisineMatch = c => `(REPLACE(LOWER(c), ' ', '_') = LOWER($?) OR REPLACE(LOWER(c), '_', ' ') = LOWER($?))`;
+      add(
+        `(EXISTS (SELECT 1 FROM unnest(COALESCE(spp.cuisines, '{}'::text[])) AS c WHERE ${cuisineMatch('c')})
+          OR EXISTS (SELECT 1 FROM unnest(COALESCE(ss.cuisines, '{}'::text[])) AS c WHERE ${cuisineMatch('c')}))`,
+        cuisine
+      );
+    }
+
+    if (search) {
+      const term = `%${search}%`;
+      add(
+        `(u.first_name ILIKE $? OR u.last_name ILIKE $? OR u.bio ILIKE $?
+          OR ss.service_name ILIKE $? OR ss.service_type ILIKE $?
+          OR EXISTS (SELECT 1 FROM unnest(COALESCE(spp.cuisines, '{}'::text[])) AS c WHERE c ILIKE $?))`,
+        term
+      );
+    }
+
+    // Rating and price are aggregates, so they belong in HAVING.
+    // Price bands are matched against the specialist's ENTRY price (MIN(base_price)),
+    // which is the number a customer actually sees as "from R X". The old logic used
+    // MAX for the lower bound and MIN for the upper bound, so "Under R1,000" matched
+    // any specialist who happened to offer one cheap service.
+    const having = [];
+    if (minRating) {
+      params.push(parseFloat(minRating));
+      having.push(`COALESCE(AVG(sr.rating), 0) >= $${params.length}`);
+    }
+
+    // Preferred: filter by band slug, with the thresholds resolved from
+    // price_range_bands (scope 'specialist') in the database. The client no
+    // longer decides what R1,000 means, so the specialist list and the restaurant
+    // list are driven by the same catalog instead of two hand-written arrays that
+    // had already drifted apart.
+    let bandMin = minPrice ? parseFloat(minPrice) : null;
+    let bandMax = maxPrice ? parseFloat(maxPrice) : null;
+    let resolvedBand = null;
+
+    if (priceRange) {
+      const bandResult = await pool.query(
+        `SELECT slug, min_amount, max_amount
+           FROM price_range_bands
+          WHERE slug = $1 AND scope = 'specialist' AND is_active = true`,
+        [String(priceRange).toLowerCase()]
+      );
+      if (bandResult.rows.length) {
+        resolvedBand = bandResult.rows[0].slug;
+        bandMin = parseFloat(bandResult.rows[0].min_amount);
+        bandMax = bandResult.rows[0].max_amount === null
+          ? null
+          : parseFloat(bandResult.rows[0].max_amount);
+      }
+    }
+
+    if (bandMin !== null && bandMin > 0) {
+      params.push(bandMin);
+      having.push(`MIN(ss.base_price) >= $${params.length}`);
+    }
+    if (bandMax !== null && bandMax > 0) {
+      params.push(bandMax);
+      having.push(`MIN(ss.base_price) < $${params.length}`);
+    }
+
+    const baseSelect = `
+      FROM users u
+      JOIN user_roles ur ON u.id = ur.user_id
+      JOIN roles r ON ur.role_id = r.id
+      LEFT JOIN specialist_profiles spp ON spp.user_id = u.id
+      LEFT JOIN specialist_services ss ON u.id = ss.specialist_id AND ss.is_active = true
+      LEFT JOIN specialist_reviews sr ON u.id = sr.specialist_id AND sr.status = 'published'
+      LEFT JOIN specialist_bookings sb ON u.id = sb.specialist_id
+      WHERE ${where.join(' AND ')}
+    `;
+
+    const groupBy = `
+      GROUP BY u.id, u.first_name, u.last_name, u.profile_photo, u.bio, u.country,
+               u.specialty_dishes, u.created_at, spp.cuisines
+    `;
+
+    const query = `
       SELECT
         u.id,
         u.first_name,
@@ -19,6 +144,7 @@ router.get('/', async (req, res) => {
         u.bio,
         u.country,
         u.specialty_dishes,
+        spp.cuisines,
         u.created_at,
         COALESCE(AVG(sr.rating), 0) as average_rating,
         COUNT(DISTINCT sr.id) as review_count,
@@ -28,83 +154,24 @@ router.get('/', async (req, res) => {
         ARRAY_AGG(DISTINCT ss.service_type) FILTER (WHERE ss.service_type IS NOT NULL) as specialties,
         COALESCE(MIN(ss.base_price), 0) as min_price,
         COALESCE(MAX(ss.base_price), 0) as max_price
-      FROM users u
-      JOIN user_roles ur ON u.id = ur.user_id
-      JOIN roles r ON ur.role_id = r.id
-      LEFT JOIN specialist_services ss ON u.id = ss.specialist_id AND ss.is_active = true
-      LEFT JOIN specialist_reviews sr ON u.id = sr.specialist_id AND sr.status = 'published'
-      LEFT JOIN specialist_bookings sb ON u.id = sb.specialist_id
-      WHERE LOWER(r.name) = LOWER('Specialist')
-        AND u.account_status = 'active'
-    `;
-
-    const params = [];
-    let paramIndex = 1;
-
-    if (specialty) {
-      query += ` AND ss.service_type ILIKE $${paramIndex}`;
-      params.push(`%${specialty}%`);
-      paramIndex++;
-    }
-
-    if (country) {
-      query += ` AND u.country ILIKE $${paramIndex}`;
-      params.push(`%${country}%`);
-      paramIndex++;
-    }
-
-    if (cuisine) {
-      // Filter by specialty_dishes array (case-insensitive) or service_type
-      query += ` AND (EXISTS(SELECT 1 FROM unnest(u.specialty_dishes) AS dish WHERE dish ILIKE $${paramIndex}) OR ss.service_type ILIKE $${paramIndex})`;
-      params.push(`%${cuisine}%`);
-      paramIndex++;
-    }
-
-    query += `
-      GROUP BY u.id, u.first_name, u.last_name, u.profile_photo, u.bio, u.country, u.specialty_dishes, u.created_at
-    `;
-
-    // Add HAVING clause for rating and price filters
-    const havingClauses = [];
-    if (minRating) {
-      havingClauses.push(`COALESCE(AVG(sr.rating), 0) >= $${paramIndex}`);
-      params.push(parseFloat(minRating));
-      paramIndex++;
-    }
-    if (minPrice) {
-      // Filter specialists whose highest-priced service is at or above this minimum
-      havingClauses.push(`COALESCE(MAX(ss.base_price), 0) >= $${paramIndex}`);
-      params.push(parseFloat(minPrice));
-      paramIndex++;
-    }
-    if (maxPrice) {
-      // Filter specialists who offer at least one service at or below this price
-      havingClauses.push(`COALESCE(MIN(ss.base_price), 0) <= $${paramIndex}`);
-      params.push(parseFloat(maxPrice));
-      paramIndex++;
-    }
-
-    if (havingClauses.length > 0) {
-      query += ` HAVING ${havingClauses.join(' AND ')}`;
-    }
-
-    query += `
+      ${baseSelect}
+      ${groupBy}
+      ${having.length ? `HAVING ${having.join(' AND ')}` : ''}
       ORDER BY average_rating DESC, completed_bookings DESC
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
-    params.push(parseInt(limit), parseInt(offset));
+    const queryParams = [...params, parseInt(limit), parseInt(offset)];
 
-    const result = await pool.query(query, params);
+    const result = await pool.query(query, queryParams);
 
-    // Get total count for pagination
-    const countQuery = `
-      SELECT COUNT(DISTINCT u.id) as total
-      FROM users u
-      JOIN user_roles ur ON u.id = ur.user_id
-      JOIN roles r ON ur.role_id = r.id
-      WHERE LOWER(r.name) = LOWER('Specialist') AND u.account_status = 'active'
-    `;
-    const countResult = await pool.query(countQuery);
+    // Count the same filtered set rather than a separate, unfiltered query.
+    const countQuery = `SELECT COUNT(*)::int AS total FROM (
+      SELECT u.id
+      ${baseSelect}
+      ${groupBy}
+      ${having.length ? `HAVING ${having.join(' AND ')}` : ''}
+    ) filtered`;
+    const countResult = await pool.query(countQuery, params);
 
     res.json({
       specialists: result.rows.map(row => ({
@@ -122,12 +189,17 @@ router.get('/', async (req, res) => {
         specialties: [...new Set(row.specialties?.filter(Boolean) || [])],
         minPrice: parseFloat(row.min_price) || 0,
         maxPrice: parseFloat(row.max_price) || 0,
-        cuisines: row.specialty_dishes || [],
+        // Prefer the curated cuisine list; fall back to the dish names the profile was
+        // seeded with so existing specialists are not left blank.
+        cuisines: row.cuisines?.filter(Boolean) || [],
         location: row.country ? { country: row.country } : null
       })),
       total: parseInt(countResult.rows[0].total),
       limit: parseInt(limit),
-      offset: parseInt(offset)
+      offset: parseInt(offset),
+      // Echo the band actually applied, resolved from price_range_bands, so the
+      // client can label the filter without duplicating the thresholds.
+      appliedPriceRange: resolvedBand
     });
   } catch (error) {
     console.error('Error fetching specialists:', error);

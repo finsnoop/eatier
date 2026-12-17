@@ -79,6 +79,36 @@ try {
       process.exit(-1);
     }
   });
+
+  // Health check function
+  pool.healthCheck = async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('SELECT 1');
+      return { healthy: true, timestamp: new Date().toISOString() };
+    } catch (error) {
+      return { healthy: false, error: error.message, timestamp: new Date().toISOString() };
+    } finally {
+      client.release();
+    }
+  };
+
+  // Validate connection before use
+  pool.validateConnection = async () => {
+    try {
+      const health = await pool.healthCheck();
+      if (!health.healthy) {
+        console.warn('⚠️  Database connection unhealthy, attempting reconnection...');
+        // Force pool to create new connections
+        await pool.end();
+        pool = new Pool(connectionConfig);
+      }
+      return health.healthy;
+    } catch (error) {
+      console.error('❌ Connection validation failed:', error.message);
+      return false;
+    }
+  };
 } catch (err) {
   console.error('❌ Failed to create database pool:', err.message);
   // Create a dummy pool that will throw on use

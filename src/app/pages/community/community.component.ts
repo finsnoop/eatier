@@ -1,10 +1,10 @@
 import { CommunityService, FeaturedChef, CommunityPost as ServiceCommunityPost, TrendingTopic } from '../../core/services/community.service';
-import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, PenSquare, Heart, MessageCircle, Share2, Star, BarChart3, TrendingUp, Tag, Trash2, Clock, Home, Flame, ChefHat, Check, FileText, Camera, Lightbulb, Lock } from 'lucide-angular';
 
 import { AuthService } from '../../core/services/auth.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { InlineAdComponent } from '../../shared/components/ads/inline-ad/inline-ad.component';
 import { RouterModule } from '@angular/router';
 
@@ -71,6 +71,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private communityService = inject(CommunityService);
   private authService = inject(AuthService);
+  private platformId = inject(PLATFORM_ID);
 
   // Auth state
   currentUser = this.authService.currentUser;
@@ -139,6 +140,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   }
 
   startCarousel(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     this.carouselInterval = setInterval(() => {
       this.nextSlide();
     }, 5000);

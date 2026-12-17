@@ -2,8 +2,9 @@ import { BehaviorSubject, Observable, interval, of } from 'rxjs';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, tap } from 'rxjs/operators';
 
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { isKnownAdSpace, resolveAdSpacePosition } from './ad-spaces';
 
 export interface Ad {
   id: string;
@@ -30,6 +31,11 @@ export interface Ad {
   tier_name?: string;
   tier_priority?: number;
   rotation_speed_seconds?: number;
+  /** Cadence and size of the ad space this ad was sold for, taken from ad_placements. */
+  placement_rotation_interval_ms?: number;
+  placement_width?: number;
+  placement_height?: number;
+  placement_position?: string;
 }
 
 export interface AdPlacement {
@@ -96,37 +102,40 @@ export class AdServingService {
    * Fetch ads from the backend with placement filter
    */
   private fetchAds(placement: string, limit: number): void {
-    // Map frontend placement names to backend placement names
-    // Database uses naming convention: {position}_{tier} (e.g., 'sidebar_basic', 'homepage_banner_premium')
-    // Backend uses LIKE query with % suffix, so we send the position prefix
-    const placementMap: Record<string, string> = {
-      'sidebar_ad': 'sidebar',
-      'sidebar_left': 'sidebar',
-      'sidebar_right': 'sidebar',
-      'homepage_banner': 'homepage_banner',
-      'header_banner': 'header_banner',
-      'footer_banner': 'footer_banner',
-      'inline_content': 'inline_content',
-      'community_feed': 'community_feed',
-      'restaurant_list': 'restaurant_list',
-      'restaurant_list_banner': 'restaurant_list',
-      'specialist_list': 'specialist_list',
-      'specialist_list_banner': 'specialist_list',
-      'blog_list': 'blog_list',
-      'blog_list_banner': 'blog_list',
-      'grow_page': 'grow_page',
-      'grow_page_banner': 'grow_page'
-    };
+    // Placement keys are resolved through the canonical ad-space registry rather than
+    // a map local to this file, so the key a component requests, the key the campaign
+    // form sells, and the ad_placements row the API filters on cannot drift apart.
+    //
+    // The sidebar columns are NOT aliases of one another: sidebar_left and
+    // sidebar_right are separately sold spaces with different price, size and rotation.
+    if (!isKnownAdSpace(placement)) {
+      console.warn(
+        `[ads] Placement "${placement}" is not in the ad-space registry. It will be ` +
+        'requested as-is and will only match an ad_placements row sharing that name. ' +
+        'Add it to src/app/core/services/ad-spaces.ts.'
+      );
+    }
 
-    const backendPlacement = placementMap[placement] || placement;
+    const backendPlacement = resolveAdSpacePosition(placement);
 
     this.http.get<{ ads: any[]; count: number }>(
       `${this.apiUrl}/placements/${backendPlacement}?limit=${limit}`
     ).pipe(
       map(response => this.transformAds(response.ads || [], placement)),
-      catchError(error => {
-        console.error(`Error fetching ads for placement ${placement}:`, error);
-        return [];
+      catchError((error: HttpErrorResponse) => {
+        if (error?.status === 400) {
+          // The API refused to guess which ad space this was. Showing an empty slot is
+          // the correct outcome: serving an advert bought for a different space would be
+          // worse than showing nothing, because the buyer would be charged for it.
+          console.error(
+            `[ads] Placement "${placement}" was rejected as an unknown ad space. It is ` +
+            'missing from backend/services/adSpaceRegistry.js - add it there and in ' +
+            'src/app/core/services/ad-spaces.ts, then run `npm run verify:ad-spaces`.'
+          );
+        } else {
+          console.error(`[ads] Error fetching ads for placement "${placement}":`, error);
+        }
+        return of([]);
       })
     ).subscribe(ads => {
       this.adsCache.get(placement)?.next(ads);
@@ -161,7 +170,11 @@ export class AdServingService {
       website: ad.business_website || ad.cta_url,
       tier_name: ad.tier_name,
       tier_priority: ad.tier_priority,
-      rotation_speed_seconds: ad.rotation_speed_seconds
+      rotation_speed_seconds: ad.rotation_speed_seconds,
+      placement_rotation_interval_ms: ad.placement_rotation_interval_ms,
+      placement_width: ad.placement_width,
+      placement_height: ad.placement_height,
+      placement_position: ad.position
     }));
   }
 

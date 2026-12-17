@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
+const { setBusinessCuisines } = require('../utils/businessCuisines');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
 
 // Apply authentication to all routes
@@ -112,7 +113,8 @@ router.put('/my-business', async (req, res) => {
       website,
       opensAt,
       closesAt,
-      facilities
+        facilities,
+        cuisines
     } = req.body;
 
     // Verify business ownership
@@ -125,6 +127,22 @@ router.put('/my-business', async (req, res) => {
     }
 
     const businessId = ownerCheck.rows[0].id;
+
+  // Cuisines are written to the relational catalog introduced in migration 050.
+  // Before this, nothing in the codebase ever wrote cuisine_types, which is why
+  // the /restaurants cuisine filter matched nothing. Only applied when the client
+  // actually sends the field, so a partial update cannot wipe existing cuisines.
+  let savedCuisines = null;
+  if (cuisines !== undefined) {
+    try {
+      const written = await setBusinessCuisines(pool, businessId, cuisines, {
+        primarySlug: Array.isArray(cuisines) ? cuisines[0] : cuisines
+      });
+      savedCuisines = written.slugs;
+    } catch (cuisineError) {
+      console.error('Error saving business cuisines:', cuisineError.message);
+    }
+  }
 
     // Convert facilities array to JSON if it exists
     const facilitiesJson = facilities ? JSON.stringify(facilities) : null;
@@ -165,7 +183,7 @@ router.put('/my-business', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating business:', error);
-    res.status(500).json({ error: 'Failed to update business' });
+    res.status(500).json({ error: 'Failed to update business', details: error.message });
   }
 });
 
@@ -258,7 +276,7 @@ router.put('/hours', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating business hours:', error);
-    res.status(500).json({ error: 'Failed to update business hours' });
+    res.status(500).json({ error: 'Failed to update business hours', details: error.message });
   }
 });
 
@@ -343,10 +361,10 @@ router.post('/photos', async (req, res) => {
 
     // Insert photo
     const result = await pool.query(`
-      INSERT INTO business_photos (business_id, photo_url, caption, photo_type, is_primary, display_order)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO business_photos (business_id, tenant_id, photo_url, caption, photo_type, is_primary, display_order)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING *
-    `, [businessId, photo_url, caption, photo_type || 'general', is_primary || false, displayOrder]);
+    `, [businessId, tenantId, photo_url, caption, photo_type || 'general', is_primary || false, displayOrder]);
 
     res.status(201).json({
       message: 'Photo added successfully',
@@ -517,7 +535,7 @@ router.put('/menu/:id', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating menu item:', error);
-    res.status(500).json({ error: 'Failed to update menu item' });
+    res.status(500).json({ error: 'Failed to update menu item', details: error.message });
   }
 });
 
@@ -590,7 +608,7 @@ router.patch('/menu/:id/availability', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating menu item availability:', error);
-    res.status(500).json({ error: 'Failed to update menu item availability' });
+    res.status(500).json({ error: 'Failed to update menu item availability', details: error.message });
   }
 });
 
@@ -835,7 +853,7 @@ router.put('/digital-card-customization', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating digital card customization:', error);
-    res.status(500).json({ error: 'Failed to update customization settings' });
+    res.status(500).json({ error: 'Failed to update customization settings', details: error.message });
   }
 });
 
@@ -1280,7 +1298,7 @@ router.put('/notification-settings', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating notification settings:', error);
-    res.status(500).json({ error: 'Failed to update notification settings' });
+    res.status(500).json({ error: 'Failed to update notification settings', details: error.message });
   } finally {
     client.release();
   }

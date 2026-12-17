@@ -5,6 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Heart, UtensilsCrossed, Eye, Calendar, FileText, Edit, Trash2, SlidersHorizontal, Search, X, Folder, Plus, LayoutGrid, List, Star } from 'lucide-angular';
 import { FavoritesService, FavoriteItem, FavoritesStats, FavoriteCollection, Restaurant } from '../../../services/favorites.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { CatalogService, CatalogCuisine } from '../../../core/services/catalog.service';
+import { catchError, of } from 'rxjs';
 
 interface ViewMode {
   type: 'grid' | 'list';
@@ -35,6 +37,7 @@ interface FilterOptions {
 export class UserFavoritesComponent implements OnInit {
   private favoritesService = inject(FavoritesService);
   private authService = inject(AuthService);
+  private catalogService = inject(CatalogService);
 
   currentUser = this.authService.currentUser;
 
@@ -93,17 +96,24 @@ export class UserFavoritesComponent implements OnInit {
     { value: 'distance', label: 'Nearest' }
   ];
 
-  cuisineOptions = [
-    'All Cuisines', 'Italian', 'Japanese', 'American', 'Mexican', 'Chinese',
-    'French', 'Indian', 'Thai', 'Mediterranean', 'Korean'
-  ];
+  // Load cuisines from catalog service to match public filter options
+  cuisineOptions = signal<string[]>(['All Cuisines']);
+
+  private loadCuisines(): void {
+    this.catalogService.getCuisines()
+      .pipe(catchError(() => of([] as CatalogCuisine[])))
+      .subscribe(cuisines => {
+        const cuisineNames = cuisines.map(c => c.name);
+        this.cuisineOptions.set(['All Cuisines', ...cuisineNames]);
+      });
+  }
 
   priceRangeOptions = [
     { value: 'all', label: 'All Price Ranges' },
     { value: 'budget', label: '$ Budget' },
     { value: 'moderate', label: '$$ Moderate' },
-    { value: 'expensive', label: '$$$ Expensive' },
-    { value: 'fine_dining', label: '$$$$ Fine Dining' }
+    { value: 'premium', label: '$$$ Premium' },
+    { value: 'luxury', label: '$$$$ Luxury' }
   ];
 
   // Computed properties
@@ -182,6 +192,7 @@ export class UserFavoritesComponent implements OnInit {
     // Initialize favorites service for authenticated user
     this.favoritesService.initializeFavorites();
 
+    this.loadCuisines();
     this.loadFavorites();
     this.loadCollections();
     this.loadStats();

@@ -4,10 +4,13 @@ const axios = require('axios');
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || 'YOUR_API_KEY_HERE';
 
 // Delivery fee configuration
-const BASE_DELIVERY_FEE = 2000; // 2000 ZAR base fee
-const PRICE_PER_KM = 500; // 500 ZAR per kilometer
-const MIN_DELIVERY_FEE = 2000; // Minimum delivery fee
-const MAX_DELIVERY_FEE = 15000; // Maximum delivery fee
+  const BASE_DELIVERY_FEE = 25;   // R25 base fee
+  const PRICE_PER_KM = 8;         // R8 per kilometre
+  const MIN_DELIVERY_FEE = 25;    // R25 minimum
+  const MAX_DELIVERY_FEE = 150;   // R150 maximum
+
+  // Itiyum is a South African platform; default to the country it operates in.
+  const DEFAULT_COUNTRY = 'South Africa';
 
 // Rate limiting to stay within free tier (40,000 requests/month)
 const DAILY_REQUEST_LIMIT = 1300; // ~40,000/month ÷ 30 days
@@ -58,7 +61,7 @@ async function calculateDeliveryFee(origin, destination) {
       console.warn('⚠️  Google Maps API key not configured. Using default delivery fee.');
       return {
         distanceKm: 5, // Default 5km
-        deliveryFee: BASE_DELIVERY_FEE + (5 * PRICE_PER_KM), // 2000 + 2500 = 4500 UGX
+        deliveryFee: BASE_DELIVERY_FEE + (5 * PRICE_PER_KM), // 25 + 40 = 65 ZAR
         duration: '20-30 mins',
         error: 'API key not configured'
       };
@@ -125,11 +128,11 @@ async function calculateDeliveryFee(origin, destination) {
     deliveryFee = Math.max(MIN_DELIVERY_FEE, deliveryFee);
     deliveryFee = Math.min(MAX_DELIVERY_FEE, deliveryFee);
 
-    // Round to nearest 100 UGX
-    deliveryFee = Math.round(deliveryFee / 100) * 100;
+    // Round to the nearest R1
+    deliveryFee = Math.round(deliveryFee);
 
-    console.log(`💰 Calculated delivery fee: ${deliveryFee} UGX`);
-    console.log(`   Formula: ${BASE_DELIVERY_FEE} (base) + (${distanceKm} km × ${PRICE_PER_KM} UGX/km)`);
+    console.log(`💰 Calculated delivery fee: R${deliveryFee}`);
+    console.log(`   Formula: R${BASE_DELIVERY_FEE} (base) + (${distanceKm} km × R${PRICE_PER_KM}/km)`);
 
     return {
       distanceKm: parseFloat(distanceKm),
@@ -169,13 +172,13 @@ function formatAddress(address) {
       address.city,
       address.state,
       address.postalCode,
-      address.country || 'Uganda'
+      address.country || DEFAULT_COUNTRY
     ].filter(Boolean);
 
     return parts.join(', ');
   }
 
-  return 'Uganda'; // Fallback
+  return DEFAULT_COUNTRY; // Fallback
 }
 
 module.exports = {

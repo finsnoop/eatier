@@ -1,6 +1,6 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { PublicStatsService } from '../../core/services/public-stats.service';
 import { AdServingService, Ad } from '../../core/services/ad-serving.service';
 import { RouterModule } from '@angular/router';
@@ -37,6 +37,7 @@ interface CarouselSlide {
 export class AboutComponent implements OnInit, OnDestroy {
   private publicStatsService = inject(PublicStatsService);
   private adServing = inject(AdServingService);
+  private platformId = inject(PLATFORM_ID);
 
   currentSlide = signal<number>(0);
   private carouselInterval: any;
@@ -75,7 +76,8 @@ export class AboutComponent implements OnInit, OnDestroy {
     { value: '0', label: 'Specialists' }
   ]);
 
-  carouselSlides: CarouselSlide[] = [
+  // Original editorial slides, kept so ads can be re-interleaved without duplication
+  private readonly contentSlides: CarouselSlide[] = [
     {
       image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
       label: 'For Restaurants',
@@ -120,10 +122,16 @@ export class AboutComponent implements OnInit, OnDestroy {
     }
   ];
 
+  // Slides rendered by the carousel: editorial content plus client adverts
+  carouselSlides: CarouselSlide[] = [...this.contentSlides];
+
+  // Adverts keyed by placement so the carousel can be rebuilt when any fetch resolves
+  private adsByPlacement = new Map<string, Ad[]>();
+
   ngOnInit(): void {
     this.startCarousel();
     this.loadStatistics();
-    this.loadHomepageAds();
+    this.loadCarouselAds();
   }
 
   /**
@@ -147,40 +155,83 @@ export class AboutComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Load homepage ads and merge them into carousel slides
+   * Load client adverts and merge them into the carousel slides.
+   *
+   * `header_banner` serves every homepage top-of-page banner (basic through to
+   * the R75/day Featured tier), so an advertiser's own creative is shown no
+   * matter which header tier they booked. `homepage_banner` covers the hero
+   * banner. An ad's own image is used, falling back to the default only when the
+   * advertiser supplied no creative.
    */
-  loadHomepageAds(): void {
-    this.adServing.getAdsByPlacement('homepage_banner', 4).subscribe(ads => {
-      if (!ads.length) return;
+  loadCarouselAds(): void {
+    const placements = ['header_banner', 'homepage_banner'];
 
-      const contentSlides: CarouselSlide[] = [...this.carouselSlides];
-      const adSlides: CarouselSlide[] = ads.map(ad => ({
-        image: ad.image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
-        label: ad.advertiser_name || 'Sponsored',
-        title: ad.headline || ad.title,
-        subtitle: ad.body_text || ad.description || '',
-        overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.4) 50%, rgba(0,0,0,0.6) 100%)',
-        isAd: true,
-        ad
-      }));
-
-      // Interleave: 2 content slides, 1 ad, repeat
-      const mixed: CarouselSlide[] = [];
-      let ci = 0, ai = 0;
-      let contentSinceAd = 0;
-      while (ci < contentSlides.length || ai < adSlides.length) {
-        if (ai < adSlides.length && (ci >= contentSlides.length || contentSinceAd >= 2)) {
-          mixed.push(adSlides[ai++]);
-          contentSinceAd = 0;
-        } else if (ci < contentSlides.length) {
-          mixed.push(contentSlides[ci++]);
-          contentSinceAd++;
-        } else {
-          break;
-        }
-      }
-      this.carouselSlides = mixed;
+    placements.forEach(placement => {
+      this.adServing.getAdsByPlacement(placement, 4).subscribe(ads => {
+        this.adsByPlacement.set(placement, ads);
+        this.rebuildCarousel();
+      });
     });
+  }
+
+  /**
+   * Rebuild the carousel from the editorial content plus every loaded advert.
+   * Rebuilding from `contentSlides` keeps this idempotent across the multiple
+   * emissions of each placement's cached observable.
+   */
+  private rebuildCarousel(): void {
+    const ads: Ad[] = [
+      ...(this.adsByPlacement.get('header_banner') || []),
+      ...(this.adsByPlacement.get('homepage_banner') || [])
+    ];
+
+    if (!ads.length) return;
+
+    const adSlides: CarouselSlide[] = ads.map(ad => ({
+      image: ad.image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600&h=900&fit=crop',
+      label: ad.advertiser_name || 'Sponsored',
+      title: ad.headline || ad.title,
+      subtitle: ad.body_text || ad.description || '',
+      overlay: 'linear-gradient(135deg, rgba(0,0,0,0.55) 0%, rgba(15,23,42,0.4) 50%, rgba(0,0,0,0.6) 100%)',
+      isAd: true,
+      ad
+    }));
+
+    this.carouselSlides = this.interleaveAds(this.contentSlides, adSlides);
+
+    // Keep the active index valid if the slide count shrank
+    if (this.currentSlide() >= this.carouselSlides.length) {
+      this.currentSlide.set(0);
+    }
+  }
+
+  /**
+   * Interleave ad slides among the editorial slides using a balanced merge, so
+   * ads are evenly spread instead of dumped in a block at the end. This keeps
+   * the carousel visibly moving rather than showing several sponsored slides
+   * (often with the same fallback image) back to back.
+   */
+  private interleaveAds(content: CarouselSlide[], ads: CarouselSlide[]): CarouselSlide[] {
+    if (!ads.length) return [...content];
+    if (!content.length) return [...ads];
+
+    const mixed: CarouselSlide[] = [];
+    let ci = 0;
+    let ai = 0;
+
+    while (ci < content.length || ai < ads.length) {
+      if (ai >= ads.length) {
+        mixed.push(content[ci++]);
+      } else if (ci >= content.length) {
+        mixed.push(ads[ai++]);
+      } else if (ai / ads.length < ci / content.length) {
+        mixed.push(ads[ai++]);
+      } else {
+        mixed.push(content[ci++]);
+      }
+    }
+
+    return mixed;
   }
 
   /**
@@ -199,6 +250,10 @@ export class AboutComponent implements OnInit, OnDestroy {
   }
 
   startCarousel(): void {
+    // Browser-only: an interval would keep the app unstable during prerender
+    if (!isPlatformBrowser(this.platformId)) return;
+    // Never stack timers (mouseenter/mouseleave can fire repeatedly)
+    this.stopCarousel();
     this.carouselInterval = setInterval(() => {
       this.nextSlide();
     }, 5000); // Change slide every 5 seconds
@@ -207,23 +262,27 @@ export class AboutComponent implements OnInit, OnDestroy {
   stopCarousel(): void {
     if (this.carouselInterval) {
       clearInterval(this.carouselInterval);
+      this.carouselInterval = null;
     }
   }
 
   nextSlide(): void {
-    this.currentSlide.update(current => {
-      const next = current === this.carouselSlides.length - 1 ? 0 : current + 1;
-      this.trackAdIfActive(next);
-      return next;
-    });
+    const total = this.carouselSlides.length;
+    if (total === 0) return;
+
+    const next = (this.currentSlide() + 1) % total;
+    this.currentSlide.set(next);
+    // Track outside the signal update so a tracking failure can never halt rotation
+    this.trackAdIfActive(next);
   }
 
   prevSlide(): void {
-    this.currentSlide.update(current => {
-      const prev = current === 0 ? this.carouselSlides.length - 1 : current - 1;
-      this.trackAdIfActive(prev);
-      return prev;
-    });
+    const total = this.carouselSlides.length;
+    if (total === 0) return;
+
+    const prev = (this.currentSlide() - 1 + total) % total;
+    this.currentSlide.set(prev);
+    this.trackAdIfActive(prev);
   }
 
   goToSlide(index: number): void {
@@ -232,10 +291,14 @@ export class AboutComponent implements OnInit, OnDestroy {
   }
 
   private trackAdIfActive(index: number): void {
-    const slide = this.carouselSlides[index];
-    if (slide?.isAd && slide.ad && !this.trackedAds.has(slide.ad.id)) {
-      this.trackedAds.add(slide.ad.id);
-      this.adServing.trackImpression(slide.ad.id);
+    try {
+      const slide = this.carouselSlides[index];
+      if (slide?.isAd && slide.ad && !this.trackedAds.has(slide.ad.id)) {
+        this.trackedAds.add(slide.ad.id);
+        this.adServing.trackImpression(slide.ad.id);
+      }
+    } catch (error) {
+      console.error('Failed to track ad impression:', error);
     }
   }
 

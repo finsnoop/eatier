@@ -1,13 +1,14 @@
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PublicBusiness, PublicBusinessService } from '../../../core/services/public-business.service';
+import { SeoService } from '../../../core/services/seo.service';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { BookingsService } from '../../../services/bookings.service';
 import { CartService } from '../../../core/services/cart.service';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FavoritesService } from '../../../services/favorites.service';
 import { HttpClient } from '@angular/common/http';
 import { InsightsService } from '../../../core/services/insights.service';
@@ -45,6 +46,8 @@ export class RestaurantDetailComponent implements OnInit {
   protected cartService = inject(CartService);
   private currencyService = inject(CurrencyService);
   private favoritesService = inject(FavoritesService);
+  private seo = inject(SeoService);
+  private platformId = inject(PLATFORM_ID);
 
   restaurantId = signal<string>('');
   isLoading = signal<boolean>(true);
@@ -84,6 +87,9 @@ export class RestaurantDetailComponent implements OnInit {
   // Favorites state
   isFavorite = signal<boolean>(false);
   isSavingFavorite = signal<boolean>(false);
+
+  // Time format preference (12h or 24h)
+  timeFormat = signal<'12h' | '24h'>(this.loadTimeFormatPreference());
 
   // Menu items with IDs for cart
   menuItems = signal<MenuItem[]>([]);
@@ -260,7 +266,7 @@ export class RestaurantDetailComponent implements OnInit {
           id: business.id,
           name: business.businessName,
           cuisine,
-          priceRange: '$', // Default, could be added to business model later
+          priceRange: '', // Don't show price range
           rating: 0, // Will be calculated from reviews later
           reviewCount: 0, // Will be fetched from reviews later
           images,
@@ -272,6 +278,9 @@ export class RestaurantDetailComponent implements OnInit {
           features: business.facilities || [],
           isOpen
         });
+
+        // Apply SEO metadata from the real business record
+        this.applySeo(business);
 
         // Track page view for analytics
         this.trackPageView(business.id, 'profile');
@@ -286,13 +295,66 @@ export class RestaurantDetailComponent implements OnInit {
     });
   }
 
+  private applySeo(business: PublicBusiness): void {
+    const image = business.backgroundImage || business.profilePhotos?.[0];
+    const description = business.bio || business.sustainabilityEthos
+      || `Discover ${business.businessName} on Itiyum — view the menu, opening hours, location and reviews.`;
+
+    const jsonLd: Record<string, any> = {
+      '@context': 'https://schema.org',
+      '@type': 'Restaurant',
+      name: business.businessName,
+      url: this.seo.absoluteUrl(`/restaurants/${business.id}`)
+    };
+
+    if (description) jsonLd['description'] = description;
+    if (image) jsonLd['image'] = this.seo.absoluteUrl(image);
+    if (business.address) {
+      jsonLd['address'] = {
+        '@type': 'PostalAddress',
+        streetAddress: business.address,
+        ...(business.country ? { addressCountry: business.country } : {})
+      };
+    }
+    if (business.phone) jsonLd['telephone'] = business.phone;
+    if (business.cuisineTypes?.length) jsonLd['servesCuisine'] = business.cuisineTypes;
+
+    this.seo.update({
+      title: business.businessName,
+      description,
+      image,
+      type: 'website',
+      canonicalPath: `/restaurants/${business.id}`,
+      jsonLd
+    });
+  }
+
+  private loadTimeFormatPreference(): '12h' | '24h' {
+    const saved = localStorage.getItem('itiyum_time_format');
+    return (saved === '24h' || saved === '12h') ? saved : '12h';
+  }
+
+  toggleTimeFormat(): void {
+    const newFormat = this.timeFormat() === '12h' ? '24h' : '12h';
+    this.timeFormat.set(newFormat);
+    localStorage.setItem('itiyum_time_format', newFormat);
+    
+    // Regenerate hours with new format
+    const business = this.restaurant();
+    if (business && business.hours) {
+      // We need to re-fetch the raw hours data to reformat
+      // For now, we'll reload the entire business data
+      this.loadRestaurantData(this.restaurantId());
+    }
+  }
+
   private generateHoursFromDatabase(hoursData: any[]): any[] {
     const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-    // Create a map of day_of_week to hours
+    // Create a map of dayOfWeek to hours (API returns camelCase)
     const hoursMap = new Map();
     hoursData.forEach(hour => {
-      hoursMap.set(hour.day_of_week, hour);
+      hoursMap.set(hour.dayOfWeek, hour);
     });
 
     // Generate hours array for all 7 days
@@ -303,13 +365,13 @@ export class RestaurantDetailComponent implements OnInit {
       const dayOfWeek = index === 6 ? 0 : index + 1;
       const dayHours = hoursMap.get(dayOfWeek);
 
-      if (!dayHours || dayHours.is_closed) {
+      if (!dayHours || dayHours.isClosed) {
         return { day: dayName, hours: 'Closed' };
       }
 
       // Format time from 24h to 12h format
-      const openTime = this.formatTime(dayHours.open_time);
-      const closeTime = this.formatTime(dayHours.close_time);
+      const openTime = this.formatTime(dayHours.openTime);
+      const closeTime = this.formatTime(dayHours.closeTime);
 
       return { day: dayName, hours: `${openTime} - ${closeTime}` };
     });
@@ -319,10 +381,16 @@ export class RestaurantDetailComponent implements OnInit {
     if (!time) return '';
 
     const [hours, minutes] = time.split(':').map(Number);
-    const period = hours >= 12 ? 'PM' : 'AM';
-    const displayHours = hours % 12 || 12;
-
-    return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+    
+    if (this.timeFormat() === '24h') {
+      // 24-hour format: HH:MM
+      return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+    } else {
+      // 12-hour format: H:MM AM/PM
+      const period = hours >= 12 ? 'PM' : 'AM';
+      const displayHours = hours % 12 || 12;
+      return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+    }
   }
 
   private isBusinessOpenFromHours(hoursData: any[]): boolean {
@@ -331,14 +399,14 @@ export class RestaurantDetailComponent implements OnInit {
     const currentTime = now.getHours() * 60 + now.getMinutes();
 
     // Database uses same convention: 0=Sunday, 1=Monday, ..., 6=Saturday
-    const todayHours = hoursData.find(h => h.day_of_week === currentDay);
+    const todayHours = hoursData.find(h => h.dayOfWeek === currentDay);
 
-    if (!todayHours || todayHours.is_closed) {
+    if (!todayHours || todayHours.isClosed) {
       return false;
     }
 
-    const [openHour, openMin] = todayHours.open_time.split(':').map(Number);
-    const [closeHour, closeMin] = todayHours.close_time.split(':').map(Number);
+    const [openHour, openMin] = todayHours.openTime.split(':').map(Number);
+    const [closeHour, closeMin] = todayHours.closeTime.split(':').map(Number);
 
     const openTime = openHour * 60 + openMin;
     const closeTime = closeHour * 60 + closeMin;
@@ -346,7 +414,7 @@ export class RestaurantDetailComponent implements OnInit {
     return currentTime >= openTime && currentTime <= closeTime;
   }
 
-  private generateHoursFromOpenClose(opensAt?: string, closesAt?: string): any[] {
+  private generateHoursFromOpenClose(opensAt?: string | null, closesAt?: string | null): any[] {
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
     if (!opensAt || !closesAt) {
@@ -357,7 +425,7 @@ export class RestaurantDetailComponent implements OnInit {
     return days.map(day => ({ day, hours: hoursString }));
   }
 
-  private isBusinessOpen(opensAt?: string, closesAt?: string): boolean {
+  private isBusinessOpen(opensAt?: string | null, closesAt?: string | null): boolean {
     if (!opensAt || !closesAt) {
       return false;
     }
@@ -953,6 +1021,7 @@ export class RestaurantDetailComponent implements OnInit {
   }
 
   private trackPageView(businessId: string, pageType: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     const deviceInfo = this.insightsService.getDeviceInfo();
     const user = this.authService.currentUser();
     const isReturningVisitor = this.insightsService.isReturningVisitor(businessId);

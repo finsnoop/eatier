@@ -29,6 +29,8 @@ services:
       dockerfile: Dockerfile
     container_name: itiyum-backend
     restart: unless-stopped
+    env_file:
+      - ./backend/.env
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
@@ -39,10 +41,20 @@ services:
       NODE_ENV: development
       JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-in-production}
       JWT_EXPIRES_IN: 24h
-      CORS_ORIGIN: http://localhost:4200
-      FRONTEND_URL: http://localhost:4200
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://itiyum.com}
+      FRONTEND_URL: ${FRONTEND_URL:-https://itiyum.com}
+      API_BASE_URL: ${API_BASE_URL:-https://itiyum.com/api}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+      ZAPPER_MERCHANT_ID: ${ZAPPER_MERCHANT_ID}
+      ZAPPER_MERCHANT_API_KEY: ${ZAPPER_MERCHANT_API_KEY}
+      ZAPPER_SITE_ID: ${ZAPPER_SITE_ID}
+      ZAPPER_SITE_API_KEY: ${ZAPPER_SITE_API_KEY}
+      ZAPPER_POS_KEY: ${ZAPPER_POS_KEY}
+      ZAPPER_POS_SECRET: ${ZAPPER_POS_SECRET}
+      ZAPPER_TOKEN: ${ZAPPER_TOKEN}
+      ZAPPER_CALLBACK_URL: ${ZAPPER_CALLBACK_URL}
+      ZAPPER_WEBHOOK_URL: ${ZAPPER_WEBHOOK_URL}
     ports:
       - "3001:3001"
     volumes:

@@ -1,10 +1,15 @@
 import { Ad, AdServingService } from '../../../../core/services/ad-serving.service';
-import { Component, Input, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Megaphone, Sparkles } from 'lucide-angular';
 import { Subscription, interval } from 'rxjs';
+import { getAdSpace } from '../../../../core/services/ad-spaces';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+
+// The space this component renders is defined once in the ad-space registry, so the
+// placement it requests can never drift from the placement the campaign form sells.
+const LEFT_SPACE = getAdSpace('sidebar_left')!;
 
 @Component({
   selector: 'app-left-sidebar-ad',
@@ -16,12 +21,13 @@ import { CommonModule } from '@angular/common';
 export class LeftSidebarAdComponent implements OnInit, OnDestroy {
   readonly Megaphone = Megaphone;
   readonly Sparkles = Sparkles;
-  @Input() placement: string = 'sidebar_left';
+  @Input() placement: string = LEFT_SPACE.key;
   @Input() autoRotate: boolean = true; // Enable auto-rotation for standard ads
-  @Input() rotationInterval: number = 5000; // 5 seconds (fast rotation for standard)
+  @Input() rotationInterval: number = LEFT_SPACE.rotationIntervalMs; // 5 seconds (fast rotation for standard)
   @Input() limit: number = 5; // Show 5 ads stacked
 
   private adService = inject(AdServingService);
+  private platformId = inject(PLATFORM_ID);
   private router = inject(Router);
 
   ads = signal<Ad[]>([]);
@@ -31,8 +37,10 @@ export class LeftSidebarAdComponent implements OnInit, OnDestroy {
 
   private adsSubscription?: Subscription;
   private rotationSubscription?: Subscription;
+  private activeRotationInterval: number = LEFT_SPACE.rotationIntervalMs;
 
   ngOnInit(): void {
+    this.activeRotationInterval = this.rotationInterval;
     this.loadAds();
 
     if (this.autoRotate) {
@@ -56,6 +64,7 @@ export class LeftSidebarAdComponent implements OnInit, OnDestroy {
           this.currentAd.set(ads[0]);
           this.trackImpression(ads[0].id);
           this.hasNoAds.set(false);
+          this.applyPlacementCadence(ads[0]);
         } else {
           this.ads.set([]);
           this.currentAd.set(null);
@@ -64,8 +73,23 @@ export class LeftSidebarAdComponent implements OnInit, OnDestroy {
       });
   }
 
+  // The ad space a campaign was sold for carries its own rotation cadence in
+  // ad_placements.rotation_interval_ms (left column = 5000ms). Honour it rather than
+  // trusting the hardcoded default, so the two columns keep their distinct rhythm.
+  private applyPlacementCadence(ad: Ad): void {
+    const placementMs = ad.placement_rotation_interval_ms;
+    if (!placementMs || placementMs <= 0 || placementMs === this.activeRotationInterval) return;
+
+    this.activeRotationInterval = placementMs;
+    if (this.autoRotate) {
+      this.startRotation();
+    }
+  }
+
   private startRotation(): void {
-    this.rotationSubscription = interval(this.rotationInterval).subscribe(() => {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.rotationSubscription?.unsubscribe();
+    this.rotationSubscription = interval(this.activeRotationInterval).subscribe(() => {
       this.nextAd();
     });
   }

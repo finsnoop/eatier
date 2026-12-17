@@ -7,6 +7,24 @@ const { authenticateToken } = require('../middleware/auth');
 const { notifySpecialistBookingConfirmed, notifySpecialistBookingDeclined } = require('../utils/notificationHelper');
 
 /**
+ * Normalise a cuisine list into the lowercase token vocabulary used by the public
+ * /specialists cuisine filter (the SQL also matches "French Food" style labels by
+ * comparing replace(replace(x,' ','_'),' food','')).
+ * Accepts an array or a comma-separated string. Returns a Postgres TEXT[] value.
+ */
+function normaliseCuisines(input) {
+  const list = Array.isArray(input)
+    ? input
+    : typeof input === 'string'
+      ? input.split(',')
+      : [];
+  const cleaned = list
+    .map((c) => String(c).trim().toLowerCase().replace(/\s+/g, '_'))
+    .filter((c) => c.length > 0);
+  return [...new Set(cleaned)];
+}
+
+/**
  * GET /api/specialist/overview
  * Get overview statistics for the logged-in specialist
  */
@@ -372,8 +390,9 @@ router.post('/services', authenticateToken, async (req, res) => {
       pricePerPerson,
       minGuests,
       maxGuests,
-      durationHours
-    } = req.body;
+      durationHours,
+      cuisines
+      } = req.body;
 
     // Validate required fields
     if (!serviceName || !serviceType) {
@@ -386,15 +405,17 @@ router.post('/services', authenticateToken, async (req, res) => {
     const result = await pool.query(`
       INSERT INTO specialist_services (
         tenant_id, specialist_id, service_name, service_type, description,
-        base_price, price_per_person, min_guests, max_guests, duration_hours, is_active
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
-      RETURNING *
-    `, [
-      tenantId, userId, serviceName, serviceType, description || null,
-      parseFloat(basePrice) || 0, parseFloat(pricePerPerson) || null,
-      parseInt(minGuests) || 1, parseInt(maxGuests) || null,
-      parseFloat(durationHours) || null
-    ]);
+base_price, price_per_person, min_guests, max_guests, duration_hours,
+          is_active, cuisines
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)
+        RETURNING *
+      `, [
+        tenantId, userId, serviceName, serviceType, description || null,
+        parseFloat(basePrice) || 0, parseFloat(pricePerPerson) || null,
+        parseInt(minGuests) || 1, parseInt(maxGuests) || null,
+        parseFloat(durationHours) || null,
+        normaliseCuisines(cuisines)
+      ]);
 
     const s = result.rows[0];
     res.status(201).json({
@@ -410,7 +431,8 @@ router.post('/services', authenticateToken, async (req, res) => {
         maxGuests: s.max_guests,
         durationHours: parseFloat(s.duration_hours) || 0,
         isActive: s.is_active,
-        createdAt: s.created_at
+        cuisines: s.cuisines || [],
+          createdAt: s.created_at
       }
     });
 
@@ -444,8 +466,9 @@ router.put('/services/:id', authenticateToken, async (req, res) => {
       minGuests,
       maxGuests,
       durationHours,
-      isActive
-    } = req.body;
+      isActive,
+      cuisines
+      } = req.body;
 
     // Verify ownership
     const ownerCheck = await pool.query(
@@ -467,20 +490,23 @@ router.put('/services/:id', authenticateToken, async (req, res) => {
         min_guests = COALESCE($6, min_guests),
         max_guests = COALESCE($7, max_guests),
         duration_hours = COALESCE($8, duration_hours),
-        is_active = COALESCE($9, is_active),
+is_active = COALESCE($9, is_active),
+        cuisines = COALESCE($10, cuisines),
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $10 AND specialist_id = $11
-      RETURNING *
-    `, [
-      serviceName, serviceType, description,
-      basePrice !== undefined ? parseFloat(basePrice) : null,
-      pricePerPerson !== undefined ? parseFloat(pricePerPerson) : null,
-      minGuests !== undefined ? parseInt(minGuests) : null,
-      maxGuests !== undefined ? parseInt(maxGuests) : null,
-      durationHours !== undefined ? parseFloat(durationHours) : null,
-      isActive,
-      serviceId, userId
-    ]);
+        WHERE id = $11 AND specialist_id = $12
+        RETURNING *
+      `, [
+        serviceName, serviceType, description,
+        basePrice !== undefined ? parseFloat(basePrice) : null,
+        pricePerPerson !== undefined ? parseFloat(pricePerPerson) : null,
+        minGuests !== undefined ? parseInt(minGuests) : null,
+        maxGuests !== undefined ? parseInt(maxGuests) : null,
+        durationHours !== undefined ? parseFloat(durationHours) : null,
+        isActive,
+        // null = leave unchanged; [] clears the list.
+        cuisines === undefined ? null : normaliseCuisines(cuisines),
+        serviceId, userId
+      ]);
 
     const s = result.rows[0];
     res.json({
@@ -564,16 +590,25 @@ router.get('/service-types', authenticateToken, async (req, res) => {
 router.get('/cuisine-types', authenticateToken, async (req, res) => {
   res.json({
     cuisineTypes: [
-      { value: 'italian', label: 'Italian' },
-      { value: 'french', label: 'French' },
-      { value: 'japanese', label: 'Japanese' },
-      { value: 'chinese', label: 'Chinese' },
-      { value: 'indian', label: 'Indian' },
-      { value: 'mexican', label: 'Mexican' },
-      { value: 'thai', label: 'Thai' },
+      { value: 'italian', label: 'Italy' },
+      { value: 'french', label: 'France' },
+      { value: 'japanese', label: 'Japan' },
+      { value: 'chinese', label: 'China' },
+      { value: 'indian', label: 'India' },
+      { value: 'mexican', label: 'Mexico' },
+      { value: 'thai', label: 'Thailand' },
       { value: 'mediterranean', label: 'Mediterranean' },
-      { value: 'african', label: 'African' },
-      { value: 'south_african', label: 'South African' },
+      { value: 'african', label: 'Africa' },
+      { value: 'south_african', label: 'South Africa' },
+      { value: 'nigerian', label: 'Nigeria' },
+      { value: 'kenyan', label: 'Kenya' },
+      { value: 'ethiopian', label: 'Ethiopia' },
+      { value: 'ghanaian', label: 'Ghana' },
+      { value: 'zambian', label: 'Zambia' },
+      { value: 'zimbabwean', label: 'Zimbabwe' },
+      { value: 'botswanan', label: 'Botswana' },
+      { value: 'mozambican', label: 'Mozambique' },
+      { value: 'tanzanian', label: 'Tanzania' },
       { value: 'fusion', label: 'Fusion' },
       { value: 'vegan', label: 'Vegan' },
       { value: 'vegetarian', label: 'Vegetarian' },

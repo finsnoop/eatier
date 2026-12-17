@@ -14,8 +14,18 @@ const pool = new Pool({
 
 async function runMigrations() {
   const client = await pool.connect();
-  
+
   try {
+    // SAFETY: schema-with-rbac-multitenancy.sql DROPs and recreates tables (users, etc.).
+    // This DELETES all existing data. Require explicit opt-in so it can never run
+    // accidentally against a live/production database.
+    if (!process.argv.includes('--force')) {
+      console.error('❌ Refusing to run DESTRUCTIVE schema: this DROPs and recreates tables (deletes all existing users/rows).');
+      console.error('   Use `npm run migrate:legacy -- --force` ONLY on a FRESH database you are happy to recreate.');
+      console.error('   For normal migrations use the safe, non-destructive `npm run migrate` (db-migrate.js) instead.');
+      process.exit(1);
+    }
+
     console.log('🚀 Starting database migrations...\n');
     
     // Step 1: Run schema with RBAC and multi-tenancy

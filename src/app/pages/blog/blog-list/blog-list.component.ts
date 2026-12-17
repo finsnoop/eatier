@@ -1,5 +1,5 @@
-import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { InlineAdComponent } from '../../../shared/components/ads/inline-ad/inline-ad.component';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -68,6 +68,7 @@ interface IndustryTrend {
 export class BlogListComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
+  private platformId = inject(PLATFORM_ID);
   private refreshSubscription?: Subscription;
   private carouselInterval: any;
 
@@ -174,6 +175,7 @@ export class BlogListComponent implements OnInit, OnDestroy {
   }
 
   startCarousel(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     this.carouselInterval = setInterval(() => {
       this.nextSlide();
     }, 5000);

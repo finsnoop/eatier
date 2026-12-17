@@ -7,7 +7,9 @@
   } @else {
     <div class="confirmation-content">
       <!-- Success Icon -->
-      <div class="success-icon">✓</div>
+      <div class="success-icon">
+        <lucide-icon [img]="Check" [size]="48"></lucide-icon>
+      </div>
       
       <!-- Main Message -->
       <h1>Order Confirmed!</h1>
@@ -28,7 +30,15 @@
           </div>
           <div class="detail-row">
             <span class="detail-label">Order Type</span>
-            <span class="detail-value">{{ order()!.orderType === 'delivery' ? '🚗 Delivery' : '🏪 Pickup' }}</span>
+            <span class="detail-value order-type-value">
+              @if (order()!.orderType === 'delivery') {
+                <lucide-icon [img]="Car" [size]="16"></lucide-icon>
+                <span>Delivery</span>
+              } @else {
+                <lucide-icon [img]="Store" [size]="16"></lucide-icon>
+                <span>Pickup</span>
+              }
+            </span>
           </div>
           <div class="detail-row">
             <span class="detail-label">Status</span>
@@ -67,9 +77,18 @@
       <div class="whats-next">
         <h3>What's Next?</h3>
         <ul>
-          <li>📧 You'll receive an email confirmation shortly</li>
-          <li>🍳 The restaurant is preparing your order</li>
-          <li>📱 Track your order status in the Orders page</li>
+          <li>
+            <lucide-icon [img]="Mail" [size]="18"></lucide-icon>
+            <span>You'll receive an email confirmation shortly</span>
+          </li>
+          <li>
+            <lucide-icon [img]="ChefHat" [size]="18"></lucide-icon>
+            <span>The restaurant is preparing your order</span>
+          </li>
+          <li>
+            <lucide-icon [img]="Smartphone" [size]="18"></lucide-icon>
+            <span>Track your order status in the Orders page</span>
+          </li>
         </ul>
       </div>
 

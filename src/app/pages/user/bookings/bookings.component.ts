@@ -11,7 +11,7 @@ import { environment } from '../../../../environments/environment';
 
 interface Booking {
   id: string;
-  business_id: string;
+  business_id?: string;
   business_name: string;
   business_phone?: string;
   business_email?: string;
@@ -33,6 +33,12 @@ interface Booking {
   confirmed_at?: string;
   cancelled_at?: string;
   cancellation_reason?: string;
+  booking_type?: 'restaurant' | 'specialist';
+  // Specialist-specific fields
+  event_type?: string;
+  event_city?: string;
+  event_address?: string;
+  has_testimonial?: boolean;
 }
 
 @Component({
@@ -306,9 +312,20 @@ export class BookingsComponent implements OnInit, OnDestroy {
       basic: 'Basic',
       standard: 'Standard',
       premium: 'Premium',
-      priority: 'Priority'
+      priority: 'Priority',
+      specialist: 'Specialist'
     };
     return labels[tier] || tier;
+  }
+
+  getBookingTypeLabel(booking: Booking): string {
+    if (booking.booking_type === 'specialist') return 'Specialist';
+    return 'Restaurant';
+  }
+
+  getBookingTypeClass(booking: Booking): string {
+    if (booking.booking_type === 'specialist') return 'type-specialist';
+    return 'type-restaurant';
   }
 
   canCancel(booking: Booking): boolean {

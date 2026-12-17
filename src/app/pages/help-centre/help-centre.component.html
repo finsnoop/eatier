@@ -172,11 +172,11 @@
         <div class="support-hours">
           <div class="hours-item">
             <span class="day">Monday – Friday</span>
-            <span class="time">9:00 AM – 6:00 PM EST</span>
+            <span class="time">9:00 AM – 6:00 PM SAST</span>
           </div>
           <div class="hours-item">
             <span class="day">Saturday</span>
-            <span class="time">10:00 AM – 4:00 PM EST</span>
+            <span class="time">10:00 AM – 4:00 PM SAST</span>
           </div>
           <div class="hours-item">
             <span class="day">Sunday</span>
@@ -294,7 +294,7 @@
   <div class="modal-overlay" (click)="closeLiveChatModal()" role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
     <div class="modal-content chat-modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3 id="chat-modal-title">Live Chat Support</h3>
+        <h3 id="chat-modal-title">Itiyum Support Assistant</h3>
         <button type="button" class="modal-close" (click)="closeLiveChatModal()" aria-label="Close chat">&times;</button>
       </div>
       <div class="chat-container">
@@ -310,6 +310,18 @@
               </div>
             </div>
           }
+          @if (isTyping()) {
+            <div class="chat-message support typing">
+              <div class="message-avatar">
+                <lucide-icon [img]="Headphones" [size]="18"></lucide-icon>
+              </div>
+              <div class="message-content">
+                <div class="typing-indicator">
+                  <span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+          }
         </div>
         <form class="chat-input-form" (ngSubmit)="sendChatMessage()">
           <input type="text" [(ngModel)]="chatInput" name="chatInput" class="chat-input" placeholder="Type your message..." [disabled]="!isChatConnected()" maxlength="500">
@@ -321,7 +333,7 @@
           @if (isChatConnected()) {
             <span class="status-connected">
               <lucide-icon [img]="Circle" [size]="10" class="connected-dot"></lucide-icon>
-              Connected to support
+              AI assistant online
             </span>
           } @else {
             <span class="status-connecting">

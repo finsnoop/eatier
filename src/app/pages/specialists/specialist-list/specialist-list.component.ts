@@ -1,5 +1,10 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { PublicSpecialistService, SpecialistListItem } from '../../../core/services/public-specialist.service';
+import {
+  CatalogPriceRange,
+  CatalogService,
+  priceBandLabel
+} from '../../../core/services/catalog.service';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +23,7 @@ export type ViewMode = 'grid' | 'list' | 'gallery';
 })
 export class SpecialistListComponent implements OnInit {
   private publicSpecialistService = inject(PublicSpecialistService);
+  private catalog = inject(CatalogService);
 
   specialists = signal<SpecialistListItem[]>([]);
   loading = signal(true);
@@ -118,42 +124,48 @@ export class SpecialistListComponent implements OnInit {
     { value: 'vegetarian', label: 'Vegetarian' }
   ];
 
-  priceRanges = [
-    { value: '', label: 'Any Price', min: 0, max: 0 },
-    { value: 'budget', label: 'R Budget (Under R1,000)', min: 0, max: 1000 },
-    { value: 'moderate', label: 'R Moderate (R1,000-R3,000)', min: 1000, max: 3000 },
-    { value: 'premium', label: 'R Premium (R3,000-R5,000)', min: 3000, max: 5000 },
-    { value: 'luxury', label: 'R Luxury (R5,000+)', min: 5000, max: 0 }
-  ];
+  /**
+ * Price bands come from `price_range_bands` with scope 'specialist' - the same
+ * catalog the restaurant list uses, just with entry-fee thresholds instead of
+ * menu-price ones. This used to be a hardcoded array whose labels
+ * ("R Budget (Under R1,000)") and tier names ("premium" where restaurants said
+ * "expensive") had drifted away from the restaurant page.
+ */
+priceBandOptions = signal<CatalogPriceRange[]>([]);
+priceRanges = computed(() => this.priceBandOptions());
 
-  ngOnInit(): void {
-    this.loadSpecialists();
+/** Full label for the filter dropdown, identical in style to /restaurants. */
+readonly priceBandLabel = priceBandLabel;
+
+ngOnInit(): void {
+  this.catalog
+    .getPriceRanges('specialist')
+    .subscribe(list => this.priceBandOptions.set(list));
+  this.loadSpecialists();
+}
+
+loadSpecialists(): void {
+  this.loading.set(true);
+  this.error.set(null);
+
+  const params: any = { limit: 50 };
+  if (this.selectedSpecialty()) {
+    params.specialty = this.selectedSpecialty();
   }
-
-  loadSpecialists(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    const params: any = { limit: 50 };
-    if (this.selectedSpecialty()) {
-      params.specialty = this.selectedSpecialty();
-    }
-    if (this.selectedRating()) {
-      params.minRating = parseFloat(this.selectedRating());
-    }
-    if (this.selectedCountry()) {
-      params.country = this.selectedCountry();
-    }
-    if (this.selectedCuisine()) {
-      params.cuisine = this.selectedCuisine();
-    }
-    if (this.selectedPriceRange()) {
-      const range = this.priceRanges.find(r => r.value === this.selectedPriceRange());
-      if (range) {
-        if (range.min > 0) params.minPrice = range.min;
-        if (range.max > 0) params.maxPrice = range.max;
-      }
-    }
+  if (this.selectedRating()) {
+    params.minRating = parseFloat(this.selectedRating());
+  }
+  if (this.selectedCountry()) {
+    params.country = this.selectedCountry();
+  }
+  if (this.selectedCuisine()) {
+    params.cuisine = this.selectedCuisine();
+  }
+  if (this.selectedPriceRange()) {
+    // Send the slug only. The backend resolves the ZAR thresholds from
+    // price_range_bands, so the numbers can never disagree with the dropdown.
+    params.priceRange = this.selectedPriceRange();
+  }
 
     this.publicSpecialistService.getSpecialists(params).subscribe({
       next: (response) => {

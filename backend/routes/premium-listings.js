@@ -1,6 +1,8 @@
 const express = require('express');
 const pool = require('../config/database');
-const paystackService = require('../services/paystackService');
+// Paystack is no longer the payment partner (Zapper is). Retained but unused so
+// it can be re-integrated later.
+// const paystackService = require('../services/paystackService');
 const router = express.Router();
 
 // =====================================================
@@ -26,7 +28,14 @@ router.get('/options', (req, res) => {
 });
 
 // Initialize premium listing payment
+// Disabled: the legacy Paystack purchase flow is retired. Purchases are collected
+// through Zapper (POST /api/payments/zapper/initialize with type: 'premium_listing').
 router.post('/purchase', async (req, res) => {
+  return res.status(410).json({
+    error: 'Premium listing purchases are processed through Zapper or bank transfer.'
+  });
+
+  /* eslint-disable no-unreachable */
   try {
     const { userId, email, listingType, billingCycle, businessId, specialistId } = req.body;
     const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
@@ -93,6 +102,7 @@ router.post('/purchase', async (req, res) => {
     console.error('Error initializing premium listing payment:', error);
     res.status(500).json({ error: 'Failed to initialize payment' });
   }
+  /* eslint-enable no-unreachable */
 });
 
 // Get user's active premium listings

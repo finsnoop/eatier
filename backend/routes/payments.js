@@ -216,16 +216,28 @@ async function handleAdCampaignPayment(data) {
   const { reference, amount, metadata } = data;
   const { ad_campaign_id, user_id, tenant_id } = metadata;
 
-  // Activate the ad campaign
-  await pool.query(`
+  const paidAmount = Math.round(((amount || 0) / 100) * 100) / 100;
+
+  // MONEY: fund the campaign with exactly what was paid. Guarded by
+  // payment_required = true so duplicate webhooks cannot refill a spent budget.
+  const funded = await pool.query(`
     UPDATE ad_campaigns
     SET payment_required = false,
         payment_completed_at = CURRENT_TIMESTAMP,
+        amount_paid = $1,
+        total_budget = $1,
+        remaining_amount = $1,
+        spent = 0,
         status = 'active',
         is_active = true,
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = $1
-  `, [ad_campaign_id]);
+    WHERE id = $2 AND payment_required = true
+    RETURNING id
+  `, [paidAmount, ad_campaign_id]);
+
+  if (funded.rows.length === 0) {
+    console.warn(`Ad campaign ${ad_campaign_id} already funded; skipping duplicate activation for ${reference}`);
+  }
 
   // Link to payment transaction
   await pool.query(`

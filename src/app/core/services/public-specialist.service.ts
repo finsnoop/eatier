@@ -67,6 +67,8 @@ export interface SpecialistListResponse {
   total: number;
   limit: number;
   offset: number;
+  /** The price band slug the backend actually applied, resolved from the catalog. */
+  appliedPriceRange?: string | null;
 }
 
 export interface BookingRequest {
@@ -106,6 +108,13 @@ export class PublicSpecialistService {
     specialty?: string;
     country?: string;
     minRating?: number;
+    /**
+     * Price band slug ('budget' | 'moderate' | 'premium' | 'luxury'). Preferred
+     * over minPrice/maxPrice: the backend resolves the ZAR thresholds from
+     * `price_range_bands` so the filter cannot disagree with the dropdown.
+     * minPrice/maxPrice remain for direct API callers.
+     */
+    priceRange?: string;
     minPrice?: number;
     maxPrice?: number;
     cuisine?: string;
@@ -116,6 +125,7 @@ export class PublicSpecialistService {
     if (params?.specialty) queryParams.specialty = params.specialty;
     if (params?.country) queryParams.country = params.country;
     if (params?.minRating) queryParams.minRating = params.minRating.toString();
+    if (params?.priceRange) queryParams.priceRange = params.priceRange;
     if (params?.minPrice) queryParams.minPrice = params.minPrice.toString();
     if (params?.maxPrice) queryParams.maxPrice = params.maxPrice.toString();
     if (params?.cuisine) queryParams.cuisine = params.cuisine;

@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/database');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const router = express.Router();
 
 // ============================================================================
@@ -52,7 +53,8 @@ router.get('/:id/profile', async (req, res) => {
 });
 
 // Get all users (for admin/testing purposes)
-router.get('/', async (req, res) => {
+// List users (admin only - exposes emails/phone numbers of all users)
+router.get('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { page = 1, limit = 10, type } = req.query;
     const offset = (page - 1) * limit;
@@ -115,10 +117,15 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Get user by ID
-router.get('/:userId', async (req, res) => {
+// Get user by ID (self or admin only - returns private fields)
+router.get('/:userId', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.params;
+    // SECURITY: only the user themselves or a platform admin may read full profile data
+    const reqUser = req.user || {};
+    if (reqUser.role !== 'itiyum_admin' && reqUser.userId !== userId) {
+      return res.status(403).json({ error: 'You may only view your own account' });
+    }
     
     const result = await pool.query(`
       SELECT
@@ -194,9 +201,14 @@ router.get('/:userId', async (req, res) => {
 });
 
 // Update user profile
-router.put('/:userId', async (req, res) => {
+router.put('/:userId', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.params;
+    // SECURITY: users may only update their OWN profile (admins may update any)
+    const reqUser = req.user || {};
+    if (reqUser.role !== 'itiyum_admin' && reqUser.userId !== userId) {
+      return res.status(403).json({ error: 'You can only update your own profile' });
+    }
     const {
       firstName,
       lastName,
@@ -410,7 +422,8 @@ router.put('/:userId', async (req, res) => {
 });
 
 // Freeze user account
-router.post('/:userId/freeze', async (req, res) => {
+// Freeze user account (admin only)
+router.post('/:userId/freeze', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { userId } = req.params;
     const { duration, reason } = req.body;
@@ -467,7 +480,7 @@ router.post('/:userId/freeze', async (req, res) => {
 });
 
 // Reactivate user account
-router.post('/:userId/reactivate', async (req, res) => {
+router.post('/:userId/reactivate', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { userId } = req.params;
     
@@ -498,11 +511,18 @@ router.post('/:userId/reactivate', async (req, res) => {
 });
 
 // Delete user account
-router.delete('/:userId', async (req, res) => {
+router.delete('/:userId', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.params;
     const { confirmDelete } = req.body;
-    
+
+    // SECURITY: users may only delete their OWN account (admins may delete any)
+    const reqUser = req.user || {};
+    const isAdmin = reqUser.role === 'itiyum_admin';
+    if (!isAdmin && reqUser.userId !== userId) {
+      return res.status(403).json({ error: 'You can only delete your own account' });
+    }
+
     if (!confirmDelete) {
       return res.status(400).json({ error: 'Account deletion must be confirmed' });
     }

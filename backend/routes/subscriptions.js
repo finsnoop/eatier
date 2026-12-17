@@ -1,6 +1,9 @@
 const express = require('express');
 const pool = require('../config/database');
-const paystackService = require('../services/paystackService');
+// Paystack is no longer the payment partner (Zapper is). Retained but unused so
+// it can be re-integrated later.
+// const paystackService = require('../services/paystackService');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const router = express.Router();
 
 // =====================================================
@@ -56,9 +59,10 @@ router.get('/plans/:planId', async (req, res) => {
 });
 
 // Get user's current subscription
-router.get('/user/:userId', async (req, res) => {
+router.get('/user/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    // SECURITY: Always operate on the authenticated user's own subscription
+    const userId = req.user.userId;
 
     const result = await pool.query(`
       SELECT us.*, sp.name as plan_name, sp.plan_code, sp.features, sp.user_type,
@@ -80,10 +84,14 @@ router.get('/user/:userId', async (req, res) => {
 });
 
 // Initialize subscription payment with Paystack
-router.post('/subscribe', async (req, res) => {
+router.post('/subscribe', authenticateToken, async (req, res) => {
   try {
-    const { userId, planId, billingCycle, email, callbackUrl } = req.body;
+    const { planId, billingCycle, email: bodyEmail, callbackUrl } = req.body;
     const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+
+    // SECURITY: Derive identity from the authenticated user, never from the request body
+    const userId = req.user.userId;
+    const email = req.user.email || bodyEmail;
 
     if (!userId || !planId || !email) {
       return res.status(400).json({ error: 'userId, planId, and email are required' });
@@ -135,37 +143,43 @@ router.post('/subscribe', async (req, res) => {
       });
     }
 
-    // Generate unique reference
-    const reference = `SUB_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-    // Initialize Paystack payment
-    const paymentResult = await paystackService.initializeTransaction({
-      email,
-      amount,
-      reference,
-      callback_url: callbackUrl || process.env.PAYSTACK_CALLBACK_URL,
-      metadata: {
-        type: 'subscription',
-        user_id: userId,
-        plan_id: planId,
-        plan_name: plan.name,
-        billing_cycle: cycle,
-        tenant_id: plan.tenant_id
-      }
+    // Paid plans are collected through Zapper (POST /api/payments/zapper/initialize)
+    // or manual bank transfer. The legacy Paystack initialisation below is disabled
+    // but kept for reference in case Paystack is re-integrated.
+    return res.status(410).json({
+      error: 'Paid subscriptions are processed through Zapper or bank transfer. Please choose a payment method.'
     });
 
-    // Store pending transaction
-    await pool.query(`
-      INSERT INTO payment_transactions (tenant_id, user_id, reference, email, amount, currency, status, subscription_id, metadata)
-      VALUES ($1, $2, $3, $4, $5, 'ZAR', 'pending', NULL, $6)
-    `, [plan.tenant_id, userId, reference, email, amount, { plan_id: planId, billing_cycle: cycle }]);
-
-    res.json({
-      success: true,
-      authorization_url: paymentResult.authorization_url,
-      reference: paymentResult.reference,
-      plan: { id: plan.id, name: plan.name, amount, billing_cycle: cycle }
-    });
+    // --- Legacy Paystack initialisation (disabled; kept for re-integration) ---
+    // const reference = `SUB_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    //
+    // const paymentResult = await paystackService.initializeTransaction({
+    //   email,
+    //   amount,
+    //   reference,
+    //   callback_url: callbackUrl || process.env.PAYSTACK_CALLBACK_URL,
+    //   metadata: {
+    //     type: 'subscription',
+    //     user_id: userId,
+    //     plan_id: planId,
+    //     plan_name: plan.name,
+    //     billing_cycle: cycle,
+    //     tenant_id: plan.tenant_id
+    //   }
+    // });
+    //
+    // // Store pending transaction
+    // await pool.query(`
+    //   INSERT INTO payment_transactions (tenant_id, user_id, reference, email, amount, currency, status, subscription_id, metadata)
+    //   VALUES ($1, $2, $3, $4, $5, 'ZAR', 'pending', NULL, $6)
+    // `, [plan.tenant_id, userId, reference, email, amount, { plan_id: planId, billing_cycle: cycle }]);
+    //
+    // res.json({
+    //   success: true,
+    //   authorization_url: paymentResult.authorization_url,
+    //   reference: paymentResult.reference,
+    //   plan: { id: plan.id, name: plan.name, amount, billing_cycle: cycle }
+    // });
   } catch (error) {
     console.error('Error initializing subscription payment:', error);
     res.status(500).json({ error: 'Failed to initialize subscription payment' });
@@ -173,7 +187,14 @@ router.post('/subscribe', async (req, res) => {
 });
 
 // Activate subscription after successful payment
-router.post('/activate', async (req, res) => {
+router.post('/activate', authenticateToken, async (req, res) => {
+  // Disabled: activation now happens server-side when Zapper confirms a session
+  // (see routes/zapper.js) or when a bank transfer is marked as received.
+  return res.status(410).json({
+    error: 'This endpoint has been retired. Subscriptions are activated automatically after payment confirmation.'
+  });
+
+  /* eslint-disable no-unreachable */
   try {
     const { reference } = req.body;
 
@@ -191,6 +212,11 @@ router.post('/activate', async (req, res) => {
     const metadata = paymentResult.metadata;
     if (!metadata || metadata.type !== 'subscription') {
       return res.status(400).json({ error: 'Invalid subscription payment' });
+    }
+
+    // SECURITY: Only the user who made this payment may activate their subscription
+    if (metadata.user_id !== req.user.userId) {
+      return res.status(403).json({ error: 'This payment does not belong to your account' });
     }
 
     const { user_id, plan_id, billing_cycle, tenant_id } = metadata;
@@ -245,12 +271,16 @@ router.post('/activate', async (req, res) => {
     console.error('Error activating subscription:', error);
     res.status(500).json({ error: 'Failed to activate subscription' });
   }
+  /* eslint-enable no-unreachable */
 });
 
 // Cancel subscription
-router.post('/cancel/:userId', async (req, res) => {
+// SECURITY: Users do not self-cancel - cancellation is handled by support after
+// a conversation (call-centre model). Restrict this endpoint to platform admins.
+router.post('/cancel/:userId', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { userId } = req.params;
+    // Admin/support may cancel the subscription identified by :userId
+    const userId = req.params.userId;
 
     const result = await pool.query(`
       UPDATE user_subscriptions

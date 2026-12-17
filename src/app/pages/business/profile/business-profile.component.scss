@@ -286,6 +286,47 @@ $space-2xl: 3rem;
   }
 }
 
+// Hours Header with Toggle
+.hours-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $space-lg;
+
+  h2 {
+    margin: 0;
+  }
+
+  .time-format-toggle {
+    display: flex;
+    align-items: center;
+    gap: $space-xs;
+    padding: $space-xs $space-sm;
+    background: transparent;
+    border: 1px solid $color-black;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: $font-sans;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: $color-gray-600;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: $color-gray-100;
+      color: $color-black;
+    }
+
+    .format-label {
+      font-weight: 600;
+    }
+
+    svg {
+      opacity: 0.7;
+    }
+  }
+}
+
 // Hours Grid
 .hours-grid {
   display: flex;
@@ -551,6 +592,127 @@ $space-2xl: 3rem;
   }
 }
 
+// Cuisine Picker
+.cuisine-picker {
+  .selected-cuisine-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-sm;
+    margin-bottom: $space-md;
+
+    .cuisine-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: $space-xs;
+      padding: $space-xs $space-sm;
+      background: $color-gray-100;
+      border: 1px solid $color-black;
+      font-family: $font-sans;
+      font-size: 0.875rem;
+      color: $color-black;
+
+      .chip-remove {
+        background: none;
+        border: none;
+        color: $color-black;
+        cursor: pointer;
+        font-size: 1.25rem;
+        line-height: 1;
+        padding: 0;
+        margin-left: $space-xs;
+
+        &:hover {
+          color: $color-error;
+        }
+      }
+    }
+  }
+
+  .cuisine-search {
+    width: 100%;
+    padding: $space-sm $space-md;
+    border: 1px solid $color-black;
+    font-family: $font-sans;
+    font-size: 0.875rem;
+    margin-bottom: $space-md;
+
+    &:focus {
+      outline: none;
+      border-color: $color-black;
+      box-shadow: 0 0 0 1px $color-black;
+    }
+  }
+
+  .cuisine-scroll {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid $color-gray-200;
+    padding: $space-md;
+    background: $color-white;
+
+    .cuisine-region {
+      margin-bottom: $space-lg;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      h4 {
+        font-family: $font-sans;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $color-gray-600;
+        margin: 0 0 $space-sm;
+        padding-bottom: $space-xs;
+        border-bottom: 1px solid $color-gray-200;
+      }
+
+      .cuisine-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: $space-sm;
+
+        .cuisine-option {
+          display: flex;
+          align-items: center;
+          gap: $space-sm;
+          padding: $space-xs;
+          cursor: pointer;
+          font-family: $font-sans;
+          font-size: 0.875rem;
+          color: $color-black;
+          transition: background-color 0.2s;
+
+          &:hover {
+            background: $color-gray-100;
+          }
+
+          input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: $color-black;
+          }
+
+          span {
+            user-select: none;
+          }
+        }
+      }
+    }
+  }
+
+  .hint {
+    font-family: $font-sans;
+    font-size: 0.75rem;
+    color: $color-gray-600;
+    margin: $space-sm 0;
+    font-style: italic;
+  }
+}
+
 // Animation
 @keyframes spin {
   0% {
@@ -582,6 +744,73 @@ $space-2xl: 3rem;
   .hours-grid .hours-row {
     grid-template-columns: 1fr;
     gap: $space-sm;
+  }
+
+  .hours-header {
+    flex-direction: row;
+    gap: $space-sm;
+
+    h2 {
+      font-size: 1.5rem;
+    }
+
+    .time-format-toggle {
+      padding: $space-xs $space-sm;
+      font-size: 0.75rem;
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+  }
+
+  .hours-grid .hours-row .time-inputs {
+    flex-wrap: wrap;
+    gap: $space-sm;
+
+    input[type='time'] {
+      min-width: 100px;
+      flex: 1;
+    }
+  }
+}
+
+// Very small mobile
+@media (max-width: 480px) {
+  .hours-header {
+    h2 {
+      font-size: 1.25rem;
+    }
+
+    .time-format-toggle {
+      padding: 4px 8px;
+      font-size: 0.7rem;
+      gap: 4px;
+
+      svg {
+        width: 12px;
+        height: 12px;
+      }
+    }
+  }
+
+  .hours-grid .hours-row {
+    padding: $space-sm;
+
+    .day-checkbox label {
+      font-size: 0.8rem;
+    }
+
+    .time-inputs input[type='time'] {
+      min-width: 90px;
+      padding: 6px;
+      font-size: 0.8rem;
+    }
+
+    .closed-indicator {
+      font-size: 0.8rem;
+    }
   }
 
   .form-actions {

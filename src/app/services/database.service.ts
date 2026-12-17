@@ -27,7 +27,7 @@ interface BusinessData {
   slug: string;
   description: string;
   cuisine_types: string[];
-  price_range: 'budget' | 'moderate' | 'expensive' | 'fine_dining';
+  price_range: 'budget' | 'moderate' | 'premium' | 'luxury';
   average_rating: number;
   total_reviews: number;
   phone: string;

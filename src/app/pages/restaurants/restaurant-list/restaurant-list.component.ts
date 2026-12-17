@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { PublicBusiness, PublicBusinessService } from '../../../core/services/public-business.service';
+import { PublicBusiness, PublicBusinessHour, PublicBusinessService } from '../../../core/services/public-business.service';
 
 import { BannerAdComponent } from '../../../shared/components/ads/banner-ad/banner-ad.component';
 import { CommonModule } from '@angular/common';
@@ -8,6 +8,15 @@ import { PublicStatsService } from '../../../core/services/public-stats.service'
 import { RouterModule } from '@angular/router';
 import { FavoritesService } from '../../../services/favorites.service';
 import { AuthService } from '../../../core/services/auth.service';
+import {
+  CatalogCuisine,
+  CatalogBusinessType,
+  CatalogCountry,
+  CatalogPriceRange,
+  CatalogService,
+  priceBandLabel,
+  priceBandShortLabel
+} from '../../../core/services/catalog.service';
 
 interface Restaurant {
   id: string;
@@ -40,10 +49,16 @@ export class RestaurantListComponent implements OnInit {
   private publicStatsService = inject(PublicStatsService);
   private favoritesService = inject(FavoritesService);
   private authService = inject(AuthService);
+  private catalog = inject(CatalogService);
 
   searchQuery = signal<string>('');
   selectedCuisine = signal<string>('');
   selectedPriceRange = signal<string>('');
+  selectedBusinessType = signal<string>('');
+  selectedCountry = signal<string>('');
+  loading = signal<boolean>(false);
+  /** Total rows matching the current filters, straight from the API. */
+  total = signal<number>(0);
 
   restaurants = signal<Restaurant[]>([]);
   stats = signal({
@@ -56,47 +71,41 @@ export class RestaurantListComponent implements OnInit {
   // Error state for when API fails
   loadError = signal<string | null>(null);
 
-  // Standard cuisine types - same as specialists page
-  cuisineTypes = [
-    'All Cuisines',
-    'Italian',
-    'French',
-    'Japanese',
-    'Chinese',
-    'Indian',
-    'Mexican',
-    'Thai',
-    'Mediterranean',
-    'African',
-    'American',
-    'Fusion',
-    'Vegan',
-    'Vegetarian',
-    'Seafood',
-    'Steakhouse',
-    'BBQ',
-    'Sushi',
-    'Pizza',
-    'Burgers',
-    'Fine Dining',
-    'Casual Dining',
-    'Fast Food',
-    'Cafe',
-    'Bakery',
-    'Desserts',
-    'Chinese',
-    'Indian',
-    'Thai',
-    'French'
-  ];
+  /**
+   * Cuisines come from the `cuisines` table via GET /api/catalog/cuisines.
+   * The old hardcoded array held only 26 entries, listed some twice
+   * (Chinese, Indian, Thai, French) and mixed in venue types such as
+   * 'Fine Dining', 'Cafe' and 'Bakery' that can never match a cuisine value.
+   */
+  cuisineTypes = signal<CatalogCuisine[]>([]);
+  cuisineRegions = signal<{ region: string; cuisines: CatalogCuisine[] }[]>([]);
+  businessTypeOptions = signal<CatalogBusinessType[]>([]);
+  countryOptions = signal<CatalogCountry[]>([]);
+  priceBandOptions = signal<CatalogPriceRange[]>([]);
 
-  priceRanges = [
-    { label: 'All Prices', value: '' },
-    { label: 'Budget ($)', value: '$' },
-    { label: 'Moderate ($$)', value: '$$' },
-    { label: 'Expensive ($$$)', value: '$$$' },
-    { label: 'Fine Dining ($$$$)', value: '$$$$' }
-  ];
+  /**
+   * Price bands come from `price_range_bands` (ZAR only, symbol from the DB).
+   * The old hardcoded list emitted '$'-based values while cards rendered 'R',
+   * and the filter compared them with `===`, so it never matched.
+   */
+  priceRanges = computed(() => this.priceBandOptions());
+
+  /** Full label for the filter dropdown: "Moderate · R100 – R250". */
+  readonly priceBandLabel = priceBandLabel;
+
+  /**
+   * Display label for a restaurant's derived price tier.
+   *
+   * Resolved at render time from the catalog rather than stored on the card,
+   * because the bands arrive asynchronously. Renders "Moderate · R100–R250"
+   * instead of the raw slug or a meaningless "RR". A restaurant with no priced
+   * menu has no tier at all, so nothing is shown rather than guessing one.
+   */
+  priceLabel(slug: string): string {
+    if (!slug) return '';
+    const band = this.priceBandOptions().find((b) => b.slug === slug);
+    return band ? priceBandShortLabel(band) : '';
+  }
 
   filteredRestaurants = signal<Restaurant[]>([]);
 
@@ -117,7 +126,7 @@ export class RestaurantListComponent implements OnInit {
 
   // Computed: total pages
   totalPages = computed(() => {
-    return Math.ceil(this.filteredRestaurants().length / this.pageSize());
+    return Math.max(1, Math.ceil(this.filteredRestaurants().length / this.pageSize()));
   });
 
   // Track favorite restaurants (stored in localStorage)
@@ -126,24 +135,53 @@ export class RestaurantListComponent implements OnInit {
   ngOnInit(): void {
     // Load favorites from localStorage
     this.loadFavorites();
+    this.loadCatalogs();
     this.loadRestaurants();
     this.loadStatistics();
   }
 
+  /** Fetch the reference data that backs every dropdown on this page. */
+  private loadCatalogs(): void {
+    this.catalog.getCuisines().subscribe(list => this.cuisineTypes.set(list));
+    this.catalog.getCuisinesByRegion().subscribe(list => this.cuisineRegions.set(list));
+    this.catalog.getBusinessTypes().subscribe(list => this.businessTypeOptions.set(list));
+    this.catalog.getPriceRanges().subscribe(list => this.priceBandOptions.set(list));
+    this.catalog.getCountries().subscribe(list => this.countryOptions.set(list));
+  }
+
+  /**
+   * Load restaurants for the current filter selection.
+   *
+   * The page size is sent as `limit` so the API paginates for us; `page` is kept
+   * 1 and slicing happens client-side within the fetched window, which keeps the
+   * existing paginator component working while still filtering in SQL.
+   */
   loadRestaurants(): void {
     this.loadError.set(null);
-    this.publicBusinessService.getBusinesses({ limit: 100 }).subscribe({
+    this.loading.set(true);
+
+    this.publicBusinessService.getBusinesses({
+      limit: 100,
+      cuisine: this.selectedCuisine() || undefined,
+      priceRange: this.selectedPriceRange() || undefined,
+      type: this.selectedBusinessType() || undefined,
+      country: this.selectedCountry() || undefined,
+      search: this.searchQuery().trim() || undefined
+    }).subscribe({
       next: (response) => {
         const restaurants = response.businesses.map(business => this.mapBusinessToRestaurant(business));
         this.restaurants.set(restaurants);
+        this.total.set(response.total ?? restaurants.length);
         this.updateFilters();
-        // Keep standard cuisine types - don't override with business types
+        this.loading.set(false);
       },
       error: (error) => {
         console.error('Error loading restaurants:', error);
         this.loadError.set('Unable to load restaurants. Please try again later.');
         this.restaurants.set([]);
+        this.total.set(0);
         this.updateFilters();
+        this.loading.set(false);
       }
     });
   }
@@ -170,24 +208,36 @@ export class RestaurantListComponent implements OnInit {
       ? business.profilePhotos[0]
       : 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400&h=300&fit=crop';
 
-    // Determine if open based on current time and business hours
-    const isOpen = this.isBusinessOpen(business.opensAt, business.closesAt);
+    // Determine if open based on the hours the owner actually saved.
+    const isOpen = this.isBusinessOpen(business.hours, business.opensAt, business.closesAt);
 
     // Map facilities to features
     const features = business.facilities || [];
 
-    // Get primary cuisine from cuisineTypes array, or fallback to businessType display
-    const cuisine = business.cuisineTypes && business.cuisineTypes.length > 0
-      ? business.cuisineTypes[0] // Use first cuisine type
-      : this.formatBusinessType(business.businessType); // Fallback to formatted business type
+    // Show every cuisine, joined. Previously this took only cuisineTypes[0], so a
+    // business tagged ['Italian','Pizza'] was unreachable under "Pizza".
+    // `cuisines` is the catalog-backed list with display names; cuisineTypes is the
+    // legacy slug array kept as a fallback.
+    const cuisineNames = (business.cuisines?.length
+      ? business.cuisines.map(c => c.name)
+      : (business.cuisineTypes ?? [])
+    ).filter(Boolean);
+    const cuisine = cuisineNames.length
+      ? cuisineNames.join(', ')
+      : 'Not set yet';
 
     return {
       id: business.id,
       name: business.businessName,
       cuisine,
-      priceRange: this.convertPriceRangeToSymbol(business.priceRange), // Auto-calculated from menu prices
-      rating: 0, // Will be populated when reviews are available
-      reviewCount: 0, // Will be populated when reviews are available
+      // Industry-standard tier derived from menu prices (migration 050). The symbol
+      // comes from the price_range_bands catalog, so the card and the filter always
+      // agree - previously the card rendered 'RR' while the dropdown compared '$'.
+      priceRange: business.priceRange ?? '',
+      // The API selected these columns all along and then dropped them from the response,
+      // which is why every card showed "New" and "No reviews yet".
+      rating: business.averageRating ?? 0,
+      reviewCount: business.totalReviews ?? 0,
       image,
       address: business.address || 'Address not provided',
       distance: 'N/A', // Would need geolocation to calculate
@@ -208,82 +258,109 @@ export class RestaurantListComponent implements OnInit {
   }
 
   /**
-   * Convert price range tier to display symbols
-   * Based on industry standards (Yelp, Google, OpenTable)
+   * Is this business open right now?
+   *
+   * Uses the per-day `business_hours` rows the owner sets in the dashboard. It previously
+   * used businesses.opens_at / closes_at instead, which no owner-facing screen writes, so
+   * the badge was effectively hardcoded.
+   *
+   * Falls back to the legacy single window only when there are no per-day rows at all, so
+   * any business that does have the legacy columns populated keeps working.
+   *
+   * A business that has never set hours is treated as open: showing a closed badge for
+   * every new listing would be worse than showing nothing, and "Closed" on every card
+   * would read as broken rather than as information.
    */
-  private convertPriceRangeToSymbol(priceRange?: string): string {
-    const priceMap: { [key: string]: string } = {
-      'budget': 'R',      // R0-15 average
-      'moderate': 'RR',   // R16-30 average
-      'expensive': 'RRR', // R31-60 average
-      'luxury': 'RRRR'    // R61+ average
-    };
-    return priceMap[priceRange || 'moderate'] || 'RR';
+  private isBusinessOpen(
+    hours?: PublicBusinessHour[] | null,
+    legacyOpensAt?: string | null,
+    legacyClosesAt?: string | null
+  ): boolean {
+    if (!hours || hours.length === 0) {
+      return this.isWithinWindow(legacyOpensAt, legacyClosesAt);
+    }
+
+    // JS getDay() is 0 = Sunday, which matches business_hours.day_of_week.
+    const today = new Date().getDay();
+    const todaysHours = hours.find(h => h.dayOfWeek === today);
+
+    // The owner only configured some days. Treat an unconfigured day as open rather than
+    // inventing a closure they never asked for.
+    if (!todaysHours) return true;
+    if (todaysHours.isClosed) return false;
+    if (!todaysHours.openTime || !todaysHours.closeTime) return true;
+
+    return this.isWithinWindow(todaysHours.openTime, todaysHours.closeTime);
   }
 
-  private isBusinessOpen(opensAt?: string, closesAt?: string): boolean {
-    if (!opensAt || !closesAt) return true; // Assume open if hours not set
+  /**
+   * Whether 'now' falls inside an HH:MM window, handling windows that cross midnight
+   * (a bar open 18:00-02:00 is open at 01:00 but not at 12:00).
+   */
+  private isWithinWindow(open?: string | null, close?: string | null): boolean {
+    if (!open || !close) return true;
+
+    const toMinutes = (value: string): number => {
+      const [h, m] = value.split(':').map(Number);
+      return h * 60 + m;
+    };
 
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
 
-    const [openHour, openMin] = opensAt.split(':').map(Number);
-    const [closeHour, closeMin] = closesAt.split(':').map(Number);
+    const openTime = toMinutes(open);
+    const closeTime = toMinutes(close);
 
-    const openTime = openHour * 60 + openMin;
-    const closeTime = closeHour * 60 + closeMin;
+    if (openTime === closeTime) return true;
+
+    // Overnight window, e.g. open 18:00, close 02:00.
+    if (openTime > closeTime) {
+      return currentTime >= openTime || currentTime <= closeTime;
+    }
 
     return currentTime >= openTime && currentTime <= closeTime;
   }
 
+  /** Search is executed by the API so it covers every business, not just page 1. */
   onSearchChange(query: string): void {
     this.searchQuery.set(query);
-    this.updateFilters();
+    this.loadRestaurants();
   }
 
-  onCuisineChange(cuisine: string): void {
-    this.selectedCuisine.set(cuisine);
-    this.updateFilters();
+  onCuisineChange(cuisineSlug: string): void {
+    this.selectedCuisine.set(cuisineSlug);
+    this.loadRestaurants();
   }
 
   onPriceRangeChange(priceRange: string): void {
     this.selectedPriceRange.set(priceRange);
-    this.updateFilters();
+    this.loadRestaurants();
   }
 
-  private updateFilters(): void {
-    let filtered = this.restaurants();
-
-    // Filter by search query
-    const query = this.searchQuery().toLowerCase();
-    if (query) {
-      filtered = filtered.filter(restaurant =>
-        restaurant.name.toLowerCase().includes(query) ||
-        restaurant.cuisine.toLowerCase().includes(query) ||
-        restaurant.address.toLowerCase().includes(query)
-      );
-    }
-
-    // Filter by cuisine
-    const cuisine = this.selectedCuisine();
-    if (cuisine && cuisine !== 'All Cuisines') {
-      filtered = filtered.filter(restaurant =>
-        restaurant.cuisine === cuisine
-      );
-    }
-
-    // Filter by price range
-    const priceRange = this.selectedPriceRange();
-    if (priceRange) {
-      filtered = filtered.filter(restaurant =>
-        restaurant.priceRange === priceRange
-      );
-    }
-
-    this.filteredRestaurants.set(filtered);
-    // Reset to first page when filters change
-    this.currentPage.set(1);
+  onBusinessTypeChange(businessType: string): void {
+    this.selectedBusinessType.set(businessType);
+    this.loadRestaurants();
   }
+
+  onCountryChange(country: string): void {
+    this.selectedCountry.set(country);
+    this.loadRestaurants();
+  }
+
+  /**
+   * Filters are applied in SQL, not in the browser.
+   *
+   * The old implementation fetched the first 100 businesses and then filtered
+   * them with strict `===`. That made the cuisine/price filters unable to see
+   * anything past page 1, compared a joined cuisine label against a single
+   * cuisine, and compared 'RR' against '$' - so any filter produced zero results.
+   */
+private updateFilters(): void {
+      // Results now come back pre-filtered from the API; there is no client-side
+      // filtering left to do.
+      this.filteredRestaurants.set(this.restaurants());
+      this.currentPage.set(1);
+    }
 
   getStarArray(rating: number): boolean[] {
     return Array(5).fill(false).map((_, i) => i < Math.floor(rating));
@@ -301,7 +378,9 @@ export class RestaurantListComponent implements OnInit {
     this.searchQuery.set('');
     this.selectedCuisine.set('');
     this.selectedPriceRange.set('');
-    this.updateFilters();
+    this.selectedBusinessType.set('');
+    this.selectedCountry.set('');
+    this.loadRestaurants();
   }
 
   // ==================== PAGINATION FUNCTIONALITY ====================

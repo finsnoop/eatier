@@ -151,7 +151,10 @@
                       <p class="placement-desc">{{ placement.description }}</p>
                       <div class="placement-meta">
                         <span>{{ placement.width }}x{{ placement.height }}px</span>
-                        <span>{{ placement.pageLocation }}</span>
+                        <span class="placement-space">{{ placementLabel(placement) }}</span>
+                        @if (placement.rotationIntervalMs) {
+                          <span>rotates every {{ placement.rotationIntervalMs / 1000 }}s</span>
+                        }
                       </div>
                     </div>
                   }
@@ -222,56 +225,19 @@
                 <div class="range-val">{{ targetingForm.get('radius')?.value }} km</div>
               </div>
             </div>
-            <div class="form-section">
-              <h3 class="sec-title">Demographic Targeting</h3>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="ageMin" class="form-label">Age Range</label>
-                  <div class="age-row">
-                    <input type="number" id="ageMin" formControlName="ageMin" min="13" max="100" class="form-input age-inp" placeholder="Min">
-                    <span class="age-sep">to</span>
-                    <input type="number" id="ageMax" formControlName="ageMax" min="13" max="100" class="form-input age-inp" placeholder="Max">
+              <div class="form-section">
+                <h3 class="sec-title">Demographic Targeting</h3>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="ageMin" class="form-label">Age Range <span class="opt">(Optional)</span></label>
+                    <div class="age-row">
+                      <input type="number" id="ageMin" formControlName="ageMin" min="13" max="100" class="form-input age-inp" placeholder="Min">
+                      <span class="age-sep">to</span>
+                      <input type="number" id="ageMax" formControlName="ageMax" min="13" max="100" class="form-input age-inp" placeholder="Max">
+                    </div>
                   </div>
                 </div>
               </div>
-              <div class="form-group">
-                <label class="form-label">Gender</label>
-                <div class="chip-group">
-                  <button type="button" class="chip" [class.selected]="targetingForm.get('gender')?.value === 'all'" (click)="targetingForm.patchValue({ gender: 'all' })">All Genders</button>
-                  <button type="button" class="chip" [class.selected]="targetingForm.get('gender')?.value === 'male'" (click)="targetingForm.patchValue({ gender: 'male' })">Male</button>
-                  <button type="button" class="chip" [class.selected]="targetingForm.get('gender')?.value === 'female'" (click)="targetingForm.patchValue({ gender: 'female' })">Female</button>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">User Types *</label>
-                <div class="chip-group">
-                  @for (userType of userTypeOptions; track userType.value) {
-                    <button type="button" class="chip" [class.selected]="isUserTypeSelected(userType.value)" (click)="toggleUserType(userType.value)">
-                      @if (isUserTypeSelected(userType.value)) { <lucide-icon [img]="Check" [size]="14"></lucide-icon> }
-                      {{ userType.label }}
-                    </button>
-                  }
-                </div>
-              </div>
-            </div>
-            <div class="form-section">
-              <h3 class="sec-title">Interest & Keyword Targeting</h3>
-              <div class="form-group">
-                <label for="interests" class="form-label">Interests</label>
-                <input type="text" id="interests" class="form-input" placeholder="e.g., fine dining, local cuisine, food photography" (keydown.enter)="$event.preventDefault()">
-                <span class="form-hint">Press Enter to add interests</span>
-              </div>
-              <div class="form-group">
-                <label for="keywords" class="form-label">Keywords</label>
-                <input type="text" id="keywords" class="form-input" placeholder="e.g., restaurant, food, dining" (keydown.enter)="$event.preventDefault()">
-                <span class="form-hint">Keywords that describe your business</span>
-              </div>
-              <div class="form-group">
-                <label for="excludedKeywords" class="form-label">Excluded Keywords</label>
-                <input type="text" id="excludedKeywords" class="form-input" placeholder="e.g., fast food, delivery" (keydown.enter)="$event.preventDefault()">
-                <span class="form-hint">Keywords to avoid targeting</span>
-              </div>
-            </div>
           </form>
         </div>
       }
@@ -284,19 +250,7 @@
             <p class="card-desc">Create compelling content that attracts customers</p>
           </div>
           <form [formGroup]="contentForm" class="card-form">
-            <div class="form-group">
-              <label for="headline" class="form-label">Headline *</label>
-              <input type="text" id="headline" formControlName="headline" class="form-input" placeholder="e.g., Taste Summer at Our Restaurant" maxlength="100">
-              <span class="form-hint">Make it catchy and attention-grabbing</span>
-            </div>
-            <div class="form-group">
-              <label for="adDescription" class="form-label">Description *</label>
-              <textarea id="adDescription" formControlName="description" class="form-textarea" placeholder="Fresh seasonal ingredients, expertly crafted dishes..." maxlength="300" rows="3"></textarea>
-            </div>
-            <div class="form-group">
-              <label for="subheading" class="form-label">Subheading <span class="opt">(Optional)</span></label>
-              <input type="text" id="subheading" formControlName="subheading" class="form-input" placeholder="e.g., Limited time offer" maxlength="150">
-            </div>
+            <p class="form-hint">Your ad headline and description are taken from the title &amp; description you entered in <strong>Basic Information</strong>. Here you pick the call-to-action and media.</p>
             <div class="form-section">
               <h3 class="sec-title">Call to Action</h3>
               <div class="form-group">
@@ -394,6 +348,13 @@
             <h2 class="card-title">Budget & Pricing</h2>
             <p class="card-desc">Set your advertising budget and payment preferences</p>
           </div>
+          @if (advertisingNotice()) {
+            <div class="ad-allocation-warning">
+              <lucide-icon [img]="AlertTriangle" [size]="16"></lucide-icon>
+              <span>{{ advertisingNotice() }}</span>
+              <a routerLink="/pricing" class="banner-upgrade">Upgrade plan &rarr;</a>
+            </div>
+          }
           <form [formGroup]="budgetForm" class="card-form">
             <div class="info-box">
               <div class="info-body">
@@ -401,19 +362,11 @@
                 <p>Start with a modest budget and increase based on performance. Minimum spend is R{{ selectedAdType()?.minBudget || 5 }}/day for {{ selectedAdType()?.label || 'this' }} ads.</p>
               </div>
             </div>
-            <div class="form-group">
-              <label for="currency" class="form-label">Currency *</label>
-              <select id="currency" formControlName="currency" class="form-select">
-                @for (currency of currencies; track currency.value) {
-                  <option [value]="currency.value">{{ currency.symbol }} {{ currency.label }}</option>
-                }
-              </select>
-            </div>
             <div class="form-row">
               <div class="form-group">
                 <label for="totalBudget" class="form-label">Total Campaign Budget *</label>
                 <div class="input-symbol">
-                  <span class="isym">$</span>
+                  <span class="isym">R</span>
                   <input type="number" id="totalBudget" formControlName="totalBudget" class="form-input inp-sym" min="5" step="5" placeholder="100">
                 </div>
                 <span class="form-hint">Total amount you want to spend on this campaign</span>
@@ -421,19 +374,11 @@
               <div class="form-group">
                 <label for="dailyBudget" class="form-label">Daily Budget *</label>
                 <div class="input-symbol">
-                  <span class="isym">$</span>
+                  <span class="isym">R</span>
                   <input type="number" id="dailyBudget" formControlName="dailyBudget" class="form-input inp-sym" min="5" step="1" placeholder="10">
                 </div>
                 <span class="form-hint">Maximum amount to spend per day</span>
               </div>
-            </div>
-            <div class="form-group">
-              <label for="billingCycle" class="form-label">Billing Cycle *</label>
-              <select id="billingCycle" formControlName="billingCycle" class="form-select">
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
             </div>
             <div class="budget-breakdown">
               <h3 class="bb-title">Budget Breakdown</h3>
@@ -473,16 +418,6 @@
                 <span class="form-hint">Leave empty to run until budget is exhausted</span>
               </div>
             }
-            <div class="form-group">
-              <label for="timezone" class="form-label">Timezone *</label>
-              <select id="timezone" formControlName="timezone" class="form-select">
-                <option value="UTC">UTC (Coordinated Universal Time)</option>
-                <option value="EAT">EAT (East Africa Time)</option>
-                <option value="EST">EST (Eastern Standard Time)</option>
-                <option value="PST">PST (Pacific Standard Time)</option>
-                <option value="GMT">GMT (Greenwich Mean Time)</option>
-              </select>
-            </div>
             <div class="summary-card">
               <h3 class="summary-title">Campaign Summary</h3>
               <div class="summary-grid">
@@ -503,6 +438,21 @@
   <!-- Navigation Footer -->
   <section class="section ad-footer">
     <div class="section-inner">
+      @if (errorMessage()) {
+        <div class="feedback-banner error">
+          <lucide-icon [img]="AlertTriangle" [size]="18"></lucide-icon>
+          <span>{{ errorMessage() }}</span>
+          @if (errorNeedsUpgrade()) {
+            <a routerLink="/pricing" class="banner-upgrade">Upgrade plan &rarr;</a>
+          }
+        </div>
+      }
+      @if (successMessage()) {
+        <div class="feedback-banner success">
+          <lucide-icon [img]="CheckCircle" [size]="18"></lucide-icon>
+          <span>{{ successMessage() }}</span>
+        </div>
+      }
       <div class="nav-row">
         @if (currentStep() > 1) {
           <button type="button" class="btn btn-secondary" (click)="previousStep()">
@@ -517,7 +467,7 @@
           </button>
         }
         @if (currentStep() === totalSteps()) {
-          <button type="button" class="btn btn-primary launch-btn" [disabled]="!canProceedToNext() || isSubmitting()" (click)="submitCampaign()" style="margin-left: auto;">
+          <button type="button" class="btn btn-primary launch-btn" [disabled]="!canProceedToNext() || isSubmitting() || !hasEnoughAdCredits()" (click)="submitCampaign()" style="margin-left: auto;" [title]="advertisingNotice() || ''">
             @if (isSubmitting()) {
               <span class="btn-spinner"></span>
               {{ isEditMode() ? 'Updating...' : 'Creating...' }}

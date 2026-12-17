@@ -21,6 +21,7 @@
           <span class="save-badge">Save up to 17%</span>
         </span>
       </div>
+      <p class="price-vat-note">Prices shown include 15% VAT. Card processing/merchant fees may apply.</p>
     </div>
   </section>
 
@@ -39,11 +40,38 @@
     </div>
   </section>
 
+  <!-- Payment Method -->
+  <section class="payment-method-section">
+    <div class="pm-label">Pay with</div>
+    <div class="pm-options">
+      <button type="button" class="pm-option" [class.active]="paymentProvider() === 'zapper'" (click)="setPaymentProvider('zapper')">
+        <span class="pm-name">Zapper</span>
+        <span class="pm-desc">Card &amp; QR (secure hosted page)</span>
+      </button>
+      <button type="button" class="pm-option" [class.active]="paymentProvider() === 'bank'" (click)="setPaymentProvider('bank')">
+        <span class="pm-name">Bank Transfer / EFT</span>
+        <span class="pm-desc">Wire directly to our business account</span>
+      </button>
+    </div>
+  </section>
+
   <!-- Error -->
   @if (error()) {
     <div class="error-banner">
       <lucide-icon [img]="AlertTriangle" [size]="18"></lucide-icon>
       <span>{{ error() }}</span>
+    </div>
+  }
+
+  <!-- Bank transfer pending confirmation -->
+  @if (bankSubmitted()) {
+    <div class="bank-pending-banner">
+      <lucide-icon [img]="AlertTriangle" [size]="18"></lucide-icon>
+      <span>
+        Bank transfer request received. Your plan will be activated once the payment reflects in our account.
+        @if (bankReference()) { Please use <strong>{{ bankReference() }}</strong> as the payment reference. }
+        You can track it under Accounts in your dashboard.
+      </span>
     </div>
   }
 
@@ -126,7 +154,7 @@
             <lucide-icon [img]="Lock" [size]="28"></lucide-icon>
           </div>
           <h3>Secure Payments</h3>
-          <p>All transactions are processed securely through Paystack</p>
+          <p>All transactions are processed securely through Zapper</p>
         </div>
         <div class="benefit-card">
           <div class="benefit-icon-wrap">
@@ -164,7 +192,7 @@
         </div>
         <div class="faq-item">
           <h4>What payment methods do you accept?</h4>
-          <p>We accept all major credit/debit cards, bank transfers, and mobile money through Paystack.</p>
+          <p>We accept all major credit/debit cards and Zapper QR payments, or pay directly by bank transfer (EFT).</p>
         </div>
         <div class="faq-item">
           <h4>Is there a contract or commitment?</h4>
@@ -187,3 +215,30 @@
     </div>
   </section>
 </div>
+
+<!-- Bank Transfer / EFT Modal -->
+@if (showBankDetails() && bankDetails()) {
+  <div class="modal-overlay" (click)="hideBankDetails()" role="dialog" aria-modal="true">
+    <div class="modal-content bank-modal" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="hideBankDetails()" aria-label="Close">&times;</button>
+      <h2>Pay by Bank Transfer / EFT</h2>
+      <p class="bank-summary">Transfer <strong>R{{ bankAmount() }}</strong> to the account below, and include your payment reference so we can match it:</p>
+      <div class="bank-reference">
+        <span>Payment Reference</span>
+        <strong>{{ bankReference() }}</strong>
+        <button type="button" class="copy-btn" (click)="copyBankReference()">Copy</button>
+      </div>
+      <div class="bank-details">
+        <div class="bank-row"><span>Bank</span><strong>{{ bankDetails().bankName }}</strong></div>
+        <div class="bank-row"><span>Account Holder</span><strong>{{ bankDetails().accountHolder }}</strong></div>
+        <div class="bank-row"><span>Account Type</span><strong>{{ bankDetails().accountType }}</strong></div>
+        <div class="bank-row"><span>Account Number</span><strong>{{ bankDetails().accountNumber }}</strong></div>
+        <div class="bank-row"><span>Branch Code</span><strong>{{ bankDetails().branchCode }}</strong></div>
+      </div>
+      @if (bankInstructions()) {
+        <p class="bank-note">{{ bankInstructions() }}</p>
+      }
+      <button type="button" class="btn-primary bank-done" (click)="confirmBankTransfer()">Done, I've paid</button>
+    </div>
+  </div>
+}

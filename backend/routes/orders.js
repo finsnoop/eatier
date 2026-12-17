@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
+const zapperService = require('../services/zapperService');
 
 // Generate order number
 function generateOrderNumber() {
@@ -18,7 +19,7 @@ router.get('/', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.userId;
     const tenantId = req.user.tenant_id;
-    const { status, limit = 20, offset = 0 } = req.query;
+    const { status, limit = 20, offset = 0, search } = req.query;
 
     let query = `
       SELECT o.*, b.business_name as business_name, b.logo_url as business_logo,
@@ -36,16 +37,43 @@ router.get('/', authenticateToken, async (req, res) => {
       paramIndex++;
     }
 
+    if (search) {
+      query += ` AND (
+        o.order_number ILIKE $${paramIndex} OR
+        b.business_name ILIKE $${paramIndex} OR
+        o.items::text ILIKE $${paramIndex}
+      )`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
     query += ` ORDER BY o.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     params.push(parseInt(limit), parseInt(offset));
 
     const result = await pool.query(query, params);
 
-    // Get total count
-    const countResult = await pool.query(
-      `SELECT COUNT(*) FROM orders WHERE user_id = $1 AND tenant_id = $2`,
-      [userId, tenantId]
-    );
+    // Get total count (with search filter if applicable)
+    let countQuery = `SELECT COUNT(*) FROM orders o LEFT JOIN businesses b ON o.business_id = b.id WHERE o.user_id = $1 AND o.tenant_id = $2`;
+    const countParams = [userId, tenantId];
+    let countParamIndex = 3;
+
+    if (status) {
+      countQuery += ` AND o.status = $${countParamIndex}`;
+      countParams.push(status);
+      countParamIndex++;
+    }
+
+    if (search) {
+      countQuery += ` AND (
+        o.order_number ILIKE $${countParamIndex} OR
+        b.business_name ILIKE $${countParamIndex} OR
+        o.items::text ILIKE $${countParamIndex}
+      )`;
+      countParams.push(`%${search}%`);
+      countParamIndex++;
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
 
     res.json({
       orders: result.rows.map(order => ({
@@ -403,7 +431,8 @@ router.post('/guest', async (req, res) => {
       subtotal,
       taxAmount,
       deliveryFee,
-      totalAmount
+      totalAmount,
+      cartId
     } = req.body;
 
     // Validate required fields
@@ -440,7 +469,7 @@ router.post('/guest', async (req, res) => {
 
     // Calculate totals if not provided
     const calculatedSubtotal = subtotal || items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
-    const calculatedTaxAmount = taxAmount || (calculatedSubtotal * 0.15); // 15% tax
+    const calculatedTaxAmount = taxAmount || (calculatedSubtotal * 0.15); // 15% VAT (South Africa)
     const calculatedDeliveryFee = deliveryFee || (orderType === 'delivery' ? 5000 : 0);
     const calculatedTotal = totalAmount || (calculatedSubtotal + calculatedTaxAmount + calculatedDeliveryFee);
 
@@ -475,9 +504,87 @@ router.post('/guest', async (req, res) => {
 
     const order = orderResult.rows[0];
 
+    // For online payments (credit card / eWallet), create a Zapper session so the
+    // guest is redirected to the payment page instead of completing unpaid.
+    let paymentUrl = null;
+    let sessionId = null;
+    let reference = null;
+
+    if (paymentMethod === 'ewallet' || paymentMethod === 'credit_card') {
+      if (!zapperService.isConfigured()) {
+        await client.query('ROLLBACK');
+        return res.status(503).json({ error: 'Payment service not configured. Please contact support or try cash payment.' });
+      }
+
+      // Zapper merchantOrderId limit is 60 chars: GUEST_ + uuid-prefix + timestamp
+      reference = `GUEST_${order.id.replace(/-/g, '').substring(0, 12)}_${Date.now()}`;
+
+      const frontendUrl = process.env.FRONTEND_URL || 'https://itiyum.com';
+      const apiUrl = process.env.API_URL || process.env.API_BASE_URL || 'https://itiyum.com/api';
+      const notificationUrl = process.env.ZAPPER_WEBHOOK_URL || `${apiUrl}/payments/zapper/webhook`;
+      const returnUrl = `${frontendUrl}/payment/callback?orderId=${order.id}&provider=zapper`;
+      const cancelUrl = `${frontendUrl}/checkout/${cartId || ''}`;
+      const origin = frontendUrl;
+
+      let session;
+      try {
+        session = await zapperService.createSession({
+          requestId: zapperService.uuid(),
+          merchantOrderId: reference,
+          amountZAR: parseFloat(order.total_amount),
+          notificationUrl,
+          returnUrl,
+          cancelUrl,
+          origin,
+          siteName: 'Itiyum',
+          customFields: [
+            { key: 'Payment Type', value: 'guest_order' },
+            { key: 'Order ID', value: order.id },
+            { key: 'Guest Email', value: guestInfo.email },
+            { key: 'Guest Name', value: guestInfo.name },
+            { key: 'Payment Method', value: paymentMethod }
+          ]
+        });
+      } catch (zapperError) {
+        console.error('❌ Guest Zapper session creation failed:', zapperError.message);
+        await client.query('ROLLBACK');
+        return res.status(503).json({
+          error: `Payment service error: ${zapperError.message}. Please try cash payment or contact support.`
+        });
+      }
+
+      sessionId = session.sessionId;
+      paymentUrl = session.redirectUrl;
+
+      // Store pending payment transaction
+      await client.query(
+        `INSERT INTO payment_transactions (
+          id, order_id, tenant_id, email, amount, currency, channel,
+          status, reference, metadata, created_at
+        ) VALUES ($1, $2, $3, $4, $5, 'ZAR', $6, 'pending', $7, $8, NOW())`,
+        [
+          uuidv4(),
+          order.id,
+          tenantId,
+          guestInfo.email,
+          order.total_amount,
+          paymentMethod,
+          reference,
+          JSON.stringify({
+            guestName: guestInfo.name,
+            guestEmail: guestInfo.email,
+            guestPhone: guestInfo.phone,
+            orderNumber: order.order_number,
+            businessName: business.business_name,
+            zapper_session_id: sessionId
+          })
+        ]
+      );
+    }
+
     await client.query('COMMIT');
 
-    res.status(201).json({
+    const response = {
       message: 'Order created successfully',
       order: {
         id: order.id,
@@ -487,7 +594,16 @@ router.post('/guest', async (req, res) => {
         totalAmount: order.total_amount,
         createdAt: order.created_at
       }
-    });
+    };
+
+    if (paymentUrl) {
+      response.paymentUrl = paymentUrl;
+      response.sessionId = sessionId;
+      response.reference = reference;
+      response.provider = 'zapper';
+    }
+
+    res.status(201).json(response);
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error creating guest order:', error);

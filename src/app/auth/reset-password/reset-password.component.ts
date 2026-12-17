@@ -1,58 +1,95 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, ValidatorFn, AbstractControl } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, RouterModule],
-  template: `
-    <div class="auth-container">
-      <div class="auth-card">
-        <h1>Reset Password</h1>
-        <p>This feature is coming soon!</p>
-        <a routerLink="/auth/login" class="back-link">← Back to Login</a>
-      </div>
-    </div>
-  `,
-  styles: [`
-    .auth-container {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 2rem;
-    }
-    
-    .auth-card {
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(10px);
-      border-radius: 16px;
-      padding: 3rem;
-      text-align: center;
-      max-width: 400px;
-      width: 100%;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-    }
-    
-    h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: var(--clr-black);
-      margin-bottom: 1rem;
-    }
-    
-    p {
-      color: var(--clr-grey-700);
-      margin-bottom: 2rem;
-    }
-    
-    .back-link {
-      color: #667eea;
-      text-decoration: none;
-      font-weight: 500;
-    }
-  `]
+  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  templateUrl: './reset-password.component.html',
+  styleUrl: './reset-password.component.scss'
 })
-export class ResetPasswordComponent { }
+export class ResetPasswordComponent {
+  private fb = inject(FormBuilder);
+  private authService = inject(AuthService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  resetForm: FormGroup;
+  isLoading = signal<boolean>(false);
+  errorMessage = signal<string | null>(null);
+  successMessage = signal<string | null>(null);
+  showPassword = signal<boolean>(false);
+  showConfirmPassword = signal<boolean>(false);
+  private token: string | null = null;
+
+  constructor() {
+    this.token = this.route.snapshot.queryParamMap.get('token');
+
+    this.resetForm = this.fb.group({
+      password: ['', [Validators.required, Validators.minLength(8)]],
+      confirmPassword: ['', [Validators.required]]
+    }, { validators: this.passwordMatchValidator });
+  }
+
+  private passwordMatchValidator: ValidatorFn = (control: AbstractControl) => {
+    const password = control.get('password')?.value;
+    const confirm = control.get('confirmPassword')?.value;
+    return password === confirm ? null : { mismatch: true };
+  };
+
+  onSubmit(): void {
+    if (this.resetForm.invalid) {
+      this.resetForm.markAllAsTouched();
+      return;
+    }
+
+    if (!this.token) {
+      this.errorMessage.set('Invalid reset link. Please request a new password reset.');
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.authService.resetPassword(this.token, this.resetForm.value.password).subscribe({
+      next: (response) => {
+        this.isLoading.set(false);
+        this.successMessage.set(response?.message || 'Your password has been reset successfully.');
+        setTimeout(() => this.router.navigateByUrl('/login'), 2500);
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(error?.message || 'Failed to reset password. Please try again.');
+      }
+    });
+  }
+
+  togglePasswordVisibility(): void {
+    this.showPassword.update(show => !show);
+  }
+
+  toggleConfirmPasswordVisibility(): void {
+    this.showConfirmPassword.update(show => !show);
+  }
+
+  getFieldError(fieldName: string): string | null {
+    const field = this.resetForm.get(fieldName);
+    if (field && field.invalid && (field.dirty || field.touched)) {
+      if (field.errors?.['required']) {
+        return fieldName === 'password' ? 'New password is required' : 'Please confirm your new password';
+      }
+      if (field.errors?.['minlength']) {
+        return `Password must be at least ${field.errors?.['minlength'].requiredLength} characters`;
+      }
+    }
+    if (fieldName === 'confirmPassword' && this.resetForm.hasError('mismatch') && field?.dirty) {
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+}

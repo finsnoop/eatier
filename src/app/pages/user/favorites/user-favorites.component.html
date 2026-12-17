@@ -84,7 +84,7 @@
                 [value]="filters().cuisine"
                 (change)="updateFilter('cuisine', $any($event.target).value)">
                 <option value="all">All Cuisines</option>
-                @for (cuisine of cuisineOptions.slice(1); track cuisine) {
+                @for (cuisine of cuisineOptions().slice(1); track cuisine) {
                   <option [value]="cuisine">{{ cuisine }}</option>
                 }
               </select>

@@ -1,5 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
@@ -42,6 +42,7 @@ interface UptimeInfo {
 })
 export class SystemStatusComponent implements OnInit {
   private apiUrl = environment.apiUrl;
+  private platformId = inject(PLATFORM_ID);
 
   systemStatus = signal<SystemStatus | null>(null);
   uptimeInfo = signal<UptimeInfo | null>(null);
@@ -53,8 +54,10 @@ export class SystemStatusComponent implements OnInit {
 
   ngOnInit() {
     this.loadSystemStatus();
-    // Auto-refresh every 30 seconds
-    setInterval(() => this.loadSystemStatus(), 30000);
+    // Auto-refresh every 30 seconds (browser only; intervals block prerender)
+    if (isPlatformBrowser(this.platformId)) {
+      setInterval(() => this.loadSystemStatus(), 30000);
+    }
   }
 
   loadSystemStatus() {

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const adTrackingService = require('../services/adTrackingService');
+const { resolveAdSpace, knownAdSpaceKeys } = require('../services/adSpaceRegistry');
 
 /**
  * Get active ads by placement
@@ -21,56 +22,64 @@ router.get('/placements/:placement', async (req, res) => {
     // Map frontend placement names to backend position/page_location
     // Frontend adapts to whatever tiers are available in the database
     // Ads are ordered by tier priority (featured > premium > standard > basic)
-    const placementMap = {
-      'sidebar_ad': { position: 'sidebar', page_location: 'all_pages' },
-      'sidebar_left': { position: 'sidebar', page_location: 'all_pages' },
-      'sidebar_right': { position: 'sidebar', page_location: 'all_pages' },
-      'header_banner': { position: 'header', page_location: 'homepage' },
-      'footer_banner': { position: 'footer', page_location: 'all_pages' },
-      'inline_content': { position: 'inline', page_location: 'all_pages' },
-      'homepage_banner': { position: 'hero', page_location: 'homepage' },
-      'community_feed': { position: 'feed', page_location: 'community' },
-      'restaurant_list': { position: 'inline', page_location: 'restaurant_list' },
-      'restaurant_list_banner': { position: 'inline', page_location: 'restaurant_list' },
-      'specialist_list': { position: 'inline', page_location: 'specialists' },
-      'specialist_list_banner': { position: 'inline', page_location: 'specialists' },
-      'blog_list': { position: 'inline', page_location: 'blog' },
-      'blog_list_banner': { position: 'inline', page_location: 'blog' },
-      'grow_page': { position: 'inline', page_location: 'grow_page' },
-      'grow_page_banner': { position: 'inline', page_location: 'grow_page' }
-    };
+    // Placement keys are validated against the registry rather than pattern-matched.
+    //
+    // An unknown key is a hard 400. The previous fallback ("try to match by exact
+    // placement name") would happily serve whatever it found, which is how an advert
+    // bought for one space could be rendered in another. Failing loudly means the ad
+    // slot degrades to its empty state instead of showing the wrong advert - the lesser
+    // evil, and the one a buyer would agree with.
+    const mappedPlacement = resolveAdSpace(placement);
 
-    const mappedPlacement = placementMap[placement];
-
-    // Build the WHERE clause based on whether we have a mapped placement
-    let whereClause;
-    let queryParams;
-
-    if (mappedPlacement) {
-      // Match by position and page_location
-      // Return all ads for this position, ordered by tier priority
-      whereClause = `
-        WHERE ac.status = 'active'
-          AND ac.is_active = true
-          AND ac.start_date <= CURRENT_TIMESTAMP
-          AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_TIMESTAMP)
-          AND ac.remaining_amount > 0
-          AND p.position = $1
-          AND p.page_location = $2
-      `;
-      queryParams = [mappedPlacement.position, mappedPlacement.page_location, parseInt(limit)];
-    } else {
-      // Fallback: try to match by exact placement name
-      whereClause = `
-        WHERE ac.status = 'active'
-          AND ac.is_active = true
-          AND ac.start_date <= CURRENT_TIMESTAMP
-          AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_TIMESTAMP)
-          AND ac.remaining_amount > 0
-          AND (p.name = $1 OR p.position = $1 OR $1 = 'all')
-      `;
-      queryParams = [placement, parseInt(limit)];
+    if (!mappedPlacement) {
+      console.error(
+        `[ads] Rejected unknown placement "${placement}". Known: ${knownAdSpaceKeys().join(', ')}`
+      );
+      return res.status(400).json({
+        error: 'Unknown ad placement',
+        placement,
+        knownPlacements: knownAdSpaceKeys()
+      });
     }
+
+    // Build the WHERE clause from the validated registry entry.
+    //
+    // Site-wide spaces (pageLocation === 'any') match on position alone so header,
+    // footer and sidebar ads appear on every page. Listing spaces additionally match
+    // page_location, because restaurant_list / specialists / blog / grow_page all share
+    // the single 'inline' position and are told apart only by page_location.
+    let whereClause = `
+      WHERE ac.status = 'active'
+        AND ac.is_active = true
+        AND ac.payment_required = false
+        AND ac.start_date <= CURRENT_TIMESTAMP
+        AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_TIMESTAMP)
+        AND ac.remaining_amount > 0
+    `;
+    const queryParams = [];
+
+    // A space may legitimately match more than one position. The legacy generic
+    // 'sidebar' position is listed only for sidebar_left, so a campaign that has not
+    // been migrated yet still delivers somewhere instead of disappearing, and can never
+    // end up rendered in both columns at once.
+    const placeholders = mappedPlacement.positions.map(
+      (_, i) => `$${queryParams.length + 1 + i}`
+    );
+    whereClause += ` AND p.position IN (${placeholders.join(', ')})`;
+    queryParams.push(...mappedPlacement.positions);
+
+    if (mappedPlacement.pageLocation !== 'any') {
+      queryParams.push(mappedPlacement.pageLocation);
+      whereClause += ` AND p.page_location = $${queryParams.length}`;
+    }
+
+    // Honour an explicit page_location override from the caller.
+    if (page_location && mappedPlacement.pageLocation === 'any') {
+      queryParams.push(page_location);
+      whereClause += ` AND p.page_location = $${queryParams.length}`;
+    }
+
+    queryParams.push(parseInt(limit));
 
     // Query for active ads matching the placement
     const result = await pool.query(`
@@ -104,6 +113,8 @@ router.get('/placements/:placement', async (req, res) => {
         p.position,
         p.width as placement_width,
         p.height as placement_height,
+        p.rotation_interval_ms as placement_rotation_interval_ms,
+        p.max_concurrent_ads as placement_max_concurrent_ads,
         b.business_name,
         b.logo_url as business_logo,
         b.phone as business_phone,
@@ -122,8 +133,9 @@ router.get('/placements/:placement', async (req, res) => {
 
     console.log(`📢 Ads query for placement "${placement}":`, {
       placement,
-      mappedPosition: mappedPlacement?.position,
-      mappedPageLocation: mappedPlacement?.page_location,
+      resolvedSpace: mappedPlacement.key,
+      matchedPositions: mappedPlacement.positions,
+      pageLocationFilter: mappedPlacement.pageLocation === 'any' ? 'none (site-wide)' : mappedPlacement.pageLocation,
       foundAds: result.rows.length,
       adTitles: result.rows.map(ad => `${ad.title} (${ad.tier_name} - ${ad.placement_name})`)
     });
@@ -217,6 +229,8 @@ router.get('/active', async (req, res) => {
         p.position,
         p.width as placement_width,
         p.height as placement_height,
+        p.rotation_interval_ms as placement_rotation_interval_ms,
+        p.max_concurrent_ads as placement_max_concurrent_ads,
         b.business_name,
         b.logo_url as business_logo,
         u.first_name as advertiser_first_name,
@@ -228,6 +242,7 @@ router.get('/active', async (req, res) => {
       LEFT JOIN users u ON ac.user_id = u.id
       WHERE ac.status = 'active'
         AND ac.is_active = true
+        AND ac.payment_required = false
         AND ac.start_date <= CURRENT_TIMESTAMP
         AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_TIMESTAMP)
         AND ac.remaining_amount > 0
@@ -241,6 +256,7 @@ router.get('/active', async (req, res) => {
       FROM ad_campaigns ac
       WHERE ac.status = 'active'
         AND ac.is_active = true
+        AND ac.payment_required = false
         AND ac.start_date <= CURRENT_TIMESTAMP
         AND (ac.end_date IS NULL OR ac.end_date >= CURRENT_TIMESTAMP)
         AND ac.remaining_amount > 0

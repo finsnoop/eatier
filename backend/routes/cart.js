@@ -275,9 +275,9 @@ router.put('/items/:itemId', async (req, res) => {
       return res.status(400).json({ error: 'Quantity must be at least 1. Use DELETE to remove items.' });
     }
 
-    // Verify item belongs to user's cart
+    // Verify item belongs to user's cart and cart is still active
     const itemResult = await client.query(`
-      SELECT ci.*, sc.user_id
+      SELECT ci.*, sc.user_id, sc.status as cart_status
       FROM cart_items ci
       JOIN shopping_carts sc ON ci.cart_id = sc.id
       WHERE ci.id = $1 AND sc.tenant_id = $2
@@ -292,14 +292,19 @@ router.put('/items/:itemId', async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
+    if (item.cart_status === 'converted') {
+      return res.status(409).json({ error: 'This cart has already been checked out and cannot be modified' });
+    }
+
     // Update item
     const updates = [];
     const values = [];
     let paramCount = 1;
 
     if (quantity !== undefined) {
-      updates.push(`quantity = $${paramCount}, total_price = unit_price * $${paramCount}`);
-      values.push(parseInt(quantity, 10)); // Ensure integer type
+      const qty = parseInt(quantity, 10);
+      updates.push(`quantity = $${paramCount}::integer, total_price = unit_price * $${paramCount}::integer`);
+      values.push(qty);
       paramCount++;
     }
 
@@ -363,9 +368,9 @@ router.delete('/items/:itemId', async (req, res) => {
     const tenantId = req.user.tenant_id;
     const { itemId } = req.params;
 
-    // Verify item belongs to user's cart
+    // Verify item belongs to user's cart and cart is still active
     const itemResult = await client.query(`
-      SELECT ci.cart_id, sc.user_id
+      SELECT ci.cart_id, sc.user_id, sc.status as cart_status
       FROM cart_items ci
       JOIN shopping_carts sc ON ci.cart_id = sc.id
       WHERE ci.id = $1 AND sc.tenant_id = $2
@@ -377,6 +382,10 @@ router.delete('/items/:itemId', async (req, res) => {
 
     if (itemResult.rows[0].user_id !== userId) {
       return res.status(403).json({ error: 'Access denied' });
+    }
+
+    if (itemResult.rows[0].cart_status === 'converted') {
+      return res.status(409).json({ error: 'This cart has already been checked out and cannot be modified' });
     }
 
     const cartId = itemResult.rows[0].cart_id;

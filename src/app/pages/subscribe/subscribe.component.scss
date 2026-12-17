@@ -264,6 +264,25 @@ $radius: 12px;
   font-size: 0.9rem;
 }
 
+.bank-pending-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 1200px;
+  margin: 1rem auto 0;
+  padding: 0.9rem 1rem;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 10px;
+  color: #92400E;
+  font-family: $font-sans;
+  font-size: 0.9rem;
+  line-height: 1.5;
+
+  lucide-icon { flex-shrink: 0; margin-top: 2px; }
+  strong { font-weight: 700; }
+}
+
 /* ========== LOADING ========== */
 .loading-state {
   display: flex;
@@ -786,4 +805,101 @@ $radius: 12px;
   }
 
   .benefit-card { padding: 1rem; }
+}
+
+
+/* Payment method selector */
+.payment-method-section {
+  max-width: 1100px;
+  margin: 0 auto 2rem;
+  padding: 0 2rem;
+
+  .pm-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8896AB;
+    margin-bottom: 0.75rem;
+  }
+
+  .pm-options {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .pm-option {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+
+    .pm-name { font-size: 0.95rem; font-weight: 600; color: #1E293B; }
+    .pm-desc { font-size: 0.8rem; color: #64748B; }
+
+    &.active {
+      border-color: #ff8c00;
+      box-shadow: 0 0 0 3px rgba(255,140,0,0.12);
+      background: #FFFBF2;
+    }
+
+    &:hover { border-color: #ff8c00; }
+  }
+
+  @media (max-width: 640px) {
+    padding: 0 1rem;
+    .pm-options { flex-direction: column; }
+  }
+}
+
+/* Bank transfer / EFT modal */
+.bank-modal {
+  max-width: 440px;
+  padding: 2rem;
+  text-align: left;
+
+  h2 { font-family: "Playfair Display", Georgia, serif; color: #1E293B; margin: 0 0 1rem; }
+
+  .bank-summary { color: #475569; line-height: 1.6; font-size: 0.95rem;
+    strong { color: #ff8c00; }
+  }
+
+  .bank-reference {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin: 1rem 0; padding: 0.75rem 1rem;
+    background: #FFFBF2; border: 1px dashed #ff8c00; border-radius: 10px;
+
+    span { font-size: 0.75rem; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; }
+    strong { color: #1E293B; font-size: 0.95rem; }
+    .copy-btn {
+      margin-left: auto; border: none; background: #ff8c00; color: #fff;
+      padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem;
+    }
+  }
+
+  .bank-details { margin: 1rem 0; }
+
+  .bank-row {
+    display: flex; justify-content: space-between; gap: 0.75rem;
+    padding: 0.6rem 0; border-bottom: 1px solid #F1F5F9;
+    span { color: #64748B; font-size: 0.82rem; }
+    strong { color: #1E293B; font-size: 0.9rem; text-align: right; }
+  }
+
+  .bank-note { font-size: 0.8rem; color: #64748B; line-height: 1.6; margin: 1rem 0 0; }
+
+  .bank-done { width: 100%; margin-top: 1.25rem; padding: 0.8rem; border: none; border-radius: 10px;
+    background: #ff8c00; color: #fff; font-weight: 600; cursor: pointer;
+    &:hover { background: #e67e00; }
+  }
 }

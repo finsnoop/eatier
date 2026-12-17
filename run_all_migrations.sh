@@ -120,10 +120,24 @@ else
         exit 1
     fi
     
-    # Load environment variables
+    # Load environment variables robustly (handles quoted/space/bracket values)
     if [ -f "backend/.env" ]; then
         echo -e "${GREEN}✓${NC} Loading environment from backend/.env"
-        export $(grep -v '^#' backend/.env | xargs)
+        while IFS= read -r line; do
+            # Trim line
+            line="${line%"${line##*[![:space:]]}"}"
+            # Skip comments and blank lines
+            [[ -z "$line" ]] && continue
+            [[ "$line" =~ ^[[:space:]]*# ]] && continue
+            # Only export valid identifier keys
+            key="${line%%=*}"
+            [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+            value="${line#*=}"
+            # Strip matching surrounding quotes
+            value="${value%\"}"; value="${value#\"}"
+            value="${value%\'}"; value="${value#\'}"
+            export "$key=$value"
+        done < backend/.env
     fi
     
     # Run migrations

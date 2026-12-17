@@ -1,11 +1,86 @@
 const express = require('express');
+
+// Itiyum is a South African platform; all amounts are ZAR (R).
+const DEFAULT_COUNTRY = 'South Africa';
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
-const { calculateDeliveryFee, formatAddress } = require('../services/distanceCalculator');
+const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM, MIN_DELIVERY_FEE, MAX_DELIVERY_FEE } = require('../services/distanceCalculator');
+const zapperService = require('../services/zapperService');
+const { v4: uuidv4 } = require('uuid');
+const { sendOrderConfirmation } = require('../services/emailService');
 
 // Apply authentication to all routes
 router.use(authenticateToken);
+
+// ============================================================================
+// POST /api/checkout/:cartId/calculate-delivery - Calculate delivery fee
+// ============================================================================
+router.post('/:cartId/calculate-delivery', async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const tenantId = req.user.tenant_id;
+    const { cartId } = req.params;
+    const { deliveryAddress } = req.body;
+
+    if (!deliveryAddress || !deliveryAddress.addressLine1 || !deliveryAddress.city) {
+      return res.status(400).json({ error: 'Complete delivery address is required' });
+    }
+
+    // Get cart with business address
+    const cartResult = await pool.query(`
+      SELECT sc.*, b.address as business_address, b.latitude as business_lat, b.longitude as business_lng
+      FROM shopping_carts sc
+      JOIN businesses b ON sc.business_id = b.id
+      WHERE sc.id = $1 AND sc.user_id = $2 AND sc.tenant_id = $3 AND sc.status = 'active'
+    `, [cartId, userId, tenantId]);
+
+    if (cartResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Cart not found' });
+    }
+
+    const cart = cartResult.rows[0];
+    const businessAddress = cart.business_address;
+
+    if (!businessAddress) {
+      return res.status(400).json({ error: 'Business address not configured' });
+    }
+
+    // Format customer address
+    const customerAddress = formatAddress({
+      street: deliveryAddress.addressLine1,
+      city: deliveryAddress.city,
+      state: deliveryAddress.state,
+      postalCode: deliveryAddress.postalCode,
+      country: deliveryAddress.country || DEFAULT_COUNTRY
+    });
+
+    // Calculate delivery fee
+    const deliveryInfo = await calculateDeliveryFee(businessAddress, customerAddress);
+
+    res.json({
+      success: true,
+      deliveryFee: deliveryInfo.deliveryFee,
+      distanceKm: deliveryInfo.distanceKm,
+      duration: deliveryInfo.duration,
+      distanceText: deliveryInfo.distanceText,
+      pricingBreakdown: {
+        baseFee: BASE_DELIVERY_FEE,
+        pricePerKm: PRICE_PER_KM,
+        distance: deliveryInfo.distanceKm,
+        calculatedFee: deliveryInfo.deliveryFee,
+        minFee: MIN_DELIVERY_FEE,
+        maxFee: MAX_DELIVERY_FEE
+      }
+    });
+  } catch (error) {
+    console.error('Error calculating delivery fee:', error);
+    res.status(500).json({ 
+      error: 'Failed to calculate delivery fee',
+      details: error.message 
+    });
+  }
+});
 
 // ============================================================================
 // GET /api/checkout/:cartId/summary - Get checkout summary
@@ -41,7 +116,7 @@ router.get('/:cartId/summary', async (req, res) => {
         ) as items
       FROM shopping_carts sc
       JOIN businesses b ON sc.business_id = b.id
-      WHERE sc.id = $1 AND sc.user_id = $2 AND sc.tenant_id = $3 AND sc.status = 'active'
+      WHERE sc.id = $1 AND sc.user_id = $2 AND sc.tenant_id = $3
     `, [cartId, userId, tenantId]);
 
     if (cartResult.rows.length === 0) {
@@ -49,6 +124,22 @@ router.get('/:cartId/summary', async (req, res) => {
     }
 
     const cart = cartResult.rows[0];
+
+    if (cart.status === 'converted') {
+      // Look up the order for this cart
+      const orderLookup = await pool.query(
+        `SELECT id, order_number FROM orders WHERE id IN (
+           SELECT order_id FROM order_items WHERE cart_id = $1 LIMIT 1
+         ) OR (business_id = $2 AND user_id = $3 AND created_at >= $4 ORDER BY created_at DESC LIMIT 1)`,
+        [cartId, cart.business_id, userId, new Date(Date.now() - 24 * 60 * 60 * 1000)]
+      ).catch(() => ({ rows: [] }));
+
+      return res.status(410).json({
+        error: 'This cart has already been checked out',
+        code: 'CART_CONVERTED',
+        order: orderLookup.rows[0] || null
+      });
+    }
 
     // Get user's saved addresses
     const addressesResult = await pool.query(`
@@ -62,14 +153,54 @@ router.get('/:cartId/summary', async (req, res) => {
     let deliveryInfo = null;
 
     if (cart.order_type === 'delivery') {
-      // Delivery fee is 0 until user provides delivery address
-      deliveryFee = 0;
-
-      console.log('💰 Delivery fee: 0 ZAR (no address provided yet)');
-      console.log('ℹ️  Delivery fee will be calculated when user provides delivery address');
+      // Check if address is provided via query params
+      const { addressId, addressLine1, city } = req.query;
+      
+      let customerAddress = null;
+      
+      if (addressId) {
+        // Use saved address
+        const savedAddr = addressesResult.rows.find(a => a.id === addressId);
+        if (savedAddr) {
+          customerAddress = formatAddress({
+            street: savedAddr.address_line1,
+            city: savedAddr.city,
+            state: savedAddr.state,
+            postalCode: savedAddr.postal_code,
+            country: savedAddr.country || DEFAULT_COUNTRY
+          });
+        }
+      } else if (addressLine1 && city) {
+        // Use provided address
+        customerAddress = formatAddress({
+          street: addressLine1,
+          city: city,
+          country: DEFAULT_COUNTRY
+        });
+      }
+      
+      if (customerAddress && cart.business_address) {
+        try {
+          deliveryInfo = await calculateDeliveryFee(cart.business_address, customerAddress);
+          deliveryFee = deliveryInfo.deliveryFee;
+          console.log(`💰 Delivery fee calculated: R${deliveryFee} for ${deliveryInfo.distanceKm}km`);
+        } catch (err) {
+          console.error('Error calculating delivery fee:', err.message);
+          // Use default fee on error
+          deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
+          deliveryInfo = {
+            distanceKm: 5,
+            deliveryFee: deliveryFee,
+            duration: '20-30 mins',
+            error: err.message
+          };
+        }
+      } else {
+        console.log('💰 Delivery fee: 0 ZAR (no address provided yet)');
+      }
     }
 
-    const taxRate = 0.18; // 18% VAT
+    const taxRate = 0.15; // 15% VAT (South Africa)
     const subtotal = parseFloat(cart.subtotal) || 0;
     const taxAmount = subtotal * taxRate;
     const discountAmount = parseFloat(cart.discount_amount) || 0;
@@ -95,7 +226,7 @@ router.get('/:cartId/summary', async (req, res) => {
         discountAmount,
         promotionCode: cart.promotion_code,
         totalAmount,
-        deliveryInfo: deliveryInfo // Distance, duration, etc.
+        deliveryInfo: deliveryInfo
       },
       savedAddresses: addressesResult.rows.map(addr => ({
         id: addr.id,
@@ -164,17 +295,50 @@ router.post('/:cartId', async (req, res) => {
     let deliveryFee = 0;
     let deliveryInfo = null;
 
-    if (cart.order_type === 'delivery') {
-      // Delivery fee is 0 until user provides delivery address
-      deliveryFee = 0;
+    if (cart.order_type === 'delivery' && deliveryAddress) {
+      try {
+        // Get business address for distance calculation
+        const businessAddrResult = await client.query(
+          'SELECT address FROM businesses WHERE id = $1',
+          [cart.business_id]
+        );
+        
+        if (businessAddrResult.rows.length > 0 && businessAddrResult.rows[0].address) {
+          const businessAddress = businessAddrResult.rows[0].address;
+          const customerAddress = formatAddress({
+            street: deliveryAddress.addressLine1,
+            city: deliveryAddress.city,
+            state: deliveryAddress.state,
+            postalCode: deliveryAddress.postalCode,
+            country: deliveryAddress.country || DEFAULT_COUNTRY
+          });
 
-      console.log('💰 Delivery fee: 0 UGX (address not provided yet)');
-      console.log('ℹ️  Delivery fee will be calculated when user provides delivery address');
+          deliveryInfo = await calculateDeliveryFee(businessAddress, customerAddress);
+          deliveryFee = deliveryInfo.deliveryFee;
+          
+          console.log(`💰 Delivery fee calculated: R${deliveryFee} for ${deliveryInfo.distanceKm}km`);
+        } else {
+          console.warn('⚠️  Business address not found, using default delivery fee');
+          deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
+        }
+      } catch (err) {
+        console.error('Error calculating delivery fee:', err.message);
+        // Use default fee on error
+        deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
+        deliveryInfo = {
+          distanceKm: 5,
+          deliveryFee: deliveryFee,
+          duration: '20-30 mins',
+          error: err.message
+        };
+      }
+    } else if (cart.order_type === 'delivery') {
+      console.log('💰 Delivery fee: 0 ZAR (no address provided)');
     }
 
     // Calculate final pricing
     const subtotal = parseFloat(cart.subtotal) || 0;
-    const taxRate = 0.18;
+    const taxRate = 0.15;
     const taxAmount = subtotal * taxRate;
     const discountAmount = parseFloat(cart.discount_amount) || 0;
     const totalAmount = subtotal + taxAmount + deliveryFee - discountAmount;
@@ -251,7 +415,7 @@ router.post('/:cartId', async (req, res) => {
         deliveryAddress.city,
         deliveryAddress.state || null,
         deliveryAddress.postalCode || null,
-        deliveryAddress.country || 'Uganda',
+        deliveryAddress.country || DEFAULT_COUNTRY,
         deliveryAddress.latitude || null,
         deliveryAddress.longitude || null,
         deliveryInstructions || null,
@@ -265,9 +429,145 @@ router.post('/:cartId', async (req, res) => {
       WHERE id = $1
     `, [cartId]);
 
+    // If payment method is ewallet or credit_card, initialize Zapper payment
+    let paymentUrl = null;
+    let sessionId = null;
+    let reference = null;
+
+    if (paymentMethod === 'ewallet' || paymentMethod === 'credit_card') {
+      if (!zapperService.isConfigured()) {
+        await client.query('ROLLBACK');
+        return res.status(503).json({ error: 'Payment service not configured. Please contact support or try cash payment.' });
+      }
+
+      reference = `ORDER_${order.id}_${Date.now()}`;
+      
+      // Build URLs with fallbacks
+      const frontendUrl = process.env.FRONTEND_URL || 'https://itiyum.com';
+      const apiUrl = process.env.API_URL || process.env.API_BASE_URL || 'https://itiyum.com/api';
+      
+      const notificationUrl = process.env.ZAPPER_WEBHOOK_URL || `${apiUrl}/payments/zapper/webhook`;
+      const returnUrl = `${frontendUrl}/payment/callback?orderId=${order.id}&provider=zapper`;
+      const cancelUrl = `${frontendUrl}/checkout/${cartId}`;
+      const origin = frontendUrl;
+      
+      console.log('🔧 Zapper session configuration:');
+      console.log('  requestId:', zapperService.uuid());
+      console.log('  merchantOrderId:', reference);
+      console.log('  amountZAR:', parseFloat(totalAmount));
+      console.log('  notificationUrl:', notificationUrl);
+      console.log('  returnUrl:', returnUrl);
+      console.log('  cancelUrl:', cancelUrl);
+      console.log('  origin:', origin);
+      console.log('  siteName: Itiyum');
+      console.log('  customFields: 5 fields');
+      console.log('');
+      console.log('  Total amount breakdown:');
+      console.log('    Subtotal:', subtotal);
+      console.log('    Tax:', taxAmount);
+      console.log('    Delivery fee:', deliveryFee);
+      console.log('    Discount:', discountAmount);
+      console.log('    TOTAL:', totalAmount);
+      
+      // Validate amount
+      if (!totalAmount || totalAmount <= 0) {
+        console.error('❌ Invalid total amount:', totalAmount);
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid order total. Please review your cart.' });
+      }
+
+      // Create Zapper session (Zapper supports both eWallet and credit card payments)
+      let session;
+      try {
+        const requestId = zapperService.uuid();
+        console.log('🔐 Creating Zapper session with requestId:', requestId);
+        
+        session = await zapperService.createSession({
+          requestId: requestId,
+          merchantOrderId: reference,
+          amountZAR: parseFloat(totalAmount),
+          notificationUrl,
+          returnUrl,
+          cancelUrl,
+          origin,
+          siteName: 'Itiyum',
+          customFields: [
+            { key: 'Payment Type', value: 'order' },
+            { key: 'Order ID', value: order.id },
+            // NOTE: Zapper 500s intermittently when User ID is a dashed UUID
+            // (verified: string values pass 14/14, UUID values fail ~50%).
+            { key: 'User ID', value: userId ? 'user-' + userId.replace(/-/g, '').substring(0, 16) : 'guest' },
+            { key: 'Order Number', value: order.order_number },
+            { key: 'Payment Method', value: paymentMethod }
+          ]
+        });
+      } catch (zapperError) {
+        console.error('❌ Zapper session creation failed:', zapperError.message);
+        console.error('  Full error:', zapperError);
+        await client.query('ROLLBACK');
+        return res.status(503).json({ 
+          error: `Payment service error: ${zapperError.message}. Please try cash payment or contact support.` 
+        });
+      }
+
+      sessionId = session.sessionId;
+      paymentUrl = session.redirectUrl;
+
+      // payment_transactions.email is NOT NULL — fetch the buyer's email first
+      const buyerResult = await client.query(
+        'SELECT email FROM users WHERE id = $1',
+        [userId]
+      );
+      const buyerEmail = buyerResult.rows[0]?.email || 'no-email@example.com';
+
+      // Store pending payment transaction
+      await client.query(
+        `INSERT INTO payment_transactions (
+          id, order_id, tenant_id, user_id, email, amount, currency, channel,
+          status, reference, metadata, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, 'ZAR', $7, 'pending', $8, $9, NOW())`,
+        [
+          uuidv4(),
+          order.id,
+          tenantId,
+          userId,
+          buyerEmail,
+          totalAmount,
+          paymentMethod,
+          reference,
+          JSON.stringify({
+            orderNumber: order.order_number,
+            businessName: cart.business_name,
+            zapper_session_id: sessionId
+          })
+        ]
+      );
+    } else if (paymentMethod === 'cash') {
+      // For cash payment, mark order as confirmed immediately
+      await client.query(
+        `UPDATE orders SET status = 'confirmed', payment_status = 'pending' WHERE id = $1`,
+        [order.id]
+      );
+    }
+
     await client.query('COMMIT');
 
-    res.json({
+    // Send order confirmation email (async, don't wait for it)
+    const userResult = await client.query(
+      'SELECT email, first_name, last_name FROM users WHERE id = $1',
+      [userId]
+    );
+    
+    if (userResult.rows.length > 0) {
+      const user = userResult.rows[0];
+      // Send email asynchronously (don't block the response)
+      sendOrderConfirmation(order, user, cart.business_name).catch(err => {
+        console.error('Failed to send order confirmation email:', err);
+      });
+    }
+
+    // Return order details with payment URL if applicable
+    const response = {
       success: true,
       message: 'Order placed successfully',
       order: {
@@ -276,15 +576,50 @@ router.post('/:cartId', async (req, res) => {
         status: order.status,
         orderType: order.order_type,
         totalAmount: parseFloat(order.total_amount),
+        deliveryFee: deliveryFee,
+        deliveryInfo: deliveryInfo,
         estimatedDeliveryTime: order.estimated_delivery_time,
         paymentMethod: order.payment_method,
         paymentStatus: order.payment_status
       }
-    });
+    };
+
+    // If payment URL exists, include it for frontend redirect
+    if (paymentUrl) {
+      response.paymentUrl = paymentUrl;
+      response.sessionId = sessionId;
+      response.reference = reference;
+    }
+
+    res.json(response);
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error processing checkout:', error);
-    res.status(500).json({ error: 'Failed to process checkout' });
+    
+    // Provide detailed error messages
+    let errorMessage = 'Failed to process checkout';
+    let statusCode = 500;
+    
+    if (error.code === '23505') {
+      errorMessage = 'Duplicate order detected. Please try again.';
+      statusCode = 409;
+    } else if (error.code === '23503') {
+      errorMessage = 'Invalid reference data. Please check your cart and try again.';
+      statusCode = 400;
+    } else if (error.code === '23502') {
+      errorMessage = 'Missing required data. Please fill in all fields.';
+      statusCode = 400;
+    } else if (error.message && error.message.includes('Zapper')) {
+      errorMessage = `Payment service error: ${error.message}. Please try a different payment method or contact support.`;
+      statusCode = 503;
+    } else if (error.message) {
+      errorMessage = `Checkout failed: ${error.message}`;
+    }
+    
+    res.status(statusCode).json({ 
+      error: errorMessage,
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
   } finally {
     client.release();
   }
@@ -306,7 +641,7 @@ router.post('/addresses', async (req, res) => {
       city,
       state,
       postalCode,
-      country = 'Uganda',
+        country = DEFAULT_COUNTRY,
       latitude,
       longitude,
       deliveryInstructions,

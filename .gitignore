@@ -65,3 +65,71 @@ docs/SERVER_SETUP_SECRETS.md
 
 # Azure
 .azure/
+
+# Additional environment and credential protection
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+credentials.json
+secrets.json
+
+# Runtime uploads and user-generated content
+backend/uploads/
+uploads/
+
+# Images and media
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.svg
+*.ico
+*.avif
+*.bmp
+*.heic
+*.mp4
+*.mov
+*.avi
+*.mp3
+*.wav
+*.webm
+
+# Binary files and archives
+*.zip
+*.tar
+*.gz
+*.rar
+*.7z
+*.exe
+*.dll
+*.so
+*.bin
+*.pdf
+*.jar
+*.wasm
+
+# Dependencies and generated files
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+*.bak
+*.dump
+*.sqlite
+*.sqlite3
+
+# Server temporary files
+%261
+*.tmp
+*.swp
+
+# Payment gateway diagnostic scripts
+backend/test-zapper-*.js
+backend/tests/*diagnostic*

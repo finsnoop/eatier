@@ -1,9 +1,14 @@
 import { Ad, AdServingService } from '../../../../core/services/ad-serving.service';
-import { Component, Input, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription, interval } from 'rxjs';
+import { getAdSpace } from '../../../../core/services/ad-spaces';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+
+// The space this component renders is defined once in the ad-space registry, so the
+// placement it requests can never drift from the placement the campaign form sells.
+const RIGHT_SPACE = getAdSpace('sidebar_right')!;
 
 @Component({
   selector: 'app-right-sidebar-ad',
@@ -13,12 +18,13 @@ import { CommonModule } from '@angular/common';
   styleUrls: ['./right-sidebar-ad.component.scss']
 })
 export class RightSidebarAdComponent implements OnInit, OnDestroy {
-  @Input() placement: string = 'sidebar_right';
+  @Input() placement: string = RIGHT_SPACE.key;
   @Input() autoRotate: boolean = true; // Enable auto-rotation for premium ads
-  @Input() rotationInterval: number = 15000; // 15 seconds (slow rotation for premium)
+  @Input() rotationInterval: number = RIGHT_SPACE.rotationIntervalMs; // 15 seconds (slow rotation for premium)
   @Input() limit: number = 5; // Show 5 ads stacked
 
   private adService = inject(AdServingService);
+  private platformId = inject(PLATFORM_ID);
   private router = inject(Router);
 
   ads = signal<Ad[]>([]);
@@ -28,8 +34,10 @@ export class RightSidebarAdComponent implements OnInit, OnDestroy {
 
   private adsSubscription?: Subscription;
   private rotationSubscription?: Subscription;
+  private activeRotationInterval: number = RIGHT_SPACE.rotationIntervalMs;
 
   ngOnInit(): void {
+    this.activeRotationInterval = this.rotationInterval;
     this.loadAds();
 
     if (this.autoRotate) {
@@ -53,6 +61,7 @@ export class RightSidebarAdComponent implements OnInit, OnDestroy {
           this.currentAd.set(ads[0]);
           this.trackImpression(ads[0].id);
           this.hasNoAds.set(false);
+          this.applyPlacementCadence(ads[0]);
         } else {
           this.ads.set([]);
           this.currentAd.set(null);
@@ -61,8 +70,23 @@ export class RightSidebarAdComponent implements OnInit, OnDestroy {
       });
   }
 
+  // The premium right column is sold at 15s per rotation (ad_placements.rotation_interval_ms)
+  // so the user has time to read it, and it is a taller 300x600 unit. Both come from the
+  // placement row the campaign was sold against, not from a hardcoded guess here.
+  private applyPlacementCadence(ad: Ad): void {
+    const placementMs = ad.placement_rotation_interval_ms;
+    if (!placementMs || placementMs <= 0 || placementMs === this.activeRotationInterval) return;
+
+    this.activeRotationInterval = placementMs;
+    if (this.autoRotate) {
+      this.startRotation();
+    }
+  }
+
   private startRotation(): void {
-    this.rotationSubscription = interval(this.rotationInterval).subscribe(() => {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.rotationSubscription?.unsubscribe();
+    this.rotationSubscription = interval(this.activeRotationInterval).subscribe(() => {
       this.nextAd();
     });
   }

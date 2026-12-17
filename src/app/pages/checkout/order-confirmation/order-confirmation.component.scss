@@ -235,6 +235,16 @@ h1 {
     color: #333;
   }
 
+  .order-type-value {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    
+    lucide-icon {
+      color: #ff6b35;
+    }
+  }
+
   .status-badge {
     background: linear-gradient(135deg, #fef3cd, #fde68a);
     color: #92400e;
@@ -272,13 +282,6 @@ h1 {
     font-size: 1rem;
     font-weight: 600;
     color: #333;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-
-    &::before {
-      content: '🍽️';
-    }
   }
 }
 

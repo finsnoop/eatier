@@ -345,3 +345,14 @@ WHERE b.name = 'Demo Restaurant'
     AND p.name = 'restaurant_list_basic'
 ON CONFLICT DO NOTHING;
 
+-- The demo campaigns are funded samples, so mark them as paid and fund them.
+-- Without this they would be hidden by the payment gate now enforced when
+-- serving ads (ads only run once their budget has been paid for).
+UPDATE ad_campaigns
+SET payment_required = false,
+    amount_paid = COALESCE(total_budget, 0),
+    payment_completed_at = COALESCE(payment_completed_at, CURRENT_TIMESTAMP)
+WHERE name LIKE 'Demo %Campaign'
+  AND status = 'active'
+  AND is_active = true;
+

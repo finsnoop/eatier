@@ -1,12 +1,11 @@
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideAngularModule, Search, ShoppingCart, Bell, User as UserIcon, Key, UserPlus, Hand, LayoutDashboard, Settings, LogOut, MessageSquare, HelpCircle, Lock } from 'lucide-angular';
+import { LucideAngularModule, Search, ShoppingCart, Bell, User as UserIcon, Key, UserPlus, Hand, LayoutDashboard, Settings, LogOut, MessageSquare, HelpCircle, Lock, Megaphone } from 'lucide-angular';
 
 import { AuthService } from './services/auth.service';
 import { CartService } from './services/cart.service';
 import { CommonModule } from '@angular/common';
 import { FavoritesService } from '../services/favorites.service';
-import { FloatingAdComponent } from '../shared/components/ads/floating-ad/floating-ad.component';
 import { FooterAdComponent } from '../shared/components/ads/footer-ad/footer-ad.component';
 import { FormsModule } from '@angular/forms';
 import { HeaderAdComponent } from '../shared/components/ads/header-ad/header-ad.component';
@@ -37,7 +36,6 @@ interface NavItem {
     CommonModule,
     FormsModule,
     HeaderAdComponent,
-    FloatingAdComponent,
     FooterAdComponent,
     LeftSidebarAdComponent,
     RightSidebarAdComponent,
@@ -60,6 +58,7 @@ export class LayoutComponent implements OnDestroy {
   readonly MessageSquare = MessageSquare;
   readonly HelpCircle = HelpCircle;
   readonly Lock = Lock;
+  readonly Megaphone = Megaphone;
 
   // Inject services
   private router = inject(Router);
@@ -76,12 +75,31 @@ export class LayoutComponent implements OnDestroy {
   showMobileMenu = signal(false);
   isScrolled = signal(false);
 
-  // Full-width layout for marketing pages (no sidebar ads)
-  private fullWidthPaths = ['/about', '/grow', '/messages', '/social', '/restaurants', '/specialists', '/help', '/faqs', '/pricing', '/careers', '/contact', '/accessibility', '/community', '/blog'];
+  // Pages that render the left/right sidebar ad slots.
+  //
+  // This is an explicit allowlist on purpose: anything not listed renders full
+  // width with no sidebars, so auth, legal, transactional and utility pages can
+  // never pick up ads by accident. The previous version was a denylist of the
+  // marketing pages, which suppressed ads on exactly the high-traffic pages we
+  // want to monetise while leaving them on /login and /legal/*.
+  //
+  // Detail pages inherit their parent entry (/restaurants/:id, /blog/:slug, ...).
+  // /messages and /social are deliberately absent: the routes are public but the
+  // pages are logged-in app surfaces, and they must stay ad free.
+  //
+  // Logged-in app pages (dashboards, accounts, admin) are unaffected by this list
+  // because they are separate route groups that do not use this layout at all.
+  private adSidebarPaths = [
+    // Public discovery + marketing
+    '/about', '/grow', '/pricing', '/help', '/faqs', '/careers', '/contact',
+    '/accessibility', '/community', '/blog', '/restaurants', '/specialists',
+    // Public profile + guest/buyer commerce
+    '/profile', '/checkout', '/order-confirmation'
+  ];
   currentUrl = signal(this.router.url);
-  isFullWidthPage = computed(() => {
-    const url = this.currentUrl().split('#')[0];
-    return this.fullWidthPaths.some(path => url === path || url.startsWith(path + '/'));
+  hasSidebarAds = computed(() => {
+    const url = this.currentUrl().split('#')[0].split('?')[0];
+    return this.adSidebarPaths.some(path => url === path || url.startsWith(path + '/'));
   });
 
   // Search state
@@ -295,6 +313,19 @@ export class LayoutComponent implements OnDestroy {
       default:
         return '/dashboard/user';
     }
+  }
+
+  // Global "Advertise Now" entry point (visible on every page).
+  // Guests are sent to log in (with a post-login intent to reach their ads
+  // page); authenticated users go straight to their role's ads dashboard.
+  onAdvertiseNow(): void {
+    const user = this.currentUser();
+    if (!user) {
+      try { localStorage.setItem('itiyum_redirect_url', 'ADS'); } catch { /* storage unavailable */ }
+      this.router.navigate(['/login'], { queryParams: { intent: 'ads' } });
+      return;
+    }
+    this.router.navigateByUrl(this.authService.getAdsRouteForRole(user.role));
   }
 
   // Logout functionality

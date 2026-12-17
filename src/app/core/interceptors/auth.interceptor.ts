@@ -81,6 +81,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }),
           catchError((refreshError) => {
             // If refresh fails, logout and redirect to login
+            // Save current URL for redirect after login
+            const currentUrl = window.location.pathname + window.location.search;
+            localStorage.setItem('itiyum_redirect_url', currentUrl);
+            
             authService.logout();
             router.navigate(['/login']);
             return throwError(() => refreshError);

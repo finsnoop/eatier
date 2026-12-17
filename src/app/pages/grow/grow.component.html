@@ -71,38 +71,72 @@
     </div>
   </section>
 
-  <!-- Ad Types -->
+  <!-- Ad Tiers -->
   <section class="ad-types">
     <div class="section-header">
-      <span class="tag">Ad Types</span>
-      <h2 class="section-title">Choose your format</h2>
-      <p class="section-sub">Pick the advertising format that best suits your business goals</p>
+      <span class="tag">Ad Tiers</span>
+      <h2 class="section-title">Choose your tier</h2>
+      <p class="section-sub">Tiers and pricing match exactly what you get inside your advertising dashboard</p>
     </div>
     <div class="ad-types-grid">
-      @for (adType of adTypesWithPricing(); track adType.id; let i = $index) {
+      @for (tier of adTiers(); track tier.id; let i = $index) {
         <article class="ad-card" [style.--card-delay]="i * 0.1 + 's'" [style.--accent]="getAccentColor(i)">
           <div class="card-glow"></div>
+          <span class="card-badge">{{ tier.badge }}</span>
           <div class="card-icon-wrap">
-            <lucide-icon [img]="getAdTypeIcon(adType.id)" [size]="24"></lucide-icon>
+            <lucide-icon [img]="getTierIcon(tier.name)" [size]="24"></lucide-icon>
           </div>
-          <h3>{{ adType.title }}</h3>
-          <p>{{ adType.description }}</p>
+          <h3>{{ tier.title }}</h3>
+          <p>{{ tier.description }}</p>
           <ul>
-            @for (feature of adType.features; track feature) {
+            @for (feature of tier.features; track feature) {
               <li>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 {{ feature }}
               </li>
             }
+            @for (cap of tier.capabilities; track cap) {
+              <li>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                {{ cap }}
+              </li>
+            }
           </ul>
-          <div class="card-price">{{ adType.pricing }}</div>
+          <div class="card-price">{{ tier.priceDaily }}<span class="per">/day</span></div>
+          <div class="card-subprice">{{ tier.priceWeekly }} / week &middot; {{ tier.priceMonthly }} / month</div>
+          <div class="card-placements">{{ tier.placementCount }} placement types</div>
+          <button type="button" class="card-cta" (click)="navigateToCreateAd()">Advertise Now</button>
         </article>
       }
     </div>
 
     <div class="billing-note">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-      <p><strong>Billing:</strong> All ads are paid. Pricing is displayed in your local currency based on your location. Prices start from {{ currentCurrency().symbol }}5/day.</p>
+      <p><strong>Billing:</strong> All ads are paid and priced in South African Rand (ZAR). Choose a daily, weekly, or monthly budget — prices start from R5/day. You only pay for the tier and placement you select.</p>
+    </div>
+  </section>
+
+  <!-- Placements -->
+  <section class="placements">
+    <div class="section-header">
+      <span class="tag">Placements</span>
+      <h2 class="section-title">Where your ads appear</h2>
+      <p class="section-sub">{{ totalPlacements() }} placement types across Itiyum — available on every tier, pick one per campaign</p>
+    </div>
+    <div class="placements-grid">
+      @for (placement of adPlacements(); track placement.key) {
+        <div class="placement-card" [style.--accent]="getAccentColor($index)">
+          <div class="placement-head">
+            <lucide-icon [img]="Layers" [size]="18"></lucide-icon>
+            <span class="placement-label">{{ placement.label }}</span>
+          </div>
+          <p>{{ placement.description }}</p>
+          <div class="placement-meta">
+            @if (placement.dimensions) { <span class="meta-chip">{{ placement.dimensions }}</span> }
+            @if (placement.location) { <span class="meta-chip">{{ placement.location }}</span> }
+          </div>
+        </div>
+      }
     </div>
   </section>
 

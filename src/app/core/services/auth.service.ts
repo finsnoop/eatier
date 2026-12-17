@@ -190,6 +190,32 @@ export class AuthService {
     );
   }
 
+  forgotPassword(email: string): Observable<{ message?: string }> {
+    return this.http.post<{ message?: string }>(
+      `${this.apiUrl}/auth/forgot-password`,
+      { email },
+      { withCredentials: true }
+    ).pipe(
+      catchError(error => {
+        const errorMessage = error.error?.error || error.error?.message || 'Something went wrong. Please try again.';
+        return throwError(() => new Error(errorMessage));
+      })
+    );
+  }
+
+  resetPassword(token: string, password: string): Observable<{ message?: string }> {
+    return this.http.post<{ message?: string }>(
+      `${this.apiUrl}/auth/reset-password`,
+      { token, password },
+      { withCredentials: true }
+    ).pipe(
+      catchError(error => {
+        const errorMessage = error.error?.error || error.error?.message || 'Failed to reset password. Please try again.';
+        return throwError(() => new Error(errorMessage));
+      })
+    );
+  }
+
   hasPermission(permission: string): boolean {
     const user = this._currentUser();
     if (!user) return false;
@@ -249,6 +275,26 @@ export class AuthService {
 
     const userPermissions = rolePermissions[user.role] || [];
     return userPermissions.includes('*') || userPermissions.includes(permission);
+  }
+
+  /**
+   * Resolve the ad-management route for a role. Used by the global
+   * "Advertise Now" entry point so users always land on their own ads page.
+   */
+  getAdsRouteForRole(role?: string | null): string {
+    switch (role) {
+      case UserRole.SPECIALIST:
+        return '/dashboard/specialist/ads';
+      case UserRole.BUSINESS:
+        return '/dashboard/business/ads';
+      case UserRole.FOOD_ENTHUSIAST:
+        return '/dashboard/food-enthusiast/ads';
+      case UserRole.EATIER:
+        return '/admin/ads';
+      case UserRole.NORMAL_USER:
+      default:
+        return '/dashboard/user/ads';
+    }
   }
 
   canAccessRoute(route: string): boolean {

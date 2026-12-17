@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+
+# Authenticated / private areas — keep out of the index
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /business
+Disallow: /checkout
+Disallow: /order-confirmation
+Disallow: /payment
+Disallow: /booking
+Disallow: /messages
+Disallow: /social
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /api
+
+Sitemap: https://itiyum.com/sitemap.xml
+Sitemap: https://itiyum.com/api/seo/sitemap.xml
+

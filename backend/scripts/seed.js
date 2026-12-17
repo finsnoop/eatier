@@ -183,6 +183,14 @@ const menuItems = [
 ];
 
 async function seedDatabase() {
+  // SAFETY: seed wipes/recreates data (TRUNCATE users, etc.). Require explicit opt-in
+  // so it can never run accidentally against a live/production database.
+  if (!process.argv.includes('--force')) {
+    console.error('❌ Refusing to run seed: this TRUNCATES users, businesses, menus and other tables (DELETES existing data).');
+    console.error('   Use `npm run seed -- --force` ONLY on a throwaway/dev database you are happy to wipe.');
+    process.exit(1);
+  }
+
   const client = await pool.connect();
   
   try {

@@ -164,7 +164,9 @@ export class AdManagementService {
       updatedAt: new Date(c.updated_at),
       startDate: new Date(c.start_date),
       endDate: c.end_date ? new Date(c.end_date) : undefined,
-      isActive: c.is_active || false
+      isActive: c.is_active || false,
+      paymentRequired: c.payment_required === true,
+      paymentCompletedAt: c.payment_completed_at ? new Date(c.payment_completed_at) : undefined
     };
   }
 
@@ -231,7 +233,7 @@ export class AdManagementService {
     }
   }
 
-  async createCampaign(campaignData: AdCreationForm): Promise<AdCampaign> {
+  async createCampaign(campaignData: AdCreationForm): Promise<{ campaign: AdCampaign; paymentRequired: boolean; payment?: { redirectUrl: string; sessionId: string; reference: string; amount: number } }> {
     try {
       // Get current user from AuthService
       const currentUser = this.authService.currentUser();
@@ -278,7 +280,12 @@ export class AdManagementService {
       };
 
       const response = await this.apiService.post<any>('business-ads/my-ads', payload).toPromise();
-      return this.transformCampaign(response.ad || response);
+
+      return {
+        campaign: this.transformCampaign(response.ad || response),
+        paymentRequired: !!response.paymentRequired,
+        payment: response.payment || undefined
+      };
     } catch (error) {
       console.error('Error creating campaign:', error);
       throw error;
@@ -294,6 +301,32 @@ export class AdManagementService {
       await this.apiService.post(`business-ads/my-ads/${campaignId}/start?userId=${currentUser.id}`, {}).toPromise();
     } catch (error) {
       console.error('Error starting campaign:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Initiate (or retry) payment for a paid ad campaign. Returns the Zapper
+   * redirect URL the user must be sent to.
+   */
+  async initiatePayment(campaignId: string): Promise<{ redirectUrl: string; sessionId: string; reference: string; amount: number }> {
+    const currentUser = this.authService.currentUser();
+    if (!currentUser) {
+      throw new Error('User not authenticated. Please log in to pay for your ad.');
+    }
+    try {
+      const response = await this.apiService.post<any>(
+        `business-ads/my-ads/${campaignId}/payment`,
+        { userId: currentUser.id, email: currentUser.email }
+      ).toPromise();
+      return response.payment || {
+        redirectUrl: response.redirectUrl,
+        sessionId: response.sessionId,
+        reference: response.reference,
+        amount: response.amount
+      };
+    } catch (error) {
+      console.error('Error initiating payment:', error);
       throw error;
     }
   }
@@ -429,7 +462,7 @@ export class AdManagementService {
     return {
       id: pm.id,
       type: pm.type,
-      cardNumber: pm.card_number,
+      cardNumber: pm.last_four_digits ? `•••• ${pm.last_four_digits}` : pm.card_number,
       expiryDate: pm.expiry_date,
       cardholderName: pm.cardholder_name,
       isDefault: pm.is_default,
@@ -752,7 +785,10 @@ export class AdManagementService {
         tierName: placement.tier_name,
         priceDaily: parseFloat(placement.price_daily || 0),
         priceWeekly: parseFloat(placement.price_weekly || 0),
-        priceMonthly: parseFloat(placement.price_monthly || 0)
+        priceMonthly: parseFloat(placement.price_monthly || 0),
+        rotationIntervalMs: placement.rotation_interval_ms ?? undefined,
+        aspectRatio: placement.aspect_ratio || undefined,
+        maxConcurrentAds: placement.max_concurrent_ads ?? undefined
       }));
     } catch (error) {
       console.error('Error fetching ad placements:', error);
@@ -791,4 +827,8 @@ export interface AdPlacement {
   priceDaily: number;
   priceWeekly: number;
   priceMonthly: number;
+  /** How long each ad stays on screen in this space, in ms. */
+  rotationIntervalMs?: number;
+  aspectRatio?: string;
+  maxConcurrentAds?: number;
 }

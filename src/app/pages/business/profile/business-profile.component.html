@@ -121,15 +121,71 @@
               formControlName="businessType"
               [class.error]="getFieldError('businessType')"
             >
-              <option value="">Select business type</option>
-              @for (type of businessTypes; track type) {
-                <option [value]="type">{{ type }}</option>
+<option value="">Select business type</option>
+                @for (type of businessTypes(); track type.slug) {
+                  <option [value]="type.slug">{{ type.name }}</option>
+                }
+              </select>
+              @if (getFieldError('businessType')) {
+                <span class="field-error">{{ getFieldError('businessType') }}</span>
               }
-            </select>
-            @if (getFieldError('businessType')) {
-              <span class="field-error">{{ getFieldError('businessType') }}</span>
-            }
-          </div>
+            </div>
+
+            <!-- Cuisines: catalog-backed multi-select (migration 050).
+                 Before this the owner had no way to set a cuisine at all, which is
+                 why every /restaurants cuisine filter returned "No restaurants found". -->
+            <div class="form-group cuisine-picker">
+              <label for="cuisineSearch">Cuisines</label>
+
+              @if (selectedCuisines().length) {
+                <div class="selected-cuisine-chips">
+                  @for (slug of selectedCuisines(); track slug) {
+                    <span class="cuisine-chip">
+                      {{ cuisineLabel(slug) }}
+                      <button
+                        type="button"
+                        class="chip-remove"
+                        [attr.aria-label]="'Remove ' + cuisineLabel(slug)"
+                        (click)="toggleCuisine(slug, false)"
+                      >&times;</button>
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="hint">Pick every cuisine you cook. Diners filter /restaurants by these.</p>
+              }
+
+              <input
+                id="cuisineSearch"
+                type="search"
+                class="cuisine-search"
+                placeholder="Search {{ cuisineOptions().length }} cuisines&hellip;"
+                [value]="cuisineSearch()"
+                (input)="onCuisineSearch($any($event.target).value)"
+              />
+
+              <div class="cuisine-scroll" role="group" aria-label="Cuisine selection">
+                @for (group of filteredCuisineRegions; track group.region) {
+                  <div class="cuisine-region">
+                    <h4>{{ group.region }}</h4>
+                    <div class="cuisine-grid">
+                      @for (cuisine of group.cuisines; track cuisine.slug) {
+                        <label class="cuisine-option">
+                          <input
+                            type="checkbox"
+                            [checked]="isCuisineSelected(cuisine.slug)"
+                            (change)="toggleCuisine(cuisine.slug, $any($event.target).checked)"
+                          />
+                          <span>{{ cuisine.name }}</span>
+                        </label>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="hint">No cuisines match &ldquo;{{ cuisineSearch() }}&rdquo;.</p>
+                }
+              </div>
+            </div>
 
           <div class="form-group">
             <label for="email">Email Address *</label>
@@ -305,7 +361,16 @@
     <!-- Business Hours Section -->
     @if (activeSection() === 'hours') {
       <div class="form-section">
-        <h2>Business Hours</h2>
+        <div class="hours-header">
+          <h2>Business Hours</h2>
+          <button type="button" class="time-format-toggle" (click)="toggleTimeFormat()" [attr.aria-label]="'Switch to ' + (timeFormat() === '12h' ? '24-hour' : '12-hour') + ' format'">
+            <span class="format-label">{{ timeFormat() === '12h' ? '12h' : '24h' }}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+              <path d="M12 6v6l4 2"/>
+            </svg>
+          </button>
+        </div>
 
         <div class="hours-grid">
           @for (day of ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']; track day) {

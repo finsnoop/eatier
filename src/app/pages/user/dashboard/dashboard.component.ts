@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
-import { LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle } from 'lucide-angular';
+import { LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle, Crown } from 'lucide-angular';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -46,6 +46,10 @@ export class UserDashboardComponent {
   readonly ChefHat = ChefHat;
   readonly LogOut = LogOut;
   readonly MessageCircle = MessageCircle;
+  readonly Crown = Crown;
+
+  // Admins have no self-service plan to upgrade.
+  canUpgrade = computed(() => this.userRole() !== 'itiyum_admin');
 
   // Mobile menu state
   mobileMenuOpen = signal(false);

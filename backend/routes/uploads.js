@@ -192,10 +192,10 @@ router.delete('/:category/:filename', async (req, res) => {
 });
 
 /**
- * GET /api/uploads/:category
+ * GET /api/uploads/list/:category
  * List files in a category (for admin use)
  */
-router.get('/:category', async (req, res) => {
+router.get('/list/:category', async (req, res) => {
   try {
     const { category } = req.params;
     const validCategories = ['ads', 'profiles', 'businesses', 'menus', 'temp'];

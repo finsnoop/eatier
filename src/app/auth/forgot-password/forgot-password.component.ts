@@ -1,58 +1,67 @@
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, RouterModule],
-  template: `
-    <div class="auth-container">
-      <div class="auth-card">
-        <h1>Forgot Password</h1>
-        <p>This feature is coming soon!</p>
-        <a routerLink="/login" class="back-link">← Back to Login</a>
-      </div>
-    </div>
-  `,
-  styles: [`
-    .auth-container {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 2rem;
-    }
-
-    .auth-card {
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(10px);
-      border-radius: 16px;
-      padding: 3rem;
-      text-align: center;
-      max-width: 400px;
-      width: 100%;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-    }
-
-    h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: var(--clr-black);
-      margin-bottom: 1rem;
-    }
-
-    p {
-      color: var(--clr-grey-700);
-      margin-bottom: 2rem;
-    }
-
-    .back-link {
-      color: #667eea;
-      text-decoration: none;
-      font-weight: 500;
-    }
-  `]
+  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  templateUrl: './forgot-password.component.html',
+  styleUrl: './forgot-password.component.scss'
 })
-export class ForgotPasswordComponent { }
+export class ForgotPasswordComponent {
+  private fb = inject(FormBuilder);
+  private authService = inject(AuthService);
+
+  forgotForm: FormGroup;
+  isLoading = signal<boolean>(false);
+  errorMessage = signal<string | null>(null);
+  successMessage = signal<string | null>(null);
+
+  constructor() {
+    this.forgotForm = this.fb.group({
+      email: ['', [Validators.required, Validators.email]]
+    });
+  }
+
+  onSubmit(): void {
+    if (this.forgotForm.invalid) {
+      this.forgotForm.markAllAsTouched();
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.authService.forgotPassword(this.forgotForm.value.email).subscribe({
+      next: (response) => {
+        this.isLoading.set(false);
+        this.successMessage.set(
+          response?.message || 'If an account exists with that email, a password reset link has been sent.'
+        );
+        this.forgotForm.reset();
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(error?.message || 'Something went wrong. Please try again.');
+      }
+    });
+  }
+
+  getFieldError(fieldName: string): string | null {
+    const field = this.forgotForm.get(fieldName);
+    if (field && field.invalid && (field.dirty || field.touched)) {
+      if (field.errors?.['required']) {
+        return 'Email is required';
+      }
+      if (field.errors?.['email']) {
+        return 'Please enter a valid email address';
+      }
+    }
+    return null;
+  }
+}

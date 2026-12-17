@@ -260,49 +260,40 @@
   }
 
 
-  <!-- Header Ad - Full Width at Top -->
-  @if (!isFullWidthPage()) {
-    <div class="header-ad-overlay">
-      <app-header-ad placement="header_banner"></app-header-ad>
-    </div>
-  }
+  <!-- Header Ad - Full Width at Top (shows on all pages) -->
+  <div class="header-ad-overlay">
+    <app-header-ad placement="header_banner"></app-header-ad>
+  </div>
 
   <!-- 3-Column Grid Layout: Left Sidebar | Main Content | Right Sidebar -->
-  <div class="content-grid" [class.full-width]="isFullWidthPage()">
+  <div class="content-grid" [class.full-width]="!hasSidebarAds()">
     <!-- Left Sidebar Ads -->
-    @if (!isFullWidthPage()) {
+    @if (hasSidebarAds()) {
       <aside class="left-sidebar-ads">
         <app-left-sidebar-ad></app-left-sidebar-ad>
       </aside>
     }
 
     <!-- Main Content -->
-    <main class="main-wrapper" [class.full-width]="isFullWidthPage()">
+    <main class="main-wrapper" [class.full-width]="!hasSidebarAds()">
       <router-outlet></router-outlet>
     </main>
 
     <!-- Right Sidebar Ads -->
-    @if (!isFullWidthPage()) {
+    @if (hasSidebarAds()) {
       <aside class="right-sidebar-ads">
         <app-right-sidebar-ad></app-right-sidebar-ad>
       </aside>
     }
   </div>
 
-  <!-- Footer Ad - Full Width at Bottom -->
-  @if (!isFullWidthPage()) {
-    <div class="footer-ad-overlay">
-      <app-footer-ad></app-footer-ad>
-    </div>
-  }
-
-  <!-- Floating Ad - Overlay on full-width pages -->
-  @if (isFullWidthPage()) {
-    <app-floating-ad placement="inline_content" [position]="'bottom-right'" [dismissAfterMs]="30000"></app-floating-ad>
-  }
+  <!-- Footer Ad - Full Width at Bottom (shows on all pages) -->
+  <div class="footer-ad-overlay">
+    <app-footer-ad></app-footer-ad>
+  </div>
 
   <!-- Modern Footer -->
-  <footer class="footer" [class.full-width]="isFullWidthPage()">
+  <footer class="footer" [class.full-width]="!hasSidebarAds()">
     <div class="footer-bg">
       <div class="footer-blob footer-blob-1"></div>
       <div class="footer-blob footer-blob-2"></div>
@@ -369,4 +360,10 @@
 
   <!-- Cart Drawer -->
   <app-cart-drawer></app-cart-drawer>
+
+  <!-- Global Advertise Now entry point (all pages) -->
+  <button type="button" class="advertise-now-fab" (click)="onAdvertiseNow()" aria-label="Advertise on Itiyum">
+    <lucide-icon [img]="Megaphone" [size]="18"></lucide-icon>
+    <span>Advertise Now</span>
+  </button>
 </div>

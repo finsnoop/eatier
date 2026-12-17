@@ -1,250 +1,293 @@
 #!/usr/bin/env node
-
 /**
- * Database Migration Runner
- *
- * This script automatically runs all pending database migrations in order.
- * It tracks which migrations have been applied using the schema_migrations table.
- *
- * Usage:
- *   node db-migrate.js [options]
- *
- * Options:
- *   --status    Show migration status without running anything
- *   --rollback  Rollback the last migration (if rollback file exists)
- *   --force     Force re-run a specific migration (dangerous!)
+ * Production-safe migration runner
+ * - Tracks applied migrations in schema_migrations table
+ * - Skips already-applied migrations
+ * - Records success/failure with timestamps
+ * - Validates database connection before running
  */
 
+const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Load environment variables from .env file (production)
-// This will be overridden by database.js if .env.local exists
-const envPath = path.join(__dirname, '..', '.env');
-if (fs.existsSync(envPath)) {
-  require('dotenv').config({ path: envPath });
-  console.log('📄 Loaded .env file');
+const pool = new Pool({
+  user: process.env.DB_USER || 'postgres',
+  host: process.env.DB_HOST || 'localhost',
+  database: process.env.DB_NAME || 'itiyum_db',
+  password: process.env.DB_PASSWORD || 'password',
+  port: parseInt(process.env.DB_PORT) || 5432,
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 2000,
+});
+
+// Ensure migrations tracking table exists
+async function ensureMigrationsTable() {
+  const client = await pool.connect();
+  try {
+    // Check if table already exists
+    const tableExists = await client.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_name = 'schema_migrations'
+      )
+    `);
+    
+    if (!tableExists.rows[0].exists) {
+      // Create table with schema matching migration 000
+      await client.query(`
+        CREATE TABLE schema_migrations (
+          id SERIAL PRIMARY KEY,
+          version VARCHAR(255) NOT NULL UNIQUE,
+          name VARCHAR(255),
+          applied_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+          execution_time_ms INTEGER,
+          checksum VARCHAR(64),
+          success BOOLEAN DEFAULT true,
+          error_message TEXT
+        )
+      `);
+      
+      await client.query(`
+        CREATE INDEX idx_schema_migrations_version ON schema_migrations(version)
+      `);
+      
+      console.log('✅ Created schema_migrations tracking table');
+    } else {
+      // Table exists - ensure it has the columns we need
+      const hasSuccessCol = await client.query(`
+        SELECT EXISTS (
+          SELECT FROM information_schema.columns 
+          WHERE table_name = 'schema_migrations' AND column_name = 'success'
+        )
+      `);
+      
+      if (!hasSuccessCol.rows[0].exists) {
+        await client.query(`
+          ALTER TABLE schema_migrations 
+          ADD COLUMN success BOOLEAN DEFAULT true,
+          ADD COLUMN error_message TEXT
+        `);
+        console.log('✅ Added success/error columns to schema_migrations');
+      }
+    }
+  } finally {
+    client.release();
+  }
 }
 
-// Use the existing database config
-const pool = require('../config/database');
+// Check if migration has been applied
+async function isMigrationApplied(version) {
+  const client = await pool.connect();
+  try {
+    const result = await client.query(
+      'SELECT success FROM schema_migrations WHERE version = $1',
+      [version]
+    );
+    return result.rows.length > 0 && result.rows[0].success === true;
+  } finally {
+    client.release();
+  }
+}
 
-const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+// Record migration result
+async function recordMigration(version, name, checksum, success, error = null) {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      INSERT INTO schema_migrations (version, name, checksum, success, error_message)
+      VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (version) DO UPDATE SET
+        applied_at = CURRENT_TIMESTAMP,
+        success = EXCLUDED.success,
+        error_message = EXCLUDED.error_message
+    `, [version, name, checksum, success, error]);
+  } finally {
+    client.release();
+  }
+}
 
-// Calculate SHA256 checksum of a file
-function calculateChecksum(content) {
+// Calculate file checksum
+function calculateChecksum(filePath) {
+  const content = fs.readFileSync(filePath, 'utf8');
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
-// Get all migration files sorted by version
-function getMigrationFiles() {
-  const files = fs.readdirSync(MIGRATIONS_DIR)
-    .filter(f => f.endsWith('.sql') && /^\d{3}_/.test(f))
-    .sort((a, b) => {
-      const versionA = parseInt(a.split('_')[0]);
-      const versionB = parseInt(b.split('_')[0]);
-      return versionA - versionB;
-    });
-  return files;
-}
-
-// Ensure schema_migrations table exists
-async function ensureMigrationsTable(client) {
-  const createTableSQL = fs.readFileSync(
-    path.join(MIGRATIONS_DIR, '000_create_migrations_table.sql'),
-    'utf8'
-  );
-  await client.query(createTableSQL);
-}
-
-// Get applied migrations from database
-async function getAppliedMigrations(client) {
-  const result = await client.query(
-    'SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version'
-  );
-  return result.rows;
-}
-
 // Run a single migration
-async function runMigration(client, filename) {
-  const version = filename.split('_')[0];
-  const filePath = path.join(MIGRATIONS_DIR, filename);
-  const content = fs.readFileSync(filePath, 'utf8');
-  const checksum = calculateChecksum(content);
+async function runMigration(filePath) {
+  const filename = path.basename(filePath);
+  const match = filename.match(/^(\d+)_/);
+  if (!match) {
+    console.log(`⚠️  Skipping ${filename} - invalid naming convention`);
+    return;
+  }
   
-  const startTime = Date.now();
+  const version = match[1];
+  const name = filename.replace(/^\d+_/, '').replace('.sql', '');
+  
+  // Check if already applied
+  if (await isMigrationApplied(version)) {
+    console.log(`⏭️  Skipping ${filename} - already applied`);
+    return;
+  }
+  
+  console.log(`🔄 Applying ${filename}...`);
+  
+  const client = await pool.connect();
+  const checksum = calculateChecksum(filePath);
   
   try {
+    const sql = fs.readFileSync(filePath, 'utf8');
     await client.query('BEGIN');
-    await client.query(content);
-    
-    // Record the migration
-    await client.query(
-      `INSERT INTO schema_migrations (version, name, checksum, execution_time_ms)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (version) DO UPDATE SET
-         applied_at = CURRENT_TIMESTAMP,
-         execution_time_ms = $4,
-         checksum = $3`,
-      [version, filename, checksum, Date.now() - startTime]
-    );
-    
+    await client.query(sql);
     await client.query('COMMIT');
-    return { success: true, time: Date.now() - startTime };
+    
+    await recordMigration(version, name, checksum, true);
+    console.log(`✅ Applied ${filename}`);
   } catch (error) {
     await client.query('ROLLBACK');
-    return { success: false, error: error.message };
-  }
-}
-
-// Show migration status
-async function showStatus(client) {
-  const applied = await getAppliedMigrations(client);
-  const files = getMigrationFiles();
-  const appliedVersions = new Set(applied.map(m => m.version));
-  
-  console.log('\n📊 Migration Status\n');
-  console.log('─'.repeat(80));
-  console.log(`${'Version'.padEnd(10)} ${'Name'.padEnd(45)} ${'Status'.padEnd(12)} Applied At`);
-  console.log('─'.repeat(80));
-  
-  for (const file of files) {
-    const version = file.split('_')[0];
-    const name = file.substring(0, 45);
-    const isApplied = appliedVersions.has(version);
-    const status = isApplied ? '✅ Applied' : '⏳ Pending';
-    const appliedAt = applied.find(m => m.version === version)?.applied_at || '';
-    const dateStr = appliedAt ? new Date(appliedAt).toLocaleString() : '';
-    console.log(`${version.padEnd(10)} ${name.padEnd(45)} ${status.padEnd(12)} ${dateStr}`);
-  }
-  
-  console.log('─'.repeat(80));
-  const pendingCount = files.length - appliedVersions.size;
-  console.log(`\nTotal: ${files.length} migrations, ${appliedVersions.size} applied, ${pendingCount} pending\n`);
-  
-  return pendingCount;
-}
-
-// Main migration runner
-async function runMigrations(options = {}) {
-  const client = await pool.connect();
-  
-  try {
-    console.log('\n🚀 Database Migration Runner\n');
-    console.log(`📁 Migrations directory: ${MIGRATIONS_DIR}`);
-    console.log(`🔌 Database: ${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || 5432}/${process.env.DB_NAME || 'itiyum_platform'}\n`);
-    
-    // Ensure migrations table exists
-    await ensureMigrationsTable(client);
-    
-    // If status only, show and exit
-    if (options.status) {
-      await showStatus(client);
-      return;
-    }
-    
-    // Get current state
-    const applied = await getAppliedMigrations(client);
-    const appliedVersions = new Set(applied.map(m => m.version));
-    const files = getMigrationFiles();
-    
-    // Filter to pending migrations (skip 000 as it's the migrations table itself)
-    const pending = files.filter(f => {
-      const version = f.split('_')[0];
-      return version !== '000' && !appliedVersions.has(version);
-    });
-    
-    if (pending.length === 0) {
-      console.log('✅ Database is up to date! No pending migrations.\n');
-      await showStatus(client);
-      return;
-    }
-    
-    console.log(`📋 Found ${pending.length} pending migration(s):\n`);
-    pending.forEach(f => console.log(`   - ${f}`));
-    console.log('');
-
-    // Run each pending migration
-    let successCount = 0;
-    let failCount = 0;
-
-    for (const file of pending) {
-      process.stdout.write(`⏳ Running ${file}... `);
-      const result = await runMigration(client, file);
-
-      if (result.success) {
-        console.log(`✅ Done (${result.time}ms)`);
-        successCount++;
-      } else {
-        console.log(`❌ Failed`);
-        console.error(`   Error: ${result.error}`);
-        failCount++;
-
-        // Stop on first failure unless force mode
-        if (!options.force) {
-          console.log('\n⚠️  Stopping due to migration failure. Fix the issue and re-run.\n');
-          break;
-        }
-      }
-    }
-
-    console.log('\n' + '─'.repeat(60));
-    console.log(`📊 Results: ${successCount} succeeded, ${failCount} failed`);
-
-    if (failCount === 0) {
-      console.log('🎉 All migrations completed successfully!\n');
-    }
-
-    // Show final status
-    await showStatus(client);
-
-  } catch (error) {
-    console.error('\n❌ Migration runner error:', error.message);
-    console.error(error.stack);
-    process.exit(1);
+    await recordMigration(version, name, checksum, false, error.message);
+    console.error(`❌ Failed to apply ${filename}:`, error.message);
+    throw error;
   } finally {
     client.release();
+  }
+}
+
+// Run all pending migrations
+async function runAllMigrations() {
+  const migrationsDir = path.join(__dirname, 'migrations');
+  
+  if (!fs.existsSync(migrationsDir)) {
+    console.error('❌ Migrations directory not found:', migrationsDir);
+    process.exit(1);
+  }
+  
+  // Ensure tracking table exists
+  await ensureMigrationsTable();
+  
+  // Get all migration files
+  const files = fs.readdirSync(migrationsDir)
+    .filter(f => f.endsWith('.sql'))
+    .sort();
+  
+  console.log(`\n📋 Found ${files.length} migration files\n`);
+  
+  let applied = 0;
+  let skipped = 0;
+  let failed = 0;
+  
+  for (const file of files) {
+    const filePath = path.join(migrationsDir, file);
+    try {
+      const before = await isMigrationApplied(file.match(/^(\d+)_/)[1]);
+      await runMigration(filePath);
+      const after = await isMigrationApplied(file.match(/^(\d+)_/)[1]);
+      
+      if (!before && after) applied++;
+      else skipped++;
+    } catch (error) {
+      failed++;
+      console.error(`\n❌ Migration failed: ${file}`);
+      console.error(`   Error: ${error.message}`);
+      if (error.detail) {
+        console.error(`   Detail: ${error.detail}`);
+      }
+      if (error.hint) {
+        console.error(`   Hint: ${error.hint}`);
+      }
+      console.error(`\n❌ Migration failed, stopping\n`);
+      break;
+    }
+  }
+  
+  console.log(`\n📊 Migration Summary:`);
+  console.log(`   Applied: ${applied}`);
+  console.log(`   Skipped: ${skipped}`);
+  console.log(`   Failed:  ${failed}\n`);
+  
+  return { applied, skipped, failed };
+}
+
+// Health check
+async function healthCheck() {
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT 1');
+    
+    const migrationsTableExists = await client.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_name = 'schema_migrations'
+      )
+    `);
+    
+    let migrationStatus = null;
+    if (migrationsTableExists.rows[0].exists) {
+      const status = await client.query(`
+        SELECT version, name, applied_at, success 
+        FROM schema_migrations 
+        ORDER BY applied_at DESC 
+        LIMIT 10
+      `);
+      migrationStatus = status.rows;
+    }
+    
+    return {
+      status: 'healthy',
+      database: 'connected',
+      migrationsTable: migrationsTableExists.rows[0].exists ? 'exists' : 'missing',
+      recentMigrations: migrationStatus,
+      timestamp: new Date().toISOString()
+    };
+  } catch (error) {
+    return {
+      status: 'unhealthy',
+      database: 'disconnected',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+  } finally {
+    client.release();
+  }
+}
+
+// CLI interface
+async function main() {
+  const command = process.argv[2];
+  
+  try {
+    switch (command) {
+      case 'status':
+        const status = await healthCheck();
+        console.log(JSON.stringify(status, null, 2));
+        break;
+        
+      case 'run':
+        await runAllMigrations();
+        break;
+        
+      case 'health':
+        const health = await healthCheck();
+        console.log(JSON.stringify(health, null, 2));
+        process.exit(health.status === 'healthy' ? 0 : 1);
+        break;
+        
+      default:
+        console.log('Usage: node db-migrate.js [status|run|health]');
+        console.log('  status  - Show migration tracking status');
+        console.log('  run     - Run all pending migrations');
+        console.log('  health  - Check database health (exit code 0=healthy, 1=unhealthy)');
+        process.exit(1);
+    }
+  } catch (error) {
+    console.error('❌ Fatal error:', error.message);
+    process.exit(1);
+  } finally {
     await pool.end();
   }
 }
 
-// Parse command line arguments
-const args = process.argv.slice(2);
-const options = {
-  status: args.includes('--status'),
-  force: args.includes('--force'),
-  help: args.includes('--help') || args.includes('-h')
-};
-
-if (options.help) {
-  console.log(`
-Database Migration Runner
-
-Usage:
-  node db-migrate.js [options]
-
-Options:
-  --status    Show migration status without running anything
-  --force     Continue running migrations even if one fails
-  --help, -h  Show this help message
-
-Examples:
-  node db-migrate.js              # Run all pending migrations
-  node db-migrate.js --status     # Show migration status
-  `);
-  process.exit(0);
-}
-
-// Run migrations
-console.log('Starting migration runner...');
-runMigrations(options)
-  .then(() => {
-    console.log('Migration runner completed.');
-    process.exit(0);
-  })
-  .catch(err => {
-    console.error('Fatal error:', err);
-    process.exit(1);
-  });
-
+main();
