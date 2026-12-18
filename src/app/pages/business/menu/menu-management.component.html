@@ -8,6 +8,7 @@
           <p class="subtitle">Create, manage, and organize your restaurant's menu items</p>
         </div>
       </div>
+      @if (menuState() === 'ready' && menuItems().length) {
       <div class="header-actions">
         <button
           type="button"
@@ -19,6 +20,7 @@
           Add Menu Item
         </button>
       </div>
+      }
     </div>
   </div>
 
@@ -45,27 +47,47 @@
 
   <!-- Main Content -->
   <div class="main-content">
-    <!-- Loading State -->
-    @if (isLoading() && menuItems().length === 0) {
-      <div class="loading-state">
+    @if (menuState() === 'loading') {
+      <div class="loading-state" role="status">
         <div class="spinner"></div>
-        <p>Loading menu items...</p>
+        <p>Loading your menu&hellip;</p>
       </div>
-    }
-
-    <!-- Empty State -->
-    @if (!isLoading() && menuItems().length === 0) {
-      <div class="empty-state">
-        <div class="empty-icon">
-          <lucide-icon [img]="UtensilsCrossed" [size]="36"></lucide-icon>
+    } @else if (menuItems().length === 0) {
+      <section class="empty-state" aria-live="polite">
+        <div class="empty-icon" aria-hidden="true">
+          <lucide-icon [img]="UtensilsCrossed" [size]="32"></lucide-icon>
         </div>
-        <h3>No Menu Items Yet</h3>
-        <p>Start building your menu by adding your first item</p>
-        <button type="button" class="btn btn-primary" (click)="openCreateMenuModal()">
-          <lucide-icon [img]="Plus" [size]="16"></lucide-icon>
-          Add Your First Item
-        </button>
-      </div>
+        @switch (menuState()) {
+          @case ('ready') {
+            <h3>Your menu is empty</h3>
+            <p>Add your first dish or drink with a name, category and price.</p>
+            <button type="button" class="btn btn-primary" (click)="openCreateMenuModal()">
+              <lucide-icon [img]="Plus" [size]="16"></lucide-icon>
+              Add your first menu item
+            </button>
+          }
+          @case ('missingBusiness') {
+            <h3>No restaurant profile found</h3>
+            <p>Open your business overview to add restaurant details or request access to an existing listing. Then you can add menu items.</p>
+            <a class="btn btn-primary" routerLink="../overview">Open business overview</a>
+          }
+          @case ('signedOut') {
+            <h3>Sign in to view your menu</h3>
+            <p>Your session has expired. Sign in again to manage your menu.</p>
+            <a class="btn btn-primary" routerLink="/login">Sign in</a>
+          }
+          @case ('forbidden') {
+            <h3>Menu access is restricted</h3>
+            <p>This account does not have permission to manage this menu.</p>
+            <a class="btn btn-primary" routerLink="../overview">Open business overview</a>
+          }
+          @default {
+            <h3>Your menu is temporarily unavailable</h3>
+            <p>{{ menuState() === 'offline' ? 'We could not reach Itiyum. Check your connection and try again.' : 'We could not retrieve your menu. Reload it to check your items.' }}</p>
+            <button type="button" class="btn btn-primary" (click)="loadMenus()">Reload menu</button>
+          }
+        }
+      </section>
     }
 
     <!-- Image Fit Mode Toggle -->

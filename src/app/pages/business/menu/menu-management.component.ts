@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnDestroy, OnInit, HostListener, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, catchError, finalize, of, takeUntil } from 'rxjs';
@@ -16,7 +17,7 @@ interface MenuType {
 @Component({
   selector: 'app-menu-management',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RouterLink, CommonModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './menu-management.component.html',
   styleUrls: ['./menu-management.component.scss']
 })
@@ -215,25 +216,33 @@ export class MenuManagementComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  loadMenus(): void {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
+  readonly menuState = signal<'loading' | 'ready' | 'missingBusiness' | 'signedOut' | 'forbidden' | 'offline' | 'failed'>('loading');
 
-    this.businessOwnerService.getMenu()
-      .pipe(
-        takeUntil(this.destroy$),
-        catchError(error => {
-          console.error('Error loading menu items:', error);
-          this.errorMessage.set('Failed to load menu items. Please try again.');
-          return of({ menu: [] });
-        }),
-        finalize(() => {
-          this.isLoading.set(false);
-        })
-      )
-      .subscribe(response => {
-        this.menuItems.set(response.menu || []);
-      });
+  loadMenus(): void {
+    this.menuState.set('loading');
+    this.errorMessage.set(null);
+    this.menuItems.set([]);
+    this.businessOwnerService.getMenu().pipe(takeUntil(this.destroy$)).subscribe({
+      next: response => {
+        if (!Array.isArray(response?.menu)) {
+          this.menuState.set('failed');
+          return;
+        }
+        this.menuItems.set(response.menu);
+        this.menuState.set('ready');
+      },
+      error: error => {
+        if (error.status === 404 && error.error?.error === 'Business not found') {
+          this.menuState.set('missingBusiness');
+        } else if (error.status === 401) {
+          this.menuState.set('signedOut');
+        } else if (error.status === 403) {
+          this.menuState.set('forbidden');
+        } else {
+          this.menuState.set(error.status === 0 ? 'offline' : 'failed');
+        }
+      }
+    });
   }
 
   createNewMenu(): void {

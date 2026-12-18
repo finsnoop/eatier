@@ -7,6 +7,7 @@ const path = require("node:path"), assert = require("node:assert/strict");
         p.setDefaultTimeout(6000);
         const user = { id: "owner", role: "business_owner", firstName: "Sample", lastName: "Owner", email: "owner@example.invalid", account_status: "active" };
         await p.addInitScript(user => { localStorage.setItem("itiyum_user", JSON.stringify(user)); localStorage.setItem("itiyum_token", "local-preview-only"); }, user);
+        let menuResponse;
         let state = "missing", writes = 0, dependent = 0;
         const root = path.resolve("dist/itiyum/browser");
         await p.route("**/*", async (r) => {
@@ -18,6 +19,9 @@ const path = require("node:path"), assert = require("node:assert/strict");
                 if (!f.startsWith(root + path.sep))
                     return r.abort();
                 return r.fulfill({ path: f }).catch(() => r.abort());
+            }
+            if (menuResponse && u.pathname.endsWith("/business-owner/menu")) {
+                return r.fulfill({ ...menuResponse, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1", "Access-Control-Allow-Credentials": "true" } });
             }
             let json = { user, bookings: [], reviews: [], notifications: [], pagination: { total: 0 }, total: 0 };
             if (u.pathname.endsWith("/my-business")) {
@@ -60,7 +64,29 @@ const path = require("node:path"), assert = require("node:assert/strict");
         await p.click(".business-setup button");
         await p.getByText("Sunday Table", { exact: true }).waitFor();
         assert.equal(writes, 1);
-        console.log("Owner dashboard checks passed");
+        const menuUrl = url.replace("overview", "menu");
+        await p.setViewportSize({ width: 390, height: 850 });
+        for (const [status, json, heading] of [
+            [404, { error: "Business not found" }, "No restaurant profile found"],
+            [403, {}, "Menu access is restricted"],
+            [200, {}, "Your menu is temporarily unavailable"],
+            [500, {}, "Your menu is temporarily unavailable"]
+        ]) {
+            menuResponse = { status, json };
+            await p.goto(menuUrl);
+            await p.getByRole("heading", { name: heading }).waitFor();
+            assert.equal(await p.locator(".menu-management-container .btn-primary").getByText(/add/i).count(), 0);
+            if (status === 404) {
+                await p.getByText("Open business overview").click();
+                await p.waitForURL(url);
+            }
+        }
+        menuResponse = { status: 200, json: { menu: [] } };
+        await p.getByText("Reload menu").click();
+        await p.getByText("Your menu is empty").waitFor();
+        await p.getByRole("button", { name: "Add your first menu item" }).click();
+        await p.locator(".modal-title").waitFor();
+        console.log("Owner dashboard and menu checks passed");
     }
     finally {
         await browser.close();
