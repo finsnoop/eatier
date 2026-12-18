@@ -31,6 +31,7 @@ interface AdPlacementCard {
   dimensions: string;
   location: string;
   tiers: number;
+  rates: AdPlacement[];
 }
 
 @Component({
@@ -171,7 +172,7 @@ export class GrowComponent implements OnInit {
     description: space.description,
     dimensions: `${space.width} \u00d7 ${space.height} px`,
     location: space.appearsOn,
-    tiers: 4
+    rates: [], tiers: 4
   }));
 
   // Grouped regions for the targeting section
@@ -198,19 +199,13 @@ export class GrowComponent implements OnInit {
   async loadAdOptions(): Promise<void> {
     this.isLoadingOptions.set(true);
     try {
-      const [tiers, placements] = await Promise.all([
-        this.adManagement.getAdTiers(),
-        this.adManagement.getAdPlacements()
-      ]);
-
-      this.headerRates.set(placements.filter(p => p.position === 'header')
-        .sort((a, b) => a.priceDaily - b.priceDaily));
+      const { tiers, placements } = await this.adManagement.getCampaignCatalogue();
       const placementCards = this.buildPlacementCards(placements);
       this.usingCatalogue.set(!tiers.length || !placementCards.length);
       const placementCounts = this.countPlacementsByTier(placements);
 
       const tierCards = tiers.length
-        ? tiers.map(t => this.buildTierCard(t, placementCounts[t.name] || placementCards.length))
+        ? tiers.map(t => this.buildTierCard(t, placementCounts[t.name.toLowerCase()] || 0))
         : this.fallbackTiers;
 
       this.adTiers.set(tierCards.length ? tierCards : this.fallbackTiers);
@@ -224,7 +219,6 @@ export class GrowComponent implements OnInit {
     }
   }
 
-  readonly headerRates = signal<AdPlacement[]>([]);
   readonly periods = [
     { label: 'Daily', unit: 'day', field: 'priceDaily' },
     { label: 'Weekly', unit: 'week', field: 'priceWeekly' },
@@ -288,6 +282,7 @@ export class GrowComponent implements OnInit {
 
       const existing = byKey.get(key);
       if (existing) {
+        existing.rates.push(p);
         existing.tiers += 1;
         continue;
       }
@@ -303,7 +298,7 @@ export class GrowComponent implements OnInit {
           ? `${space.width} \u00d7 ${space.height} px`
           : (p.width && p.height ? `${p.width} \u00d7 ${p.height} px` : ''),
         location: space?.appearsOn ?? '',
-        tiers: 1
+        rates: [p], tiers: 1
       });
     }
 
@@ -395,13 +390,12 @@ export class GrowComponent implements OnInit {
 
   navigateToCreateAd(tier?: string): void {
     const user = this.currentUser();
+    const queryParams = { tier, period: this.period().unit };
     if (!user) {
-      this.goToAuth('ADS');
+      this.router.navigate(['/login'], { queryParams: { ...queryParams, returnUrl: 'ADS' } });
       return;
     }
-
-    // Navigate to the Create Ad page for the user's ads dashboard.
-    this.router.navigate([this.authService.getAdsRouteForRole(user.role) + '/create'], { queryParams: { tier } });
+    this.router.navigate([this.authService.getAdsRouteForRole(user.role) + '/create'], { queryParams });
   }
 
   navigateToDashboard(): void {

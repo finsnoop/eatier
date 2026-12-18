@@ -69,7 +69,7 @@
                     <div class="radio-card-body">
                       <div class="radio-card-top">
                         <span class="radio-card-title">{{ adType.label }}</span>
-                        <span class="radio-card-price">From R{{ adType.minBudget }}/day</span>
+                        <span class="radio-card-price">Rates vary by placement</span>
                       </div>
                       <p class="radio-card-desc">{{ adType.description }}</p>
                     </div>
@@ -118,7 +118,13 @@
           <form [formGroup]="tierPlacementForm" class="card-form">
             <div class="form-section">
               <h3 class="sec-title">Select Ad Tier</h3>
-              <p class="sec-desc">Higher tiers get more visibility and faster rotation</p>
+              <p class="sec-desc">Compare base rates. Your selected placement sets the final rate and rotation.</p>
+              @if (catalogueLoading()) {
+                <p role="status">Loading current rates and placements&hellip;</p>
+              } @else if (catalogueError()) {
+                <p role="alert">Current advertising rates are unavailable. Reload them before continuing.</p>
+                <button type="button" class="btn-secondary" (click)="loadTiersAndPlacements()">Reload rates</button>
+              }
               <div class="tier-grid">
                 @for (tier of adTiers(); track tier.id) {
                   <div class="tier-card" [class.selected]="selectedTier()?.id === tier.id" role="button" tabindex="0" [attr.aria-pressed]="selectedTier()?.id === tier.id"
@@ -130,7 +136,7 @@
                     <p class="tier-desc">{{ tier.description }}</p>
                     <div class="tier-features">
                       <span class="tf">Priority: {{ tier.priorityWeight }}%</span>
-                      <span class="tf">Rotation: {{ tier.rotationSpeedSeconds }}s</span>
+                      <span class="tf">Tier rotation: {{ tier.rotationSpeedSeconds }}s</span>
                       @if (tier.supportsVideo) { <span class="tf">Video Ads</span> }
                       @if (tier.supportsAnimation) { <span class="tf">Animated Ads</span> }
                     </div>
@@ -141,19 +147,19 @@
             @if (selectedTier()) {
               <div class="form-section">
                 <h3 class="sec-title">Select Placement</h3>
-                <p class="sec-desc">Choose where your ad will be displayed</p>
+                <p class="sec-desc">{{ adPlacements().length ? "Choose one of " + adPlacements().length + " placements. Prices include the tier." : "No placements available for this tier. Choose another tier." }}</p>
                 <div class="placement-grid">
                   @for (placement of adPlacements(); track placement.id) {
                     <div class="placement-card" [class.selected]="selectedPlacement()?.id === placement.id" role="button" tabindex="0" [attr.aria-pressed]="selectedPlacement()?.id === placement.id"
                     (click)="selectPlacement(placement)" (keydown.enter)="selectPlacement(placement)" (keydown.space)="$event.preventDefault(); selectPlacement(placement)">
                       <div class="placement-top">
                         <span class="placement-name">{{ placement.displayName }}</span>
-                        <span class="placement-price">R{{ placement.priceDaily }}/day</span>
+                        <span class="placement-price">{{ money(placement.priceDaily) }}/day</span>
                       </div>
                       <p class="placement-desc">{{ placement.description }}</p>
                       <div class="placement-meta">
-                        <span>{{ placement.width }}x{{ placement.height }}px</span>
-                        <span class="placement-space">{{ placementLabel(placement) }}</span>
+                        <span>{{ placement.width }} &times; {{ placement.height }} px</span>
+                        <span>{{ placementSpace(placement.position, placement.pageLocation)?.appearsOn }}</span>
                         @if (placement.rotationIntervalMs) {
                           <span>rotates every {{ placement.rotationIntervalMs / 1000 }}s</span>
                         }
@@ -168,7 +174,7 @@
                 <h4>Your Selection</h4>
                 <div class="sb-row"><span>Tier:</span><strong>{{ selectedTier()?.displayName }}</strong></div>
                 <div class="sb-row"><span>Placement:</span><strong>{{ selectedPlacement()?.displayName }}</strong></div>
-                <div class="sb-row sb-total"><span>Daily rate (tier included)</span><strong>R{{ selectedPlacement()?.priceDaily ?? selectedTier()?.basePriceDaily }}</strong></div>
+                <div class="sb-row sb-total"><span>Daily rate (tier included)</span><strong>{{ money(selectedPlacement().priceDaily) }}</strong></div>
               </div>
             }
           </form>
@@ -368,7 +374,18 @@
             <div class="info-box">
               <div class="info-body">
                 <h3>Budget Recommendations</h3>
-                <p>Start with a modest budget and increase based on performance. Minimum spend is R{{ selectedAdType()?.minBudget || 5 }}/day for {{ selectedAdType()?.label || 'this' }} ads.</p>
+                @if (selectedPlacement(); as slot) {
+                  <p>{{ slot.displayName }} &middot; Minimum daily budget {{ money(slot.priceDaily) }}.
+                    Choose a suggested total or enter your own. These are spending limits, not guaranteed durations.</p>
+                  <div class="budget-options">
+                    <button type="button" (click)="setBudget(slot.priceDaily)">Daily {{ money(slot.priceDaily) }}</button>
+                    <button type="button" (click)="setBudget(slot.priceWeekly)">Weekly {{ money(slot.priceWeekly) }}</button>
+                    <button type="button" (click)="setBudget(slot.priceMonthly)">Monthly {{ money(slot.priceMonthly) }}</button>
+                  </div>
+                  @if (budgetForm.invalid) {
+                    <p role="alert">Use at most two decimal places. The daily limit must be at least {{ money(slot.priceDaily) }} and cannot exceed the total.</p>
+                  }
+                }
               </div>
             </div>
             <div class="form-row">
@@ -376,7 +393,7 @@
                 <label for="totalBudget" class="form-label">Total Campaign Budget *</label>
                 <div class="input-symbol">
                   <span class="isym">R</span>
-                  <input type="number" id="totalBudget" formControlName="totalBudget" class="form-input inp-sym" min="5" step="5" placeholder="100">
+                  <input type="number" id="totalBudget" formControlName="totalBudget" class="form-input inp-sym" [min]="selectedPlacement()?.priceDaily || 5" step="0.01" placeholder="100">
                 </div>
                 <span class="form-hint">Total amount you want to spend on this campaign</span>
               </div>
@@ -384,15 +401,15 @@
                 <label for="dailyBudget" class="form-label">Daily Budget *</label>
                 <div class="input-symbol">
                   <span class="isym">R</span>
-                  <input type="number" id="dailyBudget" formControlName="dailyBudget" class="form-input inp-sym" min="5" step="1" placeholder="10">
+                  <input type="number" id="dailyBudget" formControlName="dailyBudget" class="form-input inp-sym" [min]="selectedPlacement()?.priceDaily || 5" step="0.01" placeholder="10">
                 </div>
                 <span class="form-hint">Maximum amount to spend per day</span>
               </div>
             </div>
             <div class="budget-breakdown">
               <h3 class="bb-title">Budget Breakdown</h3>
-              <div class="bb-row"><span>Total Budget:</span><strong>R{{ budgetForm.get('totalBudget')?.value || 0 }}</strong></div>
-              <div class="bb-row"><span>Daily Spend:</span><strong>R{{ budgetForm.get('dailyBudget')?.value || 0 }}</strong></div>
+              <div class="bb-row"><span>Total Budget:</span><strong>{{ money(budgetForm.get('totalBudget')?.value || 0) }}</strong></div>
+              <div class="bb-row"><span>Daily Spend:</span><strong>{{ money(budgetForm.get('dailyBudget')?.value || 0) }}</strong></div>
               <div class="bb-row"><span>Estimated Duration:</span><strong>{{ Math.ceil((budgetForm.get('totalBudget')?.value || 0) / (budgetForm.get('dailyBudget')?.value || 1)) }} days</strong></div>
             </div>
           </form>
@@ -431,9 +448,10 @@
               <h3 class="summary-title">Campaign Summary</h3>
               <div class="summary-grid">
                 <div class="si"><span class="si-label">Campaign Name:</span><span class="si-val">{{ basicInfoForm.get('title')?.value || 'Untitled Campaign' }}</span></div>
+                <div class="si"><span class="si-label">Placement</span><span class="si-val">{{ selectedPlacement()?.displayName }} &middot; {{ selectedTier()?.displayName }}</span></div>
                 <div class="si"><span class="si-label">Ad Type:</span><span class="si-val">{{ selectedAdType()?.label || 'Not selected' }}</span></div>
-                <div class="si"><span class="si-label">Total Budget:</span><span class="si-val">R{{ budgetForm.get('totalBudget')?.value || 0 }}</span></div>
-                <div class="si"><span class="si-label">Daily Budget:</span><span class="si-val">R{{ budgetForm.get('dailyBudget')?.value || 0 }}</span></div>
+                <div class="si"><span class="si-label">Total Budget:</span><span class="si-val">{{ money(budgetForm.get('totalBudget')?.value || 0) }}</span></div>
+                <div class="si"><span class="si-label">Daily Budget:</span><span class="si-val">{{ money(budgetForm.get('dailyBudget')?.value || 0) }}</span></div>
                 <div class="si"><span class="si-label">Target Countries:</span><span class="si-val">{{ (targetingForm.get('countries')?.value || []).join(', ') || 'Not selected' }}</span></div>
                 <div class="si"><span class="si-label">Start Date:</span><span class="si-val">{{ scheduleForm.get('startDate')?.value || 'Not set' }}</span></div>
               </div>

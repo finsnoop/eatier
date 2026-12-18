@@ -1210,3 +1210,12 @@ $space-2xl: 3rem;
   }
   .placement-meta, .tier-features { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
 }
+
+.budget-options {
+  display: flex; gap: .5rem; flex-wrap: wrap; margin-block: .75rem;
+  button {
+    padding: .65rem .85rem; border-radius: 8px; border: 1px solid #bbc4ca;
+    color: #405f77; background: #fffdf9; font: 600 .9rem var(--ui-font); cursor: pointer;
+    &:hover { background: #e6ecee; }
+  }
+}

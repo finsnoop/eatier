@@ -104,6 +104,13 @@ export class LoginComponent {
 
     // "ADS" is the sentinel set by the global "Advertise Now" button.
     if (intent === 'ADS') {
+      const tier = this.route.snapshot.queryParamMap.get('tier');
+      const period = this.route.snapshot.queryParamMap.get('period');
+      if (tier && ['basic', 'standard', 'premium', 'featured'].includes(tier)) {
+        return this.router.serializeUrl(this.router.createUrlTree([this.getAdsRoute(role) + '/create'], {
+          queryParams: { tier, period: period && ['day', 'week', 'month'].includes(period) ? period : 'day' }
+        }));
+      }
       return this.getAdsRoute(role);
     }
 

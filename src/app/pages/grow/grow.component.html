@@ -126,7 +126,7 @@
         </article>
       }
     </div>
-    <p class="billing-note"><strong>Billing in South African rand (ZAR).</strong> Choose a daily, weekly or monthly budget. Placement rates already include the tier price.</p>
+    <p class="billing-note"><strong>Billing in South African rand (ZAR).</strong> Compare daily, weekly and monthly budgets. Each placement rate includes the tier price. Campaigns use a total budget and a daily spending limit.</p>
   </section>
 
   <section class="placements" id="placements">
@@ -148,20 +148,21 @@
           <div>
             <strong>{{ placement.location }}</strong>
             <p>{{ placement.description }}</p>
-            @if (placement.key === 'header_banner') {
-              @if (headerRates().length) {
+            @if (placement.rates.length) {
+              <details class="rate-details" [open]="placement.key === 'header_banner'">
+                <summary>View rates by tier</summary>
                 <table class="header-rates">
-                  <caption>Full-width header rates</caption>
+                  <caption>{{ placement.label }} rates</caption>
                   <thead><tr><th>Tier</th><th>Daily</th><th>Weekly</th><th>Monthly</th></tr></thead>
                   <tbody>
-                    @for (rate of headerRates(); track rate.id) {
+                    @for (rate of placement.rates; track rate.id) {
                       <tr><th scope="row">{{ rate.tierName }}</th>
                         <td>{{ money(rate.priceDaily) }}</td><td>{{ money(rate.priceWeekly) }}</td>
                         <td>{{ money(rate.priceMonthly) }}</td></tr>
                     }
                   </tbody>
                 </table>
-              } @else { <p>Check your campaign dashboard for current header rates.</p> }
+              </details>
             }
           </div>
           <details>

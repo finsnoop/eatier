@@ -16,7 +16,7 @@ import {
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { AdManagementService } from '../../../core/services/ad-management.service';
+import { AdManagementService, AdPlacement, AdTier } from '../../../core/services/ad-management.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CurrencyService, CurrencyInfo, Country } from '../../../core/services/currency.service';
 import { CommonModule } from '@angular/common';
@@ -83,8 +83,11 @@ export class AdCreationComponent implements OnInit {
   formChangeCounter = signal(0); // Trigger reactivity on form changes
 
   // Ad Tiers and Placements
-  adTiers = signal<any[]>([]);
-  adPlacements = signal<any[]>([]);
+  readonly catalogueLoading = signal(false);
+  readonly catalogueError = signal(false);
+  private inventory: AdPlacement[] = [];
+  adTiers = signal<AdTier[]>([]);
+  adPlacements = signal<AdPlacement[]>([]);
   selectedTier = signal<any | null>(null);
   selectedPlacement = signal<any | null>(null);
 
@@ -263,7 +266,6 @@ export class AdCreationComponent implements OnInit {
   ngOnInit(): void {
     this.initializeForms();
     this.formsInitialized.set(true); // Signal that forms are ready
-    this.loadTiersAndPlacements();
     this.loadGeoData(); // Load regions, countries, and cities
     this.loadCurrencies(); // Load available currencies
     this.loadPlanCredits();
@@ -274,6 +276,8 @@ export class AdCreationComponent implements OnInit {
       this.isEditMode.set(true);
       this.editCampaignId.set(adId);
       this.loadCampaignForEdit(adId);
+    } else {
+      this.loadTiersAndPlacements();
     }
   }
 
@@ -281,7 +285,7 @@ export class AdCreationComponent implements OnInit {
    * Load the user's active plan advertising allowance.
    */
   loadPlanCredits(): void {
-    const userId = localStorage.getItem('user_id');
+    const userId = this.currentUser()?.id;
     if (!userId) return;
     this.http.get<any>(`${environment.apiUrl}/subscriptions/user/${userId}`).subscribe({
       next: (res) => {
@@ -306,7 +310,8 @@ export class AdCreationComponent implements OnInit {
 
   advertisingNotice(): string | null {
     const credits = this.advertisingCredits();
-    if (!this.planLoaded() || credits <= 0) {
+    if (!this.planLoaded()) return null;
+    if (credits <= 0) {
       return credits > 0 ? null :
         `Your current plan (${this.planName() || 'Starter'}) does not include advertising. Upsize your plan to run campaigns.`;
     }
@@ -324,6 +329,7 @@ export class AdCreationComponent implements OnInit {
       const campaign = await this.adService.getCampaignById(campaignId);
       if (campaign) {
         this.populateFormsWithCampaign(campaign);
+        await this.loadTiersAndPlacements();
       } else {
         this.errorMessage.set('Campaign not found');
         this.router.navigate(['../'], { relativeTo: this.route });
@@ -418,43 +424,74 @@ export class AdCreationComponent implements OnInit {
   }
 
   // Load ad tiers and placements from backend
-  private async loadTiersAndPlacements(): Promise<void> {
+  async loadTiersAndPlacements(): Promise<void> {
+    this.catalogueLoading.set(true);
+    this.catalogueError.set(false);
     try {
-      const tiers = await this.adService.getAdTiers();
+      const { tiers, placements } = await this.adService.getCampaignCatalogue();
+      this.inventory = placements;
       this.adTiers.set(tiers);
-      // Select first tier by default
-      if (tiers.length > 0) {
-        const preferred = this.isEditMode() ? null : this.route.snapshot.queryParamMap.get('tier');
-        this.selectTier(tiers.find(tier => tier.name === preferred) ?? tiers[0]);
+      const saved = this.tierPlacementForm.value;
+      const preferred = this.route.snapshot.queryParamMap.get('tier');
+      const tier = tiers.find(t => saved.tierId ? t.id === saved.tierId : t.name === preferred);
+      if (saved.tierId && !tier) {
+        this.tierPlacementForm.reset();
+        this.errorMessage.set('The saved tier is unavailable. Choose another tier and placement.');
+        return;
       }
-    } catch (error) {
-      console.error('Error loading tiers:', error);
+      this.selectTier(tier ?? tiers[0], saved.placementId);
+    } catch {
+      this.catalogueError.set(true);
+      this.tierPlacementForm.reset();
+      this.selectedTier.set(null);
+      this.selectedPlacement.set(null);
+      this.adPlacements.set([]);
+    } finally {
+      this.catalogueLoading.set(false);
     }
   }
 
-  selectTier(tier: any): void {
+  selectTier(tier: AdTier, savedId?: string): void {
+    const previous = this.selectedPlacement();
+    const placements = this.inventory.filter(p => p.tierId === tier.id);
     this.selectedTier.set(tier);
-    this.tierPlacementForm.patchValue({ tierId: tier.id });
-    // Load placements for this tier
-    this.loadPlacementsForTier(tier.id);
-  }
-
-  private async loadPlacementsForTier(tierId: string): Promise<void> {
-    try {
-      const placements = await this.adService.getAdPlacements(tierId);
-      this.adPlacements.set(placements);
-      // Select first placement by default
-      if (placements.length > 0) {
-        this.selectPlacement(placements[0]);
-      }
-    } catch (error) {
-      console.error('Error loading placements:', error);
+    this.selectedPlacement.set(null);
+    this.adPlacements.set(placements);
+    this.tierPlacementForm.patchValue({ tierId: tier.id, placementId: '' });
+    const match = savedId ? placements.find(p => p.id === savedId)
+      : placements.find(p => p.position === previous?.position && p.pageLocation === previous?.pageLocation);
+    if (savedId && !match) {
+      this.errorMessage.set('The saved placement is unavailable. Choose a new placement.');
+      return;
     }
+    if (match) this.selectPlacement(match);
   }
 
-  selectPlacement(placement: any): void {
+  selectPlacement(placement: AdPlacement): void {
+    if (placement.tierId !== this.selectedTier()?.id) return;
     this.selectedPlacement.set(placement);
     this.tierPlacementForm.patchValue({ placementId: placement.id });
+    const minimum = placement.priceDaily;
+    for (const field of ['totalBudget', 'dailyBudget']) {
+      const control = this.budgetForm.get(field)!;
+      control.setValidators([Validators.required, Validators.min(minimum), Validators.pattern(/^\d+(\.\d{1,2})?$/)]);
+      control.updateValueAndValidity({ onlySelf: true });
+    }
+    if (!this.isEditMode() && !this.budgetForm.dirty) {
+      const period = this.route.snapshot.queryParamMap.get('period');
+      this.setBudget(period === 'month' ? placement.priceMonthly :
+        period === 'week' ? placement.priceWeekly : placement.priceDaily);
+    } else {
+      this.budgetForm.updateValueAndValidity();
+    }
+  }
+
+  setBudget(total: number): void {
+    this.budgetForm.patchValue({ totalBudget: total, dailyBudget: this.selectedPlacement().priceDaily });
+  }
+
+  money(amount: number): string {
+    return 'R' + (Number.isInteger(amount) ? amount : amount.toFixed(2));
   }
 
   /**
@@ -598,7 +635,8 @@ export class AdCreationComponent implements OnInit {
     this.budgetForm = this.fb.group({
       totalBudget: [100, [Validators.required, Validators.min(5)]],
       dailyBudget: [10, [Validators.required, Validators.min(5)]]
-    });
+    }, { validators: group => Number(group.value.dailyBudget) > Number(group.value.totalBudget)
+        ? { exceedsTotal: true } : null });
 
     // Schedule Form
     this.scheduleForm = this.fb.group({
@@ -647,14 +685,6 @@ export class AdCreationComponent implements OnInit {
       }
     });
 
-    // Update daily budget when total budget changes
-    this.budgetForm.get('totalBudget')?.valueChanges.subscribe(totalBudget => {
-      if (totalBudget) {
-        const dailyBudget = Math.min(totalBudget / 10, totalBudget);
-        this.budgetForm.patchValue({ dailyBudget: Math.max(5, dailyBudget) });
-      }
-    });
-
     // Clear end date when run continuously is checked
     this.scheduleForm.get('runContinuously')?.valueChanges.subscribe(runContinuously => {
       if (runContinuously) {
@@ -677,6 +707,10 @@ export class AdCreationComponent implements OnInit {
   }
 
   goToStep(step: number): void {
+    if (step > 2 && !this.tierPlacementForm.valid) {
+      this.currentStep.set(2);
+      return;
+    }
     if (step >= 1 && step <= this.totalSteps()) {
       this.currentStep.set(step);
     }
@@ -684,7 +718,7 @@ export class AdCreationComponent implements OnInit {
 
   // Form submission
   async submitCampaign(): Promise<void> {
-    console.log('=== CAMPAIGN SUBMIT INITIATED ===');
+    if (this.isSubmitting()) return;
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
@@ -716,7 +750,6 @@ export class AdCreationComponent implements OnInit {
 
     try {
       const campaignData = this.buildCampaignData();
-      console.log('Campaign data built:', campaignData);
 
       let campaign;
       if (this.isEditMode() && this.editCampaignId()) {
@@ -728,7 +761,6 @@ export class AdCreationComponent implements OnInit {
         // Create new campaign
         console.log('Creating new campaign...');
         const result = await this.adService.createCampaign(campaignData);
-        console.log('Campaign created successfully:', result.campaign);
 
         // Redirect to Zapper to pay for the ad before activation
         if (result.paymentRequired && result.payment?.redirectUrl) {
@@ -858,7 +890,7 @@ export class AdCreationComponent implements OnInit {
         remainingAmount: budget.totalBudget,
         currency: 'ZAR',
         billingCycle: 'daily',
-        minimumSpend: this.selectedAdType()?.minBudget || 5
+        minimumSpend: this.selectedPlacement()?.priceDaily || 5
       },
       schedule: {
         startDate: new Date(schedule.startDate),

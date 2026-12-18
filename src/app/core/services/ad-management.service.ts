@@ -1,3 +1,4 @@
+import { AD_SPACES, getAdSpaceByPlacement } from './ad-spaces';
 import {
   AdAnalyticsResponse,
   AdCampaign,
@@ -738,6 +739,30 @@ export class AdManagementService {
   }
 
   // Ad Tiers and Placements
+  // Both Grow and the wizard use the same active catalogue and ordering.
+  async getCampaignCatalogue() {
+    const [tiers, rows] = await Promise.all([this.getAdTiers(), this.getAdPlacements()]);
+    if (!tiers.length || !rows.length) throw new Error('Advertising catalogue unavailable');
+    const placements: AdPlacement[] = [];
+    for (const tier of tiers) {
+      const inventory = rows.filter(row => row.tierId === tier.id);
+      for (const space of AD_SPACES) {
+        const matches = inventory.filter(row =>
+          getAdSpaceByPlacement(row.position, row.pageLocation)?.key === space.key);
+        if (!matches.length) continue;
+        const row = matches[0];
+        if (matches.length !== 1 || !row.id || row.width !== space.width || row.height !== space.height ||
+            ![row.priceDaily, row.priceWeekly, row.priceMonthly].every(price => Number.isFinite(price) && price > 0)) {
+          throw new Error('Invalid advertising catalogue entry for ' + space.key);
+        }
+        placements.push({ ...row, displayName: space.label, description: space.description,
+          tierName: tier.name, rotationIntervalMs: row.rotationIntervalMs ?? space.rotationIntervalMs });
+      }
+    }
+    if (!placements.length) throw new Error('No supported placements');
+    return { tiers, placements };
+  }
+
   async getAdTiers(): Promise<AdTier[]> {
     try {
       const response = await this.apiService.get<{ tiers: any[] }>('ads/tiers').toPromise();

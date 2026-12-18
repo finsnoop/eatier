@@ -13,6 +13,7 @@ const router = express.Router();
  * Get all ad tiers with pricing
  */
 router.get('/tiers', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     const result = await pool.query(`
       SELECT
@@ -56,6 +57,7 @@ router.get('/tiers', async (req, res) => {
  * Get all ad placements, optionally filtered by tier
  */
 router.get('/placements', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     const { tierId } = req.query;
 
@@ -72,6 +74,7 @@ router.get('/placements', async (req, res) => {
         p.position,
         p.width,
         p.height,
+        p.aspect_ratio,
         COALESCE(p.custom_price_daily, t.base_price_daily) as price_daily,
         COALESCE(p.custom_price_weekly, t.base_price_weekly) as price_weekly,
         COALESCE(p.custom_price_monthly, t.base_price_monthly) as price_monthly,

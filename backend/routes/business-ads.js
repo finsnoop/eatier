@@ -348,6 +348,7 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
         t.cost_per_click,
         t.cost_per_impression,
         p.id as placement_id,
+        COALESCE(p.custom_price_daily, t.base_price_daily) AS price_daily,
         p.tier_id
       FROM ad_space_tiers t
       JOIN ad_placements p ON p.tier_id = t.id
@@ -360,6 +361,9 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
         details: 'The selected placement does not match the tier'
       });
     }
+
+    const budgetError = validateAdBudget(totalBudget, dailyBudget ?? totalBudget, tierCheck.rows[0].price_daily, currency);
+    if (budgetError) return res.status(400).json({ error: budgetError });
 
     // Calculate priority score based on tier and budget
     const tierPriority = tierCheck.rows[0].priority_weight;
@@ -490,6 +494,20 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
   }
 });
 
+// Use the complete placement price. A custom rate already includes the tier.
+function validateAdBudget(total, daily, minimum, currency) {
+  const money = value => ['string', 'number'].includes(typeof value) &&
+    /^\d+(\.\d{1,2})?$/.test(String(value)) && Number.isSafeInteger(Math.round(Number(value) * 100));
+  if (currency != null && currency !== 'ZAR') return 'Ad budgets must be in South African rand.';
+  if (!money(total) || !money(daily) || !money(minimum) || Number(minimum) <= 0) {
+    return 'Enter valid amounts in rand and cents.';
+  }
+  if (Number(daily) < Number(minimum) || Number(total) < Number(daily)) {
+    return 'The daily budget must be at least R' + Number(minimum).toFixed(2) + ' and cannot exceed the total budget.';
+  }
+  return null;
+}
+
 // Update ad
 router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
   try {
@@ -513,6 +531,7 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
       targetAgeMax,
       targetGender,
       targetInterests,
+      currency,
       totalBudget,
       dailyBudget,
       startDate,
@@ -530,6 +549,23 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
     } = req.body;
 
     // MONEY: block activating a campaign without a completed payment / budget.
+    if ([tierId, placementId, totalBudget, dailyBudget, currency].some(value => value !== undefined)) {
+      if (tierId === null || placementId === null || totalBudget === null || dailyBudget === null) {
+        return res.status(400).json({ error: 'Select a tier, placement and budget.' });
+      }
+      const current = await pool.query(`
+        SELECT ac.total_budget, ac.daily_budget, COALESCE(p.custom_price_daily, t.base_price_daily) AS price_daily
+        FROM ad_campaigns ac
+        JOIN ad_space_tiers t ON t.id = COALESCE($3::uuid, ac.tier_id) AND t.is_active
+        JOIN ad_placements p ON p.id = COALESCE($4::uuid, ac.placement_id) AND p.tier_id = t.id AND p.is_active
+        WHERE ac.id = $1 AND ac.user_id = $2
+      `, [adId, userId, tierId, placementId]);
+      const row = current.rows[0];
+      if (!row) return res.status(400).json({ error: 'Choose an available placement for this tier.' });
+      const budgetError = validateAdBudget(totalBudget ?? row.total_budget, dailyBudget ?? row.daily_budget, row.price_daily, currency);
+      if (budgetError) return res.status(400).json({ error: budgetError });
+    }
+
     if (status === 'active') {
       const ownerResult = await pool.query(
         'SELECT total_budget, payment_required, payment_completed_at, COALESCE(remaining_amount, 0) AS remaining_amount FROM ad_campaigns WHERE id = $1 AND user_id = $2',
@@ -1232,7 +1268,7 @@ router.get('/placements/:tierId', async (req, res) => {
         COALESCE(p.custom_price_monthly, t.base_price_monthly) as price_monthly
       FROM ad_placements p
       JOIN ad_space_tiers t ON p.tier_id = t.id
-      WHERE p.tier_id = $1 AND p.is_active = true
+      WHERE p.tier_id = $1 AND p.is_active = true AND t.is_active = true
       ORDER BY p.sort_order
     `, [tierId]);
 
