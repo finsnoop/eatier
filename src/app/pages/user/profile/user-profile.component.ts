@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, User, CheckCircle, AlertTriangle, Image, ClipboardList, ChefHat, Camera, Lock, X, Save } from 'lucide-angular';
@@ -10,11 +11,12 @@ import { CommonModule } from '@angular/common';
 @Component({
   selector: 'app-user-profile',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './user-profile.component.html',
   styleUrls: ['./user-profile.component.scss']
 })
 export class UserProfileComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private userService = inject(UserService);
@@ -100,6 +102,7 @@ export class UserProfileComponent implements OnInit {
   }
 
   loadProfile(): void {
+    this.loadIssue.set(null);
     const user = this.authService.currentUser();
 
     if (user?.id) {
@@ -154,7 +157,7 @@ export class UserProfileComponent implements OnInit {
         error: (error) => {
           console.error('Error loading profile:', error);
           this.isLoading.set(false);
-          this.errorMessage.set('Failed to load profile data');
+          this.loadIssue.set(requestIssue(error, 'your profile'));
         }
       });
     }

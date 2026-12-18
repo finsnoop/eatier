@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -71,7 +72,7 @@ export interface ColumnCategories {
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, ReactiveFormsModule],
   templateUrl: './admin-users.component.html',
   styleUrls: ['./admin-users.component.scss']
 })
@@ -276,7 +277,10 @@ export class AdminUsersComponent implements OnInit {
   }
 
   // Data loading methods
+  readonly loadIssue = signal<RequestIssue | null>(null);
+
   loadUsers(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
 
     const currentFilters = this.filters();
@@ -334,14 +338,7 @@ export class AdminUsersComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (error) => {
-        console.error('Error loading users:', error);
-        console.error('Error details:', {
-          status: error.status,
-          statusText: error.statusText,
-          message: error.message,
-          error: error.error
-        });
-        this.users.set([]);
+        this.loadIssue.set(requestIssue(error, 'users'));
         this.isLoading.set(false);
       }
     });

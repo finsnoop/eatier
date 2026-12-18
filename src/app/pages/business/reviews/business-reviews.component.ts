@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,11 +24,12 @@ interface ReviewDisplay {
 @Component({
   selector: 'app-business-reviews',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule],
   templateUrl: './business-reviews.component.html',
   styleUrls: ['./business-reviews.component.scss']
 })
 export class BusinessReviewsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private businessOwnerService = inject(BusinessOwnerService);
 
   // State
@@ -86,6 +88,7 @@ export class BusinessReviewsComponent implements OnInit {
   }
 
   loadReviews(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -100,6 +103,11 @@ export class BusinessReviewsComponent implements OnInit {
 
     this.businessOwnerService.getReviews(params).subscribe({
       next: (response) => {
+        if (!Array.isArray(response?.reviews) || !response.pagination) {
+          this.loadIssue.set(requestIssue(null, 'reviews'));
+          this.isLoading.set(false);
+          return;
+        }
         const mappedReviews: ReviewDisplay[] = response.reviews.map(apiReview => ({
           id: apiReview.id,
           customerName: apiReview.customer_name || 'Anonymous',
@@ -124,7 +132,7 @@ export class BusinessReviewsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading reviews:', error);
-        this.errorMessage.set('Failed to load reviews. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'reviews'));
         this.isLoading.set(false);
       }
     });

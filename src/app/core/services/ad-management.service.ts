@@ -36,7 +36,8 @@ export class AdManagementService {
     try {
       const response = await this.apiService.get<any>(`ads/campaigns/${userId}`).toPromise();
 
-      const campaigns = response.campaigns || [];
+      if (!Array.isArray(response?.campaigns)) throw new Error('Invalid campaign list');
+      const campaigns = response.campaigns;
       // Fixed: database column is 'spent', not 'spent_amount'
       const totalSpend = campaigns.reduce((sum: number, c: any) => sum + (parseFloat(c.spent) || 0), 0);
       const totalImpressions = campaigns.reduce((sum: number, c: any) => sum + (parseInt(c.impressions) || 0), 0);
@@ -53,15 +54,7 @@ export class AdManagementService {
       };
     } catch (error) {
       console.error('Error fetching campaigns:', error);
-      // Return empty response on error
-      return {
-        campaigns: [],
-        totalCount: 0,
-        totalSpend: 0,
-        totalImpressions: 0,
-        totalClicks: 0,
-        averageCTR: 0
-      };
+      throw error;
     }
   }
 

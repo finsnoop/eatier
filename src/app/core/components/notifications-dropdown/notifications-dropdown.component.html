@@ -9,7 +9,12 @@
   </div>
 
   <div class="notifications-list">
-    @if (notifications().length > 0) {
+    @if (notificationService.isLoading()) {
+            <p role="status">Loading notifications&hellip;</p>
+          } @else if (notificationService.loadIssue()) {
+            <p role="alert">{{ notificationService.loadIssue()!.message }}</p>
+            <button type="button" (click)="notificationService.loadNotifications()">Reload notifications</button>
+          } @else if (notifications().length > 0) {
       @for (notification of notifications(); track notification.id) {
         <div
           class="notification-item"

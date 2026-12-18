@@ -232,7 +232,7 @@ export class MenuManagementComponent implements OnInit, OnDestroy {
         this.menuState.set('ready');
       },
       error: error => {
-        if (error.status === 404 && error.error?.error === 'Business not found') {
+        if (error.status === 404 && (error.error?.code === 'BUSINESS_PROFILE_MISSING' || error.error?.error === 'Business not found')) {
           this.menuState.set('missingBusiness');
         } else if (error.status === 401) {
           this.menuState.set('signedOut');

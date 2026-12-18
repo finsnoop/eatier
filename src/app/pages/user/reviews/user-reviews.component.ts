@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -70,11 +71,12 @@ interface NewReviewForm {
 @Component({
   selector: 'app-user-reviews',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, LucideAngularModule],
   templateUrl: './user-reviews.component.html',
   styleUrls: ['./user-reviews.component.scss']
 })
 export class UserReviewsComponent implements OnInit, OnDestroy {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private http = inject(HttpClient);
   private authService = inject(AuthService);
   private destroy$ = new Subject<void>();
@@ -225,6 +227,7 @@ export class UserReviewsComponent implements OnInit, OnDestroy {
   }
 
   loadReviews(): void {
+    this.loadIssue.set(null);
     const userId = this.currentUser()?.id || localStorage.getItem('user_id') || 'temp-user';
     this.isLoading.set(true);
     this.error.set(null);
@@ -238,7 +241,7 @@ export class UserReviewsComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(err => {
           console.error('Error loading reviews:', err);
-          this.error.set('Failed to load reviews');
+          this.loadIssue.set(requestIssue(err, 'your reviews'));
           return of({ reviews: [], stats: { totalReviews: 0, averageRating: 0, helpfulVotes: 0 } });
         }),
         finalize(() => this.isLoading.set(false))

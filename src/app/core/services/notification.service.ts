@@ -1,3 +1,4 @@
+import { RequestIssue, requestIssue } from '../../shared/request-issue';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 
@@ -15,6 +16,7 @@ export interface Notification {
   is_read?: boolean;
   read_at?: string;
   actionUrl?: string;
+  action_url?: string;
   icon?: string;
   data?: {
     action_url?: string;
@@ -35,37 +37,39 @@ export class NotificationService {
   notifications = signal<Notification[]>([]);
   unreadCount = signal<number>(0);
   isLoading = signal<boolean>(false);
-  private isInitialized = false;
-
-  constructor() {
-    // Don't load on construction - let component trigger it when authenticated
-  }
+  readonly loadIssue = signal<RequestIssue | null>(null);
+  private requestVersion = 0;
 
   loadNotifications(): void {
-    if (this.isInitialized) {
-      return; // Already loaded
-    }
-
-    this.isInitialized = true;
+    const version = ++this.requestVersion;
+    this.loadIssue.set(null);
     this.isLoading.set(true);
-
-    // Load notifications from API (user-specific only)
-    this.http.get<{ notifications: Notification[] }>(`${this.apiUrl}/notifications`)
-      .pipe(
-        tap(response => {
-          this.notifications.set(response.notifications || []);
-          this.updateUnreadCount();
+    this.notifications.set([]);
+    this.updateUnreadCount();
+    this.http.get<Notification[] | { notifications: Notification[] }>(this.apiUrl + '/notifications')
+      .subscribe({
+        next: response => {
+          if (version !== this.requestVersion) return;
+          const items = Array.isArray(response) ? response : response?.notifications;
+          if (!Array.isArray(items) || items.some(item => !item?.id)) {
+            this.loadIssue.set(requestIssue(null, 'notifications'));
+          } else {
+            this.notifications.set(items.map(item => {
+              const action = item.action_url || item.data?.action_url || item.actionUrl;
+              const actionUrl = action?.startsWith('/') && !action.startsWith('//') ? action : undefined;
+              return { ...item, read: item.read ?? item.is_read ?? false, actionUrl,
+                data: { ...item.data, action_url: actionUrl } };
+            }));
+            this.updateUnreadCount();
+          }
           this.isLoading.set(false);
-        }),
-        catchError(error => {
-          console.error('Error loading notifications:', error);
+        },
+        error: error => {
+          if (version !== this.requestVersion) return;
+          this.loadIssue.set(requestIssue(error, 'notifications'));
           this.isLoading.set(false);
-          // Return empty array - no mock data (user must be authenticated)
-          this.notifications.set([]);
-          return of({ notifications: [] });
-        })
-      )
-      .subscribe();
+        }
+      });
   }
 
   markAsRead(notificationId: string): Observable<any> {
@@ -79,17 +83,7 @@ export class NotificationService {
           this.notifications.set(updated);
           this.updateUnreadCount();
         }),
-        catchError(error => {
-          console.error('Error marking notification as read:', error);
-          // Update locally anyway
-          const notifications = this.notifications();
-          const updated = notifications.map(n =>
-            n.id === notificationId ? { ...n, read: true } : n
-          );
-          this.notifications.set(updated);
-          this.updateUnreadCount();
-          return of(null);
-        })
+        catchError(() => of(null))
       );
   }
 
@@ -102,15 +96,7 @@ export class NotificationService {
           this.notifications.set(updated);
           this.updateUnreadCount();
         }),
-        catchError(error => {
-          console.error('Error marking all notifications as read:', error);
-          // Update locally anyway
-          const notifications = this.notifications();
-          const updated = notifications.map(n => ({ ...n, read: true }));
-          this.notifications.set(updated);
-          this.updateUnreadCount();
-          return of(null);
-        })
+        catchError(() => of(null))
       )
       .subscribe();
   }
@@ -124,72 +110,13 @@ export class NotificationService {
           this.notifications.set(updated);
           this.updateUnreadCount();
         }),
-        catchError(error => {
-          console.error('Error deleting notification:', error);
-          return of(null);
-        })
+        catchError(() => of(null))
       );
   }
 
   private updateUnreadCount(): void {
     const count = this.notifications().filter(n => !n.read).length;
     this.unreadCount.set(count);
-  }
-
-  private loadMockNotifications(): void {
-    const mockNotifications: Notification[] = [
-      {
-        id: '1',
-        type: 'booking',
-        title: 'Booking Confirmed',
-        message: 'Your table reservation at The Savory Kitchen has been confirmed for tomorrow at 7:00 PM.',
-        timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
-        read: false,
-        actionUrl: '/dashboard/bookings',
-        icon: '▦'
-      },
-      {
-        id: '2',
-        type: 'review',
-        title: 'New Review',
-        message: 'Someone left a 5-star review for your restaurant!',
-        timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
-        read: false,
-        actionUrl: '/dashboard/reviews',
-        icon: '★'
-      },
-      {
-        id: '3',
-        type: 'success',
-        title: 'Payment Successful',
-        message: 'Your payment of R45.00 has been processed successfully.',
-        timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5), // 5 hours ago
-        read: true,
-        icon: '✓'
-      },
-      {
-        id: '4',
-        type: 'info',
-        title: 'Profile Update',
-        message: 'Your profile has been successfully updated.',
-        timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
-        read: true,
-        icon: 'ℹ️'
-      },
-      {
-        id: '5',
-        type: 'message',
-        title: 'New Message',
-        message: 'You have a new message from Urban Brew Cafe.',
-        timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
-        read: true,
-        actionUrl: '/messages',
-        icon: '…'
-      }
-    ];
-
-    this.notifications.set(mockNotifications);
-    this.updateUnreadCount();
   }
 
   getTimeAgo(timestamp?: Date | string): string {

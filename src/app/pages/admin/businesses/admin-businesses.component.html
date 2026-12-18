@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadBusinesses()" />
+} @else {
 <div class="admin-businesses-page">
   <!-- Header Section -->
   <header class="page-header">
@@ -712,3 +715,4 @@
     </div>
   }
 </div>
+}

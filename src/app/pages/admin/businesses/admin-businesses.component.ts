@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -41,11 +42,12 @@ export interface BusinessFilters {
 @Component({
   selector: 'app-admin-businesses',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, ReactiveFormsModule],
   templateUrl: './admin-businesses.component.html',
   styleUrls: ['./admin-businesses.component.scss']
 })
 export class AdminBusinessesComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private adminService = inject(AdminService);
   private router = inject(Router);
@@ -214,6 +216,7 @@ export class AdminBusinessesComponent implements OnInit {
 
   // Data loading methods
   loadBusinesses(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.loadError.set(null);
 
@@ -265,7 +268,7 @@ export class AdminBusinessesComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading businesses:', error);
-        this.loadError.set('Failed to load businesses. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'businesses'));
         this.isLoading.set(false);
       }
     });

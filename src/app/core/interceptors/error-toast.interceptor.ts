@@ -4,12 +4,7 @@ import { catchError, throwError } from 'rxjs';
 import { ToastService } from '../services/toast.service';
 import { inject } from '@angular/core';
 
-/**
- * Global error-handling interceptor.
- * Converts any failed MUTATION request (POST/PUT/PATCH/DELETE) — and all 5xx
- * server errors — into a user-friendly toast so nothing ever fails silently.
- * Reads the backend's own message (error.error.error) when present.
- */
+// Surface failed writes. Read errors are handled beside the affected content.
 export const errorToastInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(ToastService);
 
@@ -33,9 +28,13 @@ export const errorToastInterceptor: HttpInterceptorFn = (req, next) => {
  * Map an HttpErrorResponse to a human-friendly message.
  */
 function friendlyError(error: HttpErrorResponse): string {
-  // Prefer the backend's own message (most specific and already friendly).
+  if (error.status === 0) return 'Connection lost. Check whether your changes were saved before trying again.';
+  if (error.status >= 500) return 'We could not confirm this change. Refresh the page before trying again.';
+  if (error.status === 429) return 'Too many requests. Wait a moment before trying again.';
+  if (error.error?.code === 'BUSINESS_PROFILE_MISSING') return 'Open your business overview to check your restaurant details.';
+  // Keep validation feedback when the API rejects user input.
   const server = error.error?.error || error.error?.message;
-  if (typeof server === 'string' && server.trim()) {
+  if ([400, 422].includes(error.status) && typeof server === 'string' && server.trim()) {
     return server;
   }
 

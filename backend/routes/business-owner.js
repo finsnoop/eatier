@@ -137,7 +137,7 @@ router.get('/my-business', async (req, res) => {
           }
         });
       }
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const business = result.rows[0];
@@ -208,7 +208,7 @@ router.put('/my-business', async (req, res) => {
     `, [userId, tenantId]);
 
     if (ownerCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = ownerCheck.rows[0].id;
@@ -268,7 +268,7 @@ router.put('/my-business', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating business:', error);
-    res.status(500).json({ error: 'Failed to update business', details: error.message });
+    res.status(500).json({ error: 'Failed to update business' });
   }
 });
 
@@ -291,7 +291,7 @@ router.get('/hours', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -331,7 +331,7 @@ router.put('/hours', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -361,7 +361,7 @@ router.put('/hours', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating business hours:', error);
-    res.status(500).json({ error: 'Failed to update business hours', details: error.message });
+    res.status(500).json({ error: 'Failed to update business hours' });
   }
 });
 
@@ -384,7 +384,7 @@ router.get('/photos', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -424,7 +424,7 @@ router.post('/photos', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -513,7 +513,7 @@ router.get('/menu', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -553,7 +553,7 @@ router.post('/menu', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -620,7 +620,7 @@ router.put('/menu/:id', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating menu item:', error);
-    res.status(500).json({ error: 'Failed to update menu item', details: error.message });
+    res.status(500).json({ error: 'Failed to update menu item' });
   }
 });
 
@@ -693,7 +693,7 @@ router.patch('/menu/:id/availability', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating menu item availability:', error);
-    res.status(500).json({ error: 'Failed to update menu item availability', details: error.message });
+    res.status(500).json({ error: 'Failed to update menu item availability' });
   }
 });
 
@@ -710,6 +710,14 @@ router.get('/reviews', async (req, res) => {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
     const { page = 1, limit = 20, rating } = req.query;
+    const positiveInt = value => /^[1-9][0-9]*$/.test(String(value)) && !Array.isArray(value) && Number.isSafeInteger(Number(value));
+    if (!positiveInt(page) || !positiveInt(limit) || Number(limit) > 1000 || !Number.isSafeInteger((page - 1) * limit)) {
+      return res.status(400).json({ code: 'INVALID_PAGE', error: 'Check the page and page size.' });
+    }
+    if (rating !== undefined && (typeof rating !== 'string' || !/^[1-5]$/.test(rating))) {
+      return res.status(400).json({ code: 'INVALID_RATING', error: 'Choose a rating from 1 to 5.' });
+    }
+
     const offset = (page - 1) * limit;
 
     // First get the business ID for this owner
@@ -719,7 +727,7 @@ router.get('/reviews', async (req, res) => {
     );
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -750,13 +758,13 @@ router.get('/reviews', async (req, res) => {
 
     // Get total count for pagination
     let countQuery = `
-      SELECT COUNT(*) FROM reviews
-      WHERE business_id = $1 AND tenant_id = $2
+      SELECT COUNT(*) FROM reviews r JOIN users u ON r.user_id = u.id
+      WHERE r.business_id = $1 AND r.tenant_id = $2
     `;
     const countParams = [businessId, tenantId];
 
     if (rating) {
-      countQuery += ` AND rating = $3`;
+      countQuery += ` AND r.rating = $3`;
       countParams.push(rating);
     }
 
@@ -801,7 +809,7 @@ router.post('/reviews/:reviewId/response', async (req, res) => {
     );
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -857,7 +865,7 @@ router.get('/digital-card-customization', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const customization = businessResult.rows[0].digital_card_customization;
@@ -906,7 +914,7 @@ router.put('/digital-card-customization', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessCheck.rows[0].id;
@@ -938,7 +946,7 @@ router.put('/digital-card-customization', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating digital card customization:', error);
-    res.status(500).json({ error: 'Failed to update customization settings', details: error.message });
+    res.status(500).json({ error: 'Failed to update customization settings' });
   }
 });
 
@@ -1383,7 +1391,7 @@ router.put('/notification-settings', async (req, res) => {
 
   } catch (error) {
     console.error('Error updating notification settings:', error);
-    res.status(500).json({ error: 'Failed to update notification settings', details: error.message });
+    res.status(500).json({ error: 'Failed to update notification settings' });
   } finally {
     client.release();
   }

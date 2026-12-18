@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 
@@ -46,11 +47,12 @@ export interface BookingFilters {
 @Component({
   selector: 'app-admin-bookings',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule],
   templateUrl: './admin-bookings.component.html',
   styleUrls: ['./admin-bookings.component.scss']
 })
 export class AdminBookingsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private adminService = inject(AdminService);
   private router = inject(Router);
@@ -155,6 +157,7 @@ export class AdminBookingsComponent implements OnInit {
 
   // Data loading methods
   loadBookings(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.loadError.set(null);
 
@@ -208,7 +211,7 @@ export class AdminBookingsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading bookings:', error);
-        this.loadError.set('Failed to load bookings. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'bookings'));
         this.isLoading.set(false);
       }
     });

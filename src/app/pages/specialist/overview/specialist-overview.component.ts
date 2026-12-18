@@ -1,3 +1,4 @@
+import { requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { LucideAngularModule, ChefHat, UtensilsCrossed, Calendar, Camera, AlertTriangle, DollarSign, Star, Users, TrendingUp, Clock, CheckCircle, XCircle, MessageSquare, Mail, Inbox, MapPin, Sun, RefreshCw, Eye } from 'lucide-angular';
 import { SpecialistBooking, SpecialistEarning, SpecialistReview, SpecialistService } from '../../../core/services/specialist.service';
@@ -153,7 +154,7 @@ export class SpecialistOverviewComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading overview:', err);
-        this.error.set('Failed to load overview data');
+        this.error.set(requestIssue(err, 'overview data').message);
         this.loading.set(false);
       }
     });
@@ -180,7 +181,7 @@ export class SpecialistOverviewComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading pending bookings:', err);
-        this.errors.update(e => ({ ...e, bookings: 'Failed to load pending requests' }));
+        this.errors.update(e => ({ ...e, bookings: requestIssue(err, 'pending requests').message }));
         this.loadingBookings.set(false);
       }
     });
@@ -205,7 +206,7 @@ export class SpecialistOverviewComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading upcoming bookings:', err);
-        this.errors.update(e => ({ ...e, bookings: 'Failed to load upcoming bookings' }));
+        this.errors.update(e => ({ ...e, bookings: requestIssue(err, 'upcoming bookings').message }));
       }
     });
 
@@ -226,7 +227,7 @@ export class SpecialistOverviewComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading reviews:', err);
-        this.errors.update(e => ({ ...e, reviews: 'Failed to load reviews' }));
+        this.errors.update(e => ({ ...e, reviews: requestIssue(err, 'reviews').message }));
         this.loadingReviews.set(false);
       }
     });
@@ -248,7 +249,7 @@ export class SpecialistOverviewComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading earnings:', err);
-        this.errors.update(e => ({ ...e, earnings: 'Failed to load earnings' }));
+        this.errors.update(e => ({ ...e, earnings: requestIssue(err, 'earnings').message }));
         this.loadingEarnings.set(false);
       }
     });

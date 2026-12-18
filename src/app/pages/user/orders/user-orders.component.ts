@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -47,11 +48,12 @@ interface Order {
 @Component({
   selector: 'app-user-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './user-orders.component.html',
   styleUrls: ['./user-orders.component.scss']
 })
 export class UserOrdersComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private http = inject(HttpClient);
   private router = inject(Router);
   private cartService = inject(CartService);
@@ -83,6 +85,7 @@ export class UserOrdersComponent implements OnInit {
   }
 
   loadOrders(): void {
+    this.loadIssue.set(null);
     this.loading.set(true);
     const offset = (this.currentPage() - 1) * this.pageSize();
     const search = this.searchQuery();
@@ -94,6 +97,11 @@ export class UserOrdersComponent implements OnInit {
 
     this.http.get<any>(url).subscribe({
       next: (data) => {
+        if (!Array.isArray(data?.orders)) {
+          this.loadIssue.set(requestIssue(null, 'your orders'));
+          this.loading.set(false);
+          return;
+        }
         // Map the nested business object to flat properties for template
         const mappedOrders = (data.orders || []).map((order: any) => ({
           ...order,
@@ -107,7 +115,8 @@ export class UserOrdersComponent implements OnInit {
         this.totalPages.set(Math.ceil((data.total || 0) / this.pageSize()));
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
+        this.loadIssue.set(requestIssue(error, 'your orders'));
         this.loading.set(false);
       }
     });

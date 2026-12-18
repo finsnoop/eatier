@@ -1,3 +1,4 @@
+import { RequestIssueComponent } from '../../../shared/request-issue';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -6,7 +7,7 @@ import { NotificationService } from '../../../core/services/notification.service
 @Component({
   selector: 'app-business-notifications',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RequestIssueComponent],
   templateUrl: './notifications.component.html',
   styleUrl: './notifications.component.scss'
 })
@@ -24,7 +25,7 @@ export class NotificationsComponent implements OnInit {
   }
 
   markAsRead(notification: any): void {
-    this.notificationService.markAsRead(notification.id);
+    this.notificationService.markAsRead(notification.id).subscribe();
   }
 
   markAllAsRead(): void {
@@ -32,7 +33,7 @@ export class NotificationsComponent implements OnInit {
   }
 
   deleteNotification(id: string): void {
-    this.notificationService.deleteNotification(id);
+    this.notificationService.deleteNotification(id).subscribe();
   }
 
   navigateToNotification(notification: any): void {

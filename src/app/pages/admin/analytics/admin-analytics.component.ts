@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 
@@ -75,11 +76,12 @@ interface Anomaly {
 @Component({
   selector: 'app-admin-analytics',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule],
   templateUrl: './admin-analytics.component.html',
   styleUrls: ['./admin-analytics.component.scss']
 })
 export class AdminAnalyticsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private adminService = inject(AdminService);
   private router = inject(Router);
@@ -132,6 +134,7 @@ export class AdminAnalyticsComponent implements OnInit {
   }
 
   loadAnalytics(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.loadError.set(null);
 
@@ -203,7 +206,7 @@ export class AdminAnalyticsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading analytics:', error);
-        this.loadError.set('Failed to load analytics. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'analytics'));
         this.isLoading.set(false);
         this.showToast('Failed to load analytics. Please try again.', 'error');
       }

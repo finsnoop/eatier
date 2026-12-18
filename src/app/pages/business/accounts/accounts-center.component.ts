@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { AccountFreezeOptions } from '../../../shared/models/business-profile.model';
 import { AccountActivity, Business, BusinessOwnerService, BusinessSubscription, NotificationSettings } from '../../../core/services/business-owner.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -30,7 +31,7 @@ export interface PaymentMethod {
 @Component({
   selector: 'app-accounts-center',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule],
   templateUrl: './accounts-center.component.html',
   styleUrls: ['./accounts-center.component.scss']
 })
@@ -230,7 +231,10 @@ export class AccountsCenterComponent implements OnInit {
     this.webhookEvents.set(cur.includes(event) ? cur.filter(e => e !== event) : [...cur, event]);
   }
 
+  readonly loadIssue = signal<RequestIssue | null>(null);
+
   loadAccountData(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -250,7 +254,7 @@ export class AccountsCenterComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading business data:', error);
-        this.errorMessage.set('Failed to load account data. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'account details'));
         this.isLoading.set(false);
       }
     });

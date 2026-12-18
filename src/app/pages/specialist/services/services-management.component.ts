@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -10,11 +11,12 @@ import { Specialist } from '../../../shared/models/user.model';
 @Component({
   selector: 'app-services-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule, ReactiveFormsModule, RouterModule, LucideAngularModule],
   templateUrl: './services-management.component.html',
   styleUrls: ['./services-management.component.scss']
 })
 export class ServicesManagementComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private specialistService = inject(SpecialistService);
   private fb = inject(FormBuilder);
@@ -113,6 +115,7 @@ export class ServicesManagementComponent implements OnInit {
   }
 
   loadServices(): void {
+    this.loadIssue.set(null);
     this.loading.set(true);
     this.error.set(null);
 
@@ -123,7 +126,7 @@ export class ServicesManagementComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error loading services:', err);
-        this.error.set('Failed to load services');
+        this.loadIssue.set(requestIssue(err, 'your services'));
         this.loading.set(false);
       }
     });

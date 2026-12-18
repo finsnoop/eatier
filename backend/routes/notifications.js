@@ -312,7 +312,7 @@ router.put('/settings', authenticateToken, async (req, res) => {
  * GET /api/notifications/activity-log
  * Get activity log for current user
  */
-router.get('/activity-log', async (req, res) => {
+router.get('/activity-log', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -397,7 +397,7 @@ router.get('/activity-log', async (req, res) => {
  * POST /api/notifications/activity-log
  * Log a new activity (internal use)
  */
-router.post('/activity-log', async (req, res) => {
+router.post('/activity-log', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;

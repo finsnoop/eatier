@@ -7,6 +7,7 @@ const path = require("node:path"), assert = require("node:assert/strict");
         p.setDefaultTimeout(6000);
         const user = { id: "owner", role: "business_owner", firstName: "Sample", lastName: "Owner", email: "owner@example.invalid", account_status: "active" };
         await p.addInitScript(user => { localStorage.setItem("itiyum_user", JSON.stringify(user)); localStorage.setItem("itiyum_token", "local-preview-only"); }, user);
+        const overrides = new Map();
         let menuResponse;
         let state = "missing", writes = 0, dependent = 0;
         const root = path.resolve("dist/itiyum/browser");
@@ -20,6 +21,8 @@ const path = require("node:path"), assert = require("node:assert/strict");
                     return r.abort();
                 return r.fulfill({ path: f }).catch(() => r.abort());
             }
+            const override = overrides.get(r.request().method() + ' ' + u.pathname);
+            if (override) return r.fulfill({ ...override, headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1', 'Access-Control-Allow-Credentials': 'true' } });
             if (menuResponse && u.pathname.endsWith("/business-owner/menu")) {
                 return r.fulfill({ ...menuResponse, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1", "Access-Control-Allow-Credentials": "true" } });
             }
@@ -86,7 +89,48 @@ const path = require("node:path"), assert = require("node:assert/strict");
         await p.getByText("Your menu is empty").waitFor();
         await p.getByRole("button", { name: "Add your first menu item" }).click();
         await p.locator(".modal-title").waitFor();
-        console.log("Owner dashboard and menu checks passed");
+        const missing = { status: 404, json: { code: 'BUSINESS_PROFILE_MISSING' } };
+        for (const page of ['bookings', 'reviews']) {
+            const key = 'GET /api/business-owner/' + page;
+            overrides.set(key, missing);
+            await p.goto(url.replace('overview', page));
+            await p.getByText('Open business overview').waitFor();
+            assert.equal(await p.getByText('No ' + page + ' yet').count(), 0);
+            overrides.set(key, { status: 503, json: { error: 'PRIVATE_DIAGNOSTIC' } });
+            await p.reload();
+            await p.getByText('Try again', { exact: true }).waitFor();
+            assert.equal(await p.getByText('PRIVATE_DIAGNOSTIC').count(), 0);
+            overrides.set(key, { json: { [page]: [], total: 0, pagination: { hasMore: false } } });
+            await p.getByText('Try again', { exact: true }).click();
+            await p.getByText('No ' + page + ' yet').waitFor();
+        }
+        overrides.set('GET /api/business-owner/my-business', missing);
+        for (const page of ['profile','digital-card','analytics','insights','accounts']) {
+            await p.goto(url.replace('overview', page));
+            await p.locator('app-request-issue a').waitFor();
+        }
+        overrides.clear();
+        const inbox = 'GET /api/notifications';
+        const note = { id: '123', title: 'Reservation update', read: false, timestamp: new Date().toISOString() };
+        overrides.set(inbox, { status: 500, json: {} });
+        await p.goto(url.replace('overview', 'notifications'));
+        await p.locator('app-request-issue button').waitFor();
+        overrides.set(inbox, { json: [note] });
+        await p.locator('app-request-issue button').click();
+        await p.getByText(note.title).waitFor();
+        const read = 'PATCH /api/notifications/123/read';
+        overrides.set(read, { status: 500, json: {} });
+        const readResult = p.waitForResponse(r => r.url().endsWith('/123/read') && r.status() === 500);
+        await p.getByTitle('Mark as read').click();
+        await readResult;
+        await p.locator('.notification-card.unread').waitFor();
+        overrides.set(read, { json: { success: true } });
+        await p.getByTitle('Mark as read').click();
+        await p.locator('.notification-card:not(.unread)').waitFor();
+        overrides.set(inbox, { json: { notifications: [note] } });
+        await p.reload();
+        await p.getByText(note.title).waitFor();
+        console.log('Owner dashboard, menu, booking, review, profile and notification checks passed');
     }
     finally {
         await browser.close();

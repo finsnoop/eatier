@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -58,11 +59,12 @@ export interface AnalyticsData {
 @Component({
   selector: 'app-business-analytics',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterLink, LucideAngularModule],
   templateUrl: './business-analytics.component.html',
   styleUrl: './business-analytics.component.scss'
 })
 export class BusinessAnalyticsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private businessOwnerService = inject(BusinessOwnerService);
   private currencyService = inject(CurrencyService);
@@ -110,6 +112,7 @@ export class BusinessAnalyticsComponent implements OnInit {
   }
 
   loadBusinessAndAnalytics(): void {
+    this.loadIssue.set(null);
     this.loading.set(true);
     this.error.set(null);
 
@@ -118,14 +121,14 @@ export class BusinessAnalyticsComponent implements OnInit {
         if (response && response.business) {
           this.businessId.set(response.business.id);
           this.loadAnalytics();
+        } else {
+          this.loadIssue.set(requestIssue(null, 'analytics'));
+          this.loading.set(false);
         }
       },
       error: error => {
         console.error('Error loading business:', error);
-        this.error.set('Failed to load business information');
-        this.loading.set(false);
-      },
-      complete: () => {
+        this.loadIssue.set(requestIssue(error, 'analytics'));
         this.loading.set(false);
       }
     });
@@ -147,9 +150,7 @@ export class BusinessAnalyticsComponent implements OnInit {
       },
       error: error => {
         console.error('Error loading analytics:', error);
-        const errorMessage = error?.error?.error || error?.message || 'Failed to load analytics data';
-        console.error('Detailed error:', errorMessage);
-        this.error.set(errorMessage);
+        this.loadIssue.set(requestIssue(error, 'analytics'));
         this.loading.set(false);
       }
     });

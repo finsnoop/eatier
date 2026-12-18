@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
@@ -44,11 +45,12 @@ interface DashboardStats {
 @Component({
   selector: 'app-ad-management',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, LucideAngularModule],
   templateUrl: './ad-management.component.html',
   styleUrls: ['./ad-management.component.scss']
 })
 export class AdManagementComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private adService = inject(AdManagementService);
   private currencyService = inject(CurrencyService);
@@ -126,12 +128,13 @@ export class AdManagementComponent implements OnInit {
   }
 
   loadCampaigns(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     const userId = this.currentUser()?.id;
     if (!userId) {
-      this.errorMessage.set('User not authenticated');
+      this.loadIssue.set(requestIssue({ status: 401 }, 'ad campaigns'));
       this.isLoading.set(false);
       return;
     }
@@ -166,7 +169,7 @@ export class AdManagementComponent implements OnInit {
       this.isLoading.set(false);
     }).catch(error => {
       console.error('Error loading campaigns:', error);
-      this.errorMessage.set('Failed to load campaigns. Please try again.');
+      this.loadIssue.set(requestIssue(error, 'ad campaigns'));
       this.isLoading.set(false);
     });
   }

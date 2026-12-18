@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadProfile()" />
+} @else {
 <div class="section">
   <div class="section-inner">
     <div class="page-header">
@@ -343,3 +346,4 @@
     </form>
   </div>
 </div>
+}

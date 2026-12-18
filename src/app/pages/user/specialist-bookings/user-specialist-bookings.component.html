@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadBookings()" />
+} @else {
 <div class="section">
   <div class="section-inner">
     <!-- Header -->
@@ -285,4 +288,5 @@
       </div>
     </div>
   </div>
+}
 }

@@ -93,7 +93,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
     if (error.status === 401) return 'Your session has expired. Please sign in again.';
     if (error.status === 403) return 'This account does not have access to the business dashboard.';
     if (error.status === 0) return 'Unable to connect. Check your connection and retry.';
-    return 'Could not load ' + section + (error.status ? ' (HTTP ' + error.status + ').' : '.');
+    return 'We could not retrieve your ' + section + '. Try again in a moment.';
   }
 
   // Computed properties

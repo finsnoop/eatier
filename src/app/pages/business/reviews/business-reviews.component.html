@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="issue.resetFilters ? clearFilters() : loadReviews()" />
+} @else {
 <div class="reviews-management-container">
   <!-- Header -->
   <div class="page-header">
@@ -106,8 +109,13 @@
     } @else if (filteredReviews().length === 0) {
       <div class="empty-state">
         <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
-        <h3>No reviews found</h3>
-        <p>There are no reviews matching your filters.</p>
+        @if (searchQuery() || ratingFilter() !== 'all') {
+          <h3>No reviews match these filters</h3>
+          <button type="button" class="btn-secondary" (click)="clearFilters()">Clear filters</button>
+        } @else {
+          <h3>No reviews yet</h3>
+          <p>Customer reviews will appear here when diners leave feedback.</p>
+        }
       </div>
     } @else {
       <table class="reviews-table">
@@ -276,4 +284,5 @@
       </div>
     </div>
   </div>
+}
 }

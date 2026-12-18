@@ -1,3 +1,4 @@
+import { RequestIssue, requestIssue } from '../shared/request-issue';
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, BehaviorSubject, of, throwError } from 'rxjs';
@@ -133,23 +134,36 @@ export class ReviewsService {
     return '';
   }
 
-  private loadUserReviews(): void {
+  readonly loadIssue = signal<RequestIssue | null>(null);
+  readonly pending = signal(false);
+
+  loadUserReviews(): void {
+    this.loadIssue.set(null);
     const userId = this.getUserId();
     if (!userId) {
       this.reviewsSubject.next([]);
       return;
     }
+    this.pending.set(true);
     this.isLoadingSubject.next(true);
 
     this.apiService.get<any>(`reviews/user/${userId}`).subscribe({
       next: (response) => {
+        if (!Array.isArray(response?.reviews)) {
+          this.loadIssue.set(requestIssue(null, 'reviews'));
+          this.pending.set(false);
+          this.isLoadingSubject.next(false);
+          return;
+        }
         const reviews = response.reviews?.map((review: any) => this.transformReview(review)) || [];
         this.reviewsSubject.next(reviews);
+        this.pending.set(false);
         this.isLoadingSubject.next(false);
       },
       error: (error) => {
-        console.error('Error loading reviews:', error);
+        this.loadIssue.set(requestIssue(error, 'reviews'));
         this.reviewsSubject.next([]);
+        this.pending.set(false);
         this.isLoadingSubject.next(false);
       }
     });

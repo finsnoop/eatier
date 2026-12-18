@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadServices()" />
+} @else {
 <div class="services-management" role="main" aria-label="Services Management">
   <!-- Header Section -->
   <header class="page-header">
@@ -310,3 +313,4 @@
     </div>
   }
 </div>
+}

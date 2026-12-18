@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="issue.resetFilters ? clearFilters() : loadBookings()" />
+} @else {
 <div class="bookings-management-container">
   <!-- Header -->
   <div class="page-header">
@@ -124,8 +127,13 @@
     } @else if (filteredBookings().length === 0) {
       <div class="empty-state">
         <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></div>
-        <h3>No bookings found</h3>
-        <p>There are no bookings matching your filters.</p>
+        @if (searchQuery() || statusFilter() !== 'all' || dateFrom() || dateTo()) {
+          <h3>No bookings match these filters</h3>
+          <button type="button" class="btn-secondary" (click)="clearFilters()">Clear filters</button>
+        } @else {
+          <h3>No bookings yet</h3>
+          <p>Reservations will appear here when customers book a table.</p>
+        }
       </div>
     } @else {
       <table class="bookings-table">
@@ -301,4 +309,4 @@
     </div>
   </div>
 }
-
+}

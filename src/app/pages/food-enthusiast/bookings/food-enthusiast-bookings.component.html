@@ -1,3 +1,8 @@
+@if (bookingsService.loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="bookingsService.loadUserBookings()" />
+} @else if (bookingsService.pending()) {
+  <p role="status">Loading bookings&hellip;</p>
+} @else {
 <div class="section" role="main" aria-label="Food Enthusiast Bookings Dashboard">
   <div class="section-inner">
 
@@ -477,4 +482,5 @@
       }
     </div>
   </div>
+}
 }

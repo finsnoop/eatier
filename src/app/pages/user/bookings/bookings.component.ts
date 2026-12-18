@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -44,11 +45,12 @@ interface Booking {
 @Component({
   selector: 'app-bookings',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, LucideAngularModule],
   templateUrl: './bookings.component.html',
   styleUrls: ['./bookings.component.scss']
 })
 export class BookingsComponent implements OnInit, OnDestroy {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private http = inject(HttpClient);
   private authService = inject(AuthService);
   private destroy$ = new Subject<void>();
@@ -169,6 +171,7 @@ export class BookingsComponent implements OnInit, OnDestroy {
   }
 
   loadBookings(): void {
+    this.loadIssue.set(null);
     // Get user ID from AuthService (currentUser signal)
     const userId = this.currentUser()?.id;
 
@@ -188,7 +191,7 @@ export class BookingsComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(err => {
           console.error('Error loading bookings:', err);
-          this.error.set('Failed to load bookings');
+          this.loadIssue.set(requestIssue(err, 'bookings'));
           return of({ bookings: [] });
         }),
         finalize(() => this.loading.set(false))

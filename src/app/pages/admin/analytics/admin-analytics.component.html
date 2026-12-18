@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadAnalytics()" />
+} @else {
 <div class="admin-analytics" role="main" aria-label="AI-Powered Analytics">
   <!-- Toast Notification -->
   @if (toastMessage()) {
@@ -216,4 +219,4 @@
     }
   </section>
 </div>
-
+}

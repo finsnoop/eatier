@@ -1,3 +1,4 @@
+import { RequestIssueComponent } from '../../../shared/request-issue';
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -9,12 +10,12 @@ import { AuthService } from '../../../core/services/auth.service';
 @Component({
   selector: 'app-food-enthusiast-reviews',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './food-enthusiast-reviews.component.html',
   styleUrls: ['./food-enthusiast-reviews.component.scss']
 })
 export class FoodEnthusiastReviewsComponent implements OnInit {
-  private reviewsService = inject(ReviewsService);
+  readonly reviewsService = inject(ReviewsService);
   private authService = inject(AuthService);
   private fb = inject(FormBuilder);
 

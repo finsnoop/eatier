@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadBusinessProfile()" />
+} @else {
 <div class="business-profile-container">
   <!-- Header -->
   <div class="profile-header">
@@ -510,3 +513,4 @@
     </div>
   </form>
 </div>
+}

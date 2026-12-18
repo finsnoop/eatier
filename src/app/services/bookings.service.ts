@@ -1,3 +1,4 @@
+import { RequestIssue, requestIssue } from '../shared/request-issue';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { Injectable, inject, signal } from '@angular/core';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
@@ -164,19 +165,32 @@ export class BookingsService {
     return currentUser?.id || 'temp-user';
   }
 
-  private loadUserBookings(): void {
+  readonly loadIssue = signal<RequestIssue | null>(null);
+  readonly pending = signal(false);
+
+  loadUserBookings(): void {
+    this.loadIssue.set(null);
     const userId = this.getCurrentUserId();
+    this.pending.set(true);
     this.isLoadingSubject.next(true);
 
     this.apiService.get<any>(`bookings/user/${userId}`).subscribe({
       next: (response) => {
+        if (!Array.isArray(response?.bookings)) {
+          this.loadIssue.set(requestIssue(null, 'bookings'));
+          this.pending.set(false);
+          this.isLoadingSubject.next(false);
+          return;
+        }
         const bookings = response.bookings.map((booking: any) => this.transformBooking(booking));
         this.bookingsSubject.next(bookings);
+        this.pending.set(false);
         this.isLoadingSubject.next(false);
       },
       error: (error) => {
-        console.error('Error loading bookings:', error);
+        this.loadIssue.set(requestIssue(error, 'bookings'));
         this.bookingsSubject.next([]);
+        this.pending.set(false);
         this.isLoadingSubject.next(false);
       }
     });

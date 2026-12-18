@@ -1,3 +1,4 @@
+import { requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 
@@ -305,7 +306,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading statistics:', error);
-        this.statsError.set('Failed to load statistics. Please try again.');
+        this.statsError.set(requestIssue(error, 'statistics').message);
         this.isLoading.set(false);
       }
     });
@@ -329,7 +330,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading activity:', error);
-        this.activityError.set('Failed to load recent activity.');
+        this.activityError.set(requestIssue(error, 'recent activity').message);
         this.isLoadingActivity.set(false);
       }
     });
@@ -354,7 +355,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading top performers:', error);
-        this.performersError.set('Failed to load top performers.');
+        this.performersError.set(requestIssue(error, 'top performers').message);
         this.isLoadingPerformers.set(false);
       }
     });
@@ -378,7 +379,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading alerts:', error);
-        this.alertsError.set('Failed to load system alerts.');
+        this.alertsError.set(requestIssue(error, 'system alerts').message);
         this.isLoadingAlerts.set(false);
       }
     });
@@ -656,7 +657,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading activity:', error);
-        this.activityError.set('Failed to load recent activity.');
+        this.activityError.set(requestIssue(error, 'recent activity').message);
         this.isLoadingActivity.set(false);
       }
     });
@@ -680,7 +681,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading alerts:', error);
-        this.alertsError.set('Failed to load system alerts.');
+        this.alertsError.set(requestIssue(error, 'system alerts').message);
         this.isLoadingAlerts.set(false);
       }
     });
@@ -705,7 +706,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading top performers:', error);
-        this.performersError.set('Failed to load top performers.');
+        this.performersError.set(requestIssue(error, 'top performers').message);
         this.isLoadingPerformers.set(false);
       }
     });
@@ -878,7 +879,7 @@ export class AdminOverviewComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading geographical data:', error);
-        this.geoError.set('Failed to load geographical distribution. Please try again.');
+        this.geoError.set(requestIssue(error, 'geographical distribution').message);
         this.isLoadingGeoData.set(false);
       }
     });

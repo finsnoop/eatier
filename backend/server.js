@@ -67,6 +67,10 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+app.use([
+  '/api/business-owner', '/api/notifications', '/api/business-ads',
+  '/api/business', '/api/orders', '/api/wallet', '/api/specialist'
+], require('./middleware/dashboard-errors'));
 app.use(limiter);
 
 // Body parsing middleware
@@ -307,13 +311,14 @@ app.get('/api/health', (req, res) => {
 app.use('*', (req, res) => {
   res.status(404).json({
     error: 'Route not found',
-    path: req.originalUrl
+    code: 'ROUTE_NOT_FOUND'
   });
 });
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
+  if (res.headersSent) return next(err);
+  console.error('Request failed', req.method, err.status || 500);
 
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid JSON in request body' });

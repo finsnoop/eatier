@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -77,11 +78,12 @@ interface ReferralRecord {
 @Component({
   selector: 'app-user-wallet',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './user-wallet.component.html',
   styleUrls: ['./user-wallet.component.scss']
 })
 export class UserWalletComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private http = inject(HttpClient);
   private authService = inject(AuthService);
 
@@ -140,13 +142,15 @@ export class UserWalletComponent implements OnInit {
   }
 
   loadWallet(): void {
+    this.loadIssue.set(null);
     this.loading.set(true);
     this.http.get<WalletData>(`${environment.apiUrl}/wallet`).subscribe({
       next: (data) => {
         this.wallet.set(data);
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
+        this.loadIssue.set(requestIssue(error, 'your wallet'));
         this.loading.set(false);
       }
     });

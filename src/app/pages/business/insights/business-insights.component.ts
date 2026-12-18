@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Business, BusinessOwnerService } from '../../../core/services/business-owner.service';
 import { BusinessInsightsResponse, InsightsService } from '../../../core/services/insights.service';
 import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
@@ -17,11 +18,12 @@ import { CommonModule } from '@angular/common';
 @Component({
   selector: 'app-business-insights',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './business-insights.component.html',
   styleUrls: ['./business-insights.component.scss']
 })
 export class BusinessInsightsComponent implements OnInit, OnDestroy {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   readonly Eye = Eye;
   readonly User = User;
   readonly UtensilsCrossed = UtensilsCrossed;
@@ -105,6 +107,7 @@ export class BusinessInsightsComponent implements OnInit, OnDestroy {
   }
 
   loadBusinessData(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -113,17 +116,17 @@ export class BusinessInsightsComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(error => {
           console.error('Error loading business data:', error);
-          this.errorMessage.set('Failed to load business data. Please try again.');
+          this.loadIssue.set(requestIssue(error, 'business insights'));
           return of({ business: null });
-        }),
-        finalize(() => {
-          this.isLoading.set(false);
         })
       )
       .subscribe(response => {
         if (response && response.business) {
           this.business.set(response.business);
           this.fetchInsights(response.business.id);
+        } else {
+          this.isLoading.set(false);
+          if (!this.loadIssue()) this.loadIssue.set(requestIssue(null, 'business insights'));
         }
       });
   }
@@ -144,9 +147,10 @@ export class BusinessInsightsComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(error => {
           console.error('Error fetching insights:', error);
-          this.errorMessage.set('Failed to load insights. Please try again.');
+          this.loadIssue.set(requestIssue(error, 'business insights'));
           return of(null);
-        })
+        }),
+        finalize(() => this.isLoading.set(false))
       )
       .subscribe(response => {
         if (response) {
@@ -180,7 +184,6 @@ export class BusinessInsightsComponent implements OnInit, OnDestroy {
       this.isLoading.set(true);
       this.errorMessage.set(null);
       this.fetchInsights(business.id);
-      setTimeout(() => this.isLoading.set(false), 1000);
     } else {
       this.loadBusinessData();
     }

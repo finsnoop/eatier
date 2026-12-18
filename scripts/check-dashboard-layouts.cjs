@@ -1,4 +1,6 @@
-// Run against the local frontend with Playwright Core and Edge. No live API required.
+// Run against the compiled browser output with Playwright Core and Edge. No live API required.
+const path = require('node:path');
+const root = path.resolve('dist/itiyum/browser');
 const { chromium } = require("playwright-core");
 const cases = {
     normal_user: ["dashboard/user", "overview profile favorites reviews insights digital-card legacy-access accounts bookings specialist-bookings preferences orders wallet promotions social messages"],
@@ -18,10 +20,13 @@ const cases = {
                 const u = new URL(r.request().url()), key = u.pathname;
                 if (!["127.0.0.1", "localhost"].includes(u.hostname))
                     return r.abort();
-                if (!key.startsWith("/api/"))
-                    return r.continue();
+                if (!key.startsWith("/api/")) {
+                    const file = path.resolve(root, r.request().isNavigationRequest() ? 'index.html' : key.slice(1));
+                    if (!file.startsWith(root + path.sep)) return r.abort();
+                    return r.fulfill({ path: file }).catch(() => r.abort());
+                }
                 const business = { id: "sample", business_name: "The Sunday Table", total_bookings: 32, total_reviews: 18, total_menu_items: 25, average_rating: 4.6 };
-                const json = { user, business, subscription: null, bookings: [], reviews: [], menu: [], total: 0, notifications: [], users: [], businesses: [], messages: [], favorites: [], stats: {}, orders: [], photos: [], data: [], hours: [], services: [], tiers: [], placements: [], ads: [], items: [], results: [], wallet: {}, posts: [], plans: [], pagination: { page: 1, total: 0 }, success: true };
+                const json = { user, business, subscription: null, bookings: [], reviews: [], menu: [], total: 0, notifications: [], users: [], businesses: [], messages: [], favorites: [], stats: {}, orders: [], photos: [], data: [], hours: [], services: [], tiers: [], placements: [], ads: [], campaigns: [], items: [], results: [], wallet: {}, posts: [], plans: [], pagination: { page: 1, total: 0 }, success: true };
                 return r.fulfill({ json, headers: { "Access-Control-Allow-Origin": "http://127.0.0.1", "Access-Control-Allow-Credentials": "true" } });
             });
             p.setDefaultTimeout(3500);

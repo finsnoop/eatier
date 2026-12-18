@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,11 +8,12 @@ import { BusinessProfile } from '../../../shared/models/business-profile.model';
 @Component({
   selector: 'app-digital-card',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule],
   templateUrl: './digital-card.component.html',
   styleUrls: ['./digital-card.component.scss']
 })
 export class DigitalCardComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private businessOwnerService = inject(BusinessOwnerService);
 
   // State
@@ -56,6 +58,7 @@ export class DigitalCardComponent implements OnInit {
   }
 
   loadBusinessProfile(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -108,7 +111,7 @@ export class DigitalCardComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading business profile:', error);
-        this.errorMessage.set('Failed to load business profile. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'your digital card'));
         this.isLoading.set(false);
       }
     });

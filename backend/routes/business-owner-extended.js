@@ -20,6 +20,21 @@ router.get('/bookings', async (req, res) => {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
     const { status, date_from, date_to, page = 1, limit = 20 } = req.query;
+    const positiveInt = value => /^[1-9][0-9]*$/.test(String(value)) && !Array.isArray(value) && Number.isSafeInteger(Number(value));
+    if (!positiveInt(page) || !positiveInt(limit) || Number(limit) > 1000 || !Number.isSafeInteger((page - 1) * limit)) {
+      return res.status(400).json({ code: 'INVALID_PAGE', error: 'Check the page and page size.' });
+    }
+    const validDate = value => {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(value);
+      return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value);
+    };
+    if ((date_from !== undefined && !validDate(date_from)) ||
+        (date_to !== undefined && !validDate(date_to)) ||
+        (date_from && date_to && date_from > date_to)) {
+      return res.status(400).json({ code: 'INVALID_DATE_RANGE', error: 'Check the booking dates.' });
+    }
+
     const offset = (page - 1) * limit;
 
     // Get business ID
@@ -28,13 +43,13 @@ router.get('/bookings', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
 
     // Build query - Use LEFT JOIN to include guest bookings (user_id = NULL)
-    let query = `
+    const selection = `
       SELECT
         bk.*,
         COALESCE(u.first_name || ' ' || u.last_name, bk.contact_name) as customer_name,
@@ -42,44 +57,36 @@ router.get('/bookings', async (req, res) => {
         COALESCE(u.phone, bk.contact_phone) as customer_phone
       FROM bookings bk
       LEFT JOIN users u ON bk.user_id = u.id
-      WHERE bk.business_id = $1 AND bk.tenant_id = $2
+    `;
+    let filters = `WHERE bk.business_id = $1 AND bk.tenant_id = $2
     `;
 
     const params = [businessId, tenantId];
 
     if (status) {
-      query += ` AND bk.status = $${params.length + 1}`;
+      filters += ` AND bk.status = $${params.length + 1}`;
       params.push(status);
     }
 
     if (date_from) {
-      query += ` AND bk.booking_date >= $${params.length + 1}`;
+      filters += ` AND bk.booking_date >= $${params.length + 1}`;
       params.push(date_from);
     }
 
     if (date_to) {
-      query += ` AND bk.booking_date <= $${params.length + 1}`;
+      filters += ` AND bk.booking_date <= $${params.length + 1}`;
       params.push(date_to);
     }
 
+    let query = selection + filters;
     query += ` ORDER BY bk.booking_date DESC, bk.booking_time DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(limit, offset);
 
     const result = await pool.query(query, params);
 
-    // Get total count
-    let countQuery = `
-      SELECT COUNT(*) FROM bookings bk
-      WHERE bk.business_id = $1 AND bk.tenant_id = $2
-    `;
-    const countParams = [businessId, tenantId];
-
-    if (status) {
-      countQuery += ` AND bk.status = $3`;
-      countParams.push(status);
-    }
-
-    const countResult = await pool.query(countQuery, countParams);
+    // Apply the same status, date, owner and tenant filters to both queries.
+    const countQuery = 'SELECT COUNT(*) FROM bookings bk ' + filters;
+    const countResult = await pool.query(countQuery, params.slice(0, -2));
     const totalCount = parseInt(countResult.rows[0].count);
 
     res.json({
@@ -88,13 +95,63 @@ router.get('/bookings', async (req, res) => {
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
-        hasMore: result.rows.length === parseInt(limit)
+        hasMore: offset + result.rows.length < totalCount
       }
     });
 
   } catch (error) {
     console.error('Error fetching bookings:', error);
     res.status(500).json({ error: 'Failed to fetch bookings' });
+  }
+});
+
+/**
+ * GET /api/business-owner/bookings/calendar
+ * Get calendar view of bookings
+ */
+router.get('/bookings/calendar', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tenantId = req.user.tenant_id;
+    const { month, year } = req.query;
+    if (typeof month !== 'string' || !/^(0?[1-9]|1[0-2])$/.test(month) ||
+        typeof year !== 'string' || !/^[1-9][0-9]{3}$/.test(year)) {
+      return res.status(400).json({ error: 'Choose a valid month and year.' });
+    }
+
+    // Get business ID
+    const businessResult = await pool.query(`
+      SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+    `, [userId, tenantId]);
+
+    if (businessResult.rows.length === 0) {
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
+    }
+
+    const businessId = businessResult.rows[0].id;
+
+    // Get bookings for the month
+    const result = await pool.query(`
+      SELECT
+        booking_date,
+        COUNT(*) as total_bookings,
+        COUNT(*) FILTER (WHERE status = 'confirmed') as confirmed_bookings,
+        COUNT(*) FILTER (WHERE status = 'pending') as pending_bookings,
+        SUM(party_size) as total_guests
+      FROM bookings
+      WHERE business_id = $1
+        AND tenant_id = $2
+        AND EXTRACT(MONTH FROM booking_date) = $3
+        AND EXTRACT(YEAR FROM booking_date) = $4
+      GROUP BY booking_date
+      ORDER BY booking_date
+    `, [businessId, tenantId, month, year]);
+
+    res.json({ calendar: result.rows });
+
+  } catch (error) {
+    console.error('Error fetching calendar:', error);
+    res.status(500).json({ error: 'Failed to fetch calendar' });
   }
 });
 
@@ -314,51 +371,7 @@ router.patch('/bookings/:id/status', async (req, res) => {
   }
 });
 
-/**
- * GET /api/business-owner/bookings/calendar
- * Get calendar view of bookings
- */
-router.get('/bookings/calendar', async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const tenantId = req.user.tenant_id;
-    const { month, year } = req.query;
 
-    // Get business ID
-    const businessResult = await pool.query(`
-      SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
-    `, [userId, tenantId]);
-
-    if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
-    }
-
-    const businessId = businessResult.rows[0].id;
-
-    // Get bookings for the month
-    const result = await pool.query(`
-      SELECT
-        booking_date,
-        COUNT(*) as total_bookings,
-        COUNT(*) FILTER (WHERE status = 'confirmed') as confirmed_bookings,
-        COUNT(*) FILTER (WHERE status = 'pending') as pending_bookings,
-        SUM(party_size) as total_guests
-      FROM bookings
-      WHERE business_id = $1
-        AND tenant_id = $2
-        AND EXTRACT(MONTH FROM booking_date) = $3
-        AND EXTRACT(YEAR FROM booking_date) = $4
-      GROUP BY booking_date
-      ORDER BY booking_date
-    `, [businessId, tenantId, month, year]);
-
-    res.json({ calendar: result.rows });
-
-  } catch (error) {
-    console.error('Error fetching calendar:', error);
-    res.status(500).json({ error: 'Failed to fetch calendar' });
-  }
-});
 
 // ===================================
 // REVIEWS MANAGEMENT
@@ -381,7 +394,7 @@ router.get('/reviews', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -461,7 +474,7 @@ router.post('/reviews/:id/respond', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -519,7 +532,7 @@ router.put('/reviews/:id/respond', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;
@@ -565,7 +578,7 @@ router.delete('/reviews/:id/respond', async (req, res) => {
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ code: 'BUSINESS_PROFILE_MISSING', error: 'Business not found' });
     }
 
     const businessId = businessResult.rows[0].id;

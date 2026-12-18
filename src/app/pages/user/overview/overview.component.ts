@@ -1,3 +1,4 @@
+import { requestIssue } from '../../../shared/request-issue';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Subject, catchError, finalize, of, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -164,7 +165,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
           console.error('Error loading user stats:', error);
           this.errors.update(state => ({
             ...state,
-            stats: 'Failed to load statistics'
+            stats: requestIssue(error, 'statistics').message
           }));
           return of({ totalReviews: 0, totalBookings: 0, totalFavorites: 0, totalPhotos: 0 });
         }),
@@ -188,7 +189,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
           console.error('Error loading activity:', error);
           this.errors.update(state => ({
             ...state,
-            activity: 'Failed to load recent activity'
+            activity: requestIssue(error, 'recent activity').message
           }));
           return of({ activities: [] });
         }),
@@ -212,7 +213,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
           console.error('Error loading favorites:', error);
           this.errors.update(state => ({
             ...state,
-            favorites: 'Failed to load favorites'
+            favorites: requestIssue(error, 'favorites').message
           }));
           return of({ favorites: [], total: 0, pagination: { page: 1, limit: 3, hasMore: false } });
         }),
@@ -236,7 +237,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
           console.error('Error loading recommendations:', error);
           this.errors.update(state => ({
             ...state,
-            recommendations: 'Failed to load recommendations'
+            recommendations: requestIssue(error, 'recommendations').message
           }));
           return of({ businesses: [] });
         }),
@@ -260,7 +261,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(error => {
           console.error('Error loading wallet:', error);
-          this.errors.update(state => ({ ...state, wallet: 'Failed to load wallet' }));
+          this.errors.update(state => ({ ...state, wallet: requestIssue(error, 'wallet').message }));
           return of(null);
         }),
         finalize(() => {
@@ -289,7 +290,7 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(error => {
           console.error('Error loading promotions:', error);
-          this.errors.update(state => ({ ...state, promotions: 'Failed to load promotions' }));
+          this.errors.update(state => ({ ...state, promotions: requestIssue(error, 'promotions').message }));
           return of({ promotions: [] });
         }),
         finalize(() => {

@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -11,11 +12,12 @@ import { CurrencyService } from '../../../core/services/currency.service';
 @Component({
   selector: 'app-user-specialist-bookings',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, LucideAngularModule],
   templateUrl: './user-specialist-bookings.component.html',
   styleUrls: ['./user-specialist-bookings.component.scss']
 })
 export class UserSpecialistBookingsComponent implements OnInit, OnDestroy {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private bookingsService = inject(UserSpecialistBookingsService);
   private currencyService = inject(CurrencyService);
   private destroy$ = new Subject<void>();
@@ -99,6 +101,7 @@ export class UserSpecialistBookingsComponent implements OnInit, OnDestroy {
   }
 
   loadBookings(): void {
+    this.loadIssue.set(null);
     this.loading.set(true);
     this.error.set(null);
 
@@ -113,7 +116,7 @@ export class UserSpecialistBookingsComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error loading bookings:', err);
-          this.error.set('Failed to load bookings');
+          this.loadIssue.set(requestIssue(err, 'specialist bookings'));
         }
       });
   }

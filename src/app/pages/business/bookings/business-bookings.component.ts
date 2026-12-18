@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -6,11 +7,12 @@ import { BusinessOwnerService, Booking } from '../../../core/services/business-o
 @Component({
   selector: 'app-business-bookings',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule],
   templateUrl: './business-bookings.component.html',
   styleUrls: ['./business-bookings.component.scss']
 })
 export class BusinessBookingsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private businessOwnerService = inject(BusinessOwnerService);
 
   // State
@@ -68,6 +70,7 @@ export class BusinessBookingsComponent implements OnInit {
   }
 
   loadBookings(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -90,6 +93,11 @@ export class BusinessBookingsComponent implements OnInit {
 
     this.businessOwnerService.getBookings(params).subscribe({
       next: (response) => {
+        if (!Array.isArray(response?.bookings) || !response.pagination) {
+          this.loadIssue.set(requestIssue(null, 'bookings'));
+          this.isLoading.set(false);
+          return;
+        }
         this.bookings.set(response.bookings);
         this.totalBookings.set(response.total);
         this.hasMore.set(response.pagination.hasMore);
@@ -97,7 +105,7 @@ export class BusinessBookingsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading bookings:', error);
-        this.errorMessage.set('Failed to load bookings. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'bookings'));
         this.isLoading.set(false);
       }
     });

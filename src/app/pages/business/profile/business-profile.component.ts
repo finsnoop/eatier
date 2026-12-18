@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { BUSINESS_PROFILE_CONSTRAINTS, BusinessProfile, BusinessProfileUpdateData } from '../../../shared/models/business-profile.model';
 import { Business, BusinessOwnerService } from '../../../core/services/business-owner.service';
 import {
@@ -18,11 +19,12 @@ import { LucideAngularModule, CheckCircle, AlertTriangle, ClipboardList, MapPin,
 @Component({
   selector: 'app-business-profile',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './business-profile.component.html',
   styleUrls: ['./business-profile.component.scss']
 })
 export class BusinessProfileComponent implements OnInit, OnDestroy {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private catalog = inject(CatalogService);
@@ -282,6 +284,7 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
   }
 
   loadBusinessProfile(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -290,7 +293,7 @@ export class BusinessProfileComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
         catchError(error => {
           console.error('Error loading business profile:', error);
-          this.errorMessage.set('Failed to load business profile. Please try again.');
+          this.loadIssue.set(requestIssue(error, 'your business profile'));
           return of({ business: null });
         }),
         finalize(() => {

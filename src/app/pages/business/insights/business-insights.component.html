@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadBusinessData()" />
+} @else {
 <div class="insights-page">
   <!-- Header -->
   <div class="page-header">
@@ -323,3 +326,4 @@
     }
   }
 </div>
+}

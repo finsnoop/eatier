@@ -21,7 +21,7 @@ export class NotificationsDropdownComponent {
 
   markAsRead(notification: any, event: Event): void {
     event.stopPropagation();
-    this.notificationService.markAsRead(notification.id);
+    this.notificationService.markAsRead(notification.id).subscribe();
   }
 
   markAllAsRead(): void {
@@ -30,7 +30,7 @@ export class NotificationsDropdownComponent {
 
   deleteNotification(id: string, event: Event): void {
     event.stopPropagation();
-    this.notificationService.deleteNotification(id);
+    this.notificationService.deleteNotification(id).subscribe();
   }
 
   navigateToNotification(notification: any): void {

@@ -1,3 +1,6 @@
+@if (loadIssue(); as issue) {
+  <app-request-issue [issue]="issue" (retry)="loadAds()" />
+} @else {
 <div class="admin-ads" role="main" aria-label="Admin Ads Management">
   <!-- Header Section -->
   <header class="ads-header">
@@ -1043,4 +1046,4 @@
     </div>
   }
 </div>
-
+}

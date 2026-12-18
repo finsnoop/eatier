@@ -1,3 +1,4 @@
+import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 
@@ -41,11 +42,12 @@ interface AdStats {
 @Component({
   selector: 'app-admin-ads',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule],
   templateUrl: './admin-ads.component.html',
   styleUrls: ['./admin-ads.component.scss']
 })
 export class AdminAdsComponent implements OnInit {
+  readonly loadIssue = signal<RequestIssue | null>(null);
   private authService = inject(AuthService);
   private adminService = inject(AdminService);
   private currencyService = inject(CurrencyService);
@@ -163,6 +165,7 @@ export class AdminAdsComponent implements OnInit {
   }
 
   loadAds(): void {
+    this.loadIssue.set(null);
     this.isLoading.set(true);
     this.loadError.set(null);
 
@@ -206,7 +209,7 @@ export class AdminAdsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading ads:', error);
-        this.loadError.set('Failed to load ads. Please try again.');
+        this.loadIssue.set(requestIssue(error, 'ads'));
         this.isLoading.set(false);
       }
     });

@@ -1,3 +1,4 @@
+import { RequestIssueComponent } from '../../../shared/request-issue';
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -22,12 +23,12 @@ interface ViewMode {
 @Component({
   selector: 'app-food-enthusiast-bookings',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [RequestIssueComponent, CommonModule, RouterModule, FormsModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './food-enthusiast-bookings.component.html',
   styleUrls: ['./food-enthusiast-bookings.component.scss']
 })
 export class FoodEnthusiastBookingsComponent implements OnInit {
-  private bookingsService = inject(BookingsService);
+  readonly bookingsService = inject(BookingsService);
   private authService = inject(AuthService);
   private fb = inject(FormBuilder);
 
