@@ -209,67 +209,12 @@ $space-2xl: 3rem;
 // STATISTICS GRID (Overview)
 // ===================================
 .statistics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: $space-lg;
-  margin-bottom: $space-2xl;
-}
-
-.stat-card {
-  background: $glass-bg-strong;
-  backdrop-filter: $glass-blur;
-  -webkit-backdrop-filter: $glass-blur;
-  padding: $space-xl;
-  border-radius: $radius-xl;
-  border: 1px solid $glass-border;
-  box-shadow: $glass-shadow;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-
-  &:before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    border-radius: $radius-xl $radius-xl 0 0;
-    opacity: 0.9;
-  }
-
-  &:hover {
-
-    box-shadow: $glass-shadow, 0 8px 30px rgba(50, 72, 89, 0.08);
-    border-color: rgba(50, 72, 89, 0.1);
-  }
-
-  &:nth-child(1):before { background: linear-gradient(90deg, $pastel-blue, #b1c6d1); }
-  &:nth-child(2):before { background: linear-gradient(90deg, $pastel-yellow, #d7bd96); }
-  &:nth-child(3):before { background: linear-gradient(90deg, $pastel-green, #b1c6d1); }
-  &:nth-child(4):before { background: linear-gradient(90deg, $pastel-red, #d7bd96); }
+  margin-bottom: var(--panel-space);
 
   .stat-content {
-    .stat-value {
-      font-family: $font-heading;
-      font-size: 2.5rem;
-      font-weight: 800;
-      color: $color-text;
-      line-height: 1;
-      margin-bottom: $space-sm;
-      letter-spacing: -0.03em;
-
-      &.text-success { color: $pastel-green-dark; }
-    }
-
-    .stat-label {
-      font-family: $font-body;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: $color-text-muted;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
+    display: grid;
+    gap: .35rem;
+    min-width: 0;
   }
 }
 
@@ -1746,10 +1691,6 @@ textarea.form-input {
 // RESPONSIVE
 // ===================================
 @media (max-width: 968px) {
-  .statistics-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .plans-grid {
     grid-template-columns: 1fr;
     gap: $space-md;
@@ -1771,10 +1712,6 @@ textarea.form-input {
     .tab-button {
       flex: 1 1 calc(50% - $space-xs);
     }
-  }
-
-  .statistics-grid {
-    grid-template-columns: 1fr;
   }
 
   .quick-actions .actions-grid {

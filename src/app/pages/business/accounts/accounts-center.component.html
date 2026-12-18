@@ -52,11 +52,12 @@
     <div class="section-content">
       <h2>Account Overview</h2>
 
-      <div class="statistics-grid">
+      @if (business()) {
+      <div class="statistics-grid account-summary">
         <div class="stat-card">
           <div class="stat-content">
-            <div class="stat-label">Account Status</div>
-            <div class="stat-value" [class.text-success]="business()?.account_status === 'active'">
+            <div class="stat-label">Account status</div>
+            <div class="stat-value">
               {{ business()?.account_status | titlecase }}
             </div>
           </div>
@@ -64,25 +65,27 @@
 
         <div class="stat-card">
           <div class="stat-content">
-            <div class="stat-label">Member Since</div>
+            <div class="stat-label">Member since</div>
             <div class="stat-value">{{ business()?.created_at | date:'MMMM yyyy' }}</div>
           </div>
         </div>
 
         <div class="stat-card">
           <div class="stat-content">
-            <div class="stat-label">Total Bookings</div>
+            <div class="stat-label">Total bookings</div>
             <div class="stat-value">{{ business()?.total_bookings ?? 0 | number }}</div>
           </div>
         </div>
 
         <div class="stat-card">
           <div class="stat-content">
-            <div class="stat-label">Menu Items</div>
+            <div class="stat-label">Menu items</div>
             <div class="stat-value">{{ business()?.total_menu_items ?? 0 | number }}</div>
           </div>
         </div>
       </div>
+
+      }
 
       <div class="quick-actions">
         <h3 class="section-subtitle">Quick Actions</h3>

@@ -75,13 +75,44 @@
       border: 1px solid var(--line); border-radius: 10px; padding: clamp(14px,1.5cqw,22px);
       box-shadow: none; min-height: 0; gap: 12px; transform: none;
       &::before { content: none; }
+      container-type: inline-size;
       :is(.stat-number,.stat-value,.metric-value,.stat-content h3) {
-        font: 600 clamp(1.65rem, 2.7cqw, 2.2rem)/1.15 var(--ui-font);
+        font: 600 clamp(1.125rem, .95rem + 2cqi, 1.5rem)/1.25 var(--ui-font) !important;
         color: var(--ink); font-variant-numeric: tabular-nums; margin: 0; letter-spacing: -.025em;
       }
-      :is(.stat-label,.metric-label,.stat-content p) { font-size: .88rem; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
+      :is(.stat-label,.metric-label,.stat-content p) { font: 500 .875rem/1.4 var(--ui-font) !important; color: var(--muted); text-transform: none !important; letter-spacing: normal !important; }
       :is(.stat-description,.stat-info) { color: #65717a; font-size: .79rem; }
       .stat-icon { color: var(--bronze); }
+    }
+  }
+  // Account values include labels and long month names, not just short totals.
+  .account-summary {
+    gap: 12px;
+    &.statistics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    :is(.overview-card, .stat-card) {
+      padding: clamp(.875rem, 1.6cqi, 1.25rem);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--panel-radius);
+      min-width: 0;
+    }
+    .overview-card .card-content h3 {
+      font: 500 .875rem/1.4 var(--ui-font); color: var(--muted); margin: 0 0 .35rem;
+    }
+    .overview-card .card-content p, .stat-card .stat-content .stat-value {
+      font: 600 clamp(1rem, .9rem + 1cqi, 1.125rem)/1.35 var(--ui-font) !important;
+      color: var(--ink); margin: 0; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+      overflow-wrap: normal; text-wrap: balance;
+    }
+    .overview-card { container-type: inline-size; }
+  }
+  @container dashboard (max-width: 52rem) {
+    .account-summary.statistics-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  }
+  @container dashboard (max-width: 24rem) {
+    .account-summary.statistics-grid { grid-template-columns: minmax(0,1fr) !important; }
+    .account-summary .stat-card .stat-content {
+      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
     }
   }
   :is(.content-card,.benefit-card,.form-card,.settings-panel,.access-section,.booking-card,.review-card,
@@ -233,7 +264,7 @@
         .header-content,.header-flex,.header-row,.section-header,.table-controls,.controls-row,.filter-row) {
       flex-wrap: wrap; align-items: flex-start; gap: 12px;
     }
-    :is(.stats-grid,.statistics-grid,.metrics-grid):has(> :nth-child(4)) {
+    :is(.stats-grid,.statistics-grid,.metrics-grid):not(.account-summary):has(> :nth-child(4)) {
       grid-template-columns: repeat(2,minmax(0,1fr)) !important;
     }
     .social-sidebar { position: static; max-width: 100%; }
