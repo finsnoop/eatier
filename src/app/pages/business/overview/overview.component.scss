@@ -1469,8 +1469,10 @@ $radius-2xl: 1.5rem;
 }
 
 .business-setup {
-  max-width: 44rem;
-  margin: clamp(1rem, 5vh, 4rem) auto;
+  max-width: 48rem;
+  margin: 0 auto;
+  h2 { margin: 1.5rem 0 0; }
+  div { align-items: center; }
   padding: clamp(1.25rem, 4vw, 2.5rem);
   border: 1px solid #d9cebd;
   border-radius: 12px;
@@ -1490,5 +1492,5 @@ $radius-2xl: 1.5rem;
     font: 600 .95rem/1.4 system-ui; cursor: pointer; text-decoration: none;
     background: transparent; color: #405d73;
   }
-  button[type=submit] { background: #405d73; color: white; }
+  .details-toggle, button[type=submit] { background: #405d73; color: white; }
 }

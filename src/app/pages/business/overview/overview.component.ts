@@ -155,7 +155,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   createProfile(event: Event): void {
     event.preventDefault();
-    if (!this.needsBusiness() || this.saving()) return;
+    if (!this.needsBusiness() || this.ownerAccount().needsReview || this.saving()) return;
     const data = new FormData(event.target as HTMLFormElement);
     const field = (key: string) => String(data.get(key) ?? '').trim();
     this.setupError.set('');
@@ -171,15 +171,20 @@ export class OverviewComponent implements OnInit, OnDestroy {
   }
 
   readonly needsBusiness = signal(false);
+  readonly ownerAccount = signal({ suggestedName: '', phone: '', needsReview: false });
+  readonly editingDetails = signal(false);
 
   private loadAllData(): void {
     this.loading.set({ business: true, reviews: false, bookings: false });
     this.needsBusiness.set(false);
+    this.ownerAccount.set({ suggestedName: '', phone: '', needsReview: false });
+    this.editingDetails.set(false);
+    this.setupError.set('');
     this.errors.set({ business: null, reviews: null, bookings: null });
     this.totalsError.set(null);
     this.bookingTotalsAvailable.set(false);
 
-    this.businessOwnerService.getMyBusiness()
+    this.businessOwnerService.getOwnerOverview()
       .pipe(
         takeUntil(this.destroy$),
         catchError(error => {
@@ -199,8 +204,15 @@ export class OverviewComponent implements OnInit, OnDestroy {
         })
       )
       .subscribe(response => {
+        if (response?.ownerAccount && !response.business) {
+          this.business.set(null);
+          this.ownerAccount.set(response.ownerAccount);
+          this.needsBusiness.set(true);
+          return;
+        }
         if (response && response.business) {
-          this.business.set(response.business);
+          const business = response.business;
+          this.business.set(business);
           this.loadRecentReviews();
           this.loadRecentBookings();
           this.loadBookingStats();
@@ -208,10 +220,10 @@ export class OverviewComponent implements OnInit, OnDestroy {
           // Update stats from business data
           this.stats.update(state => ({
             ...state,
-            totalBookings: response.business.total_bookings || 0,
-            totalReviews: response.business.total_reviews || 0,
-            averageRating: response.business.average_rating || 0,
-            totalMenuItems: response.business.total_menu_items || 0
+            totalBookings: business.total_bookings || 0,
+            totalReviews: business.total_reviews || 0,
+            averageRating: business.average_rating || 0,
+            totalMenuItems: business.total_menu_items || 0
           }));
         }
       });

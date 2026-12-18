@@ -208,6 +208,13 @@ export class BusinessOwnerService {
     return this.http.post<{ id: string }>(this.apiUrl + '/my-business', profile, { headers: this.getHeaders() });
   }
 
+  getOwnerOverview() {
+    return this.http.get<{
+      business: Business | null;
+      ownerAccount?: { suggestedName: string; phone: string; needsReview: boolean };
+    }>(this.apiUrl + '/my-business', { headers: this.getHeaders(), params: { overview: '1' } });
+  }
+
   getMyBusiness(): Observable<{ business: Business; subscription: BusinessSubscription | null }> {
     return this.http.get<{ business: Business; subscription: BusinessSubscription | null }>(`${this.apiUrl}/my-business`, {
       headers: this.getHeaders()

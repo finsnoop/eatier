@@ -3,29 +3,45 @@
     <p role="status">Loading your business profile&hellip;</p>
   } @else if (needsBusiness()) {
     <section class="business-setup" aria-labelledby="setup-title">
-      <h1 id="setup-title">Connect your business</h1>
-      <p>No business is linked to <strong>{{ currentUser()?.email }}</strong>.</p>
-      <p>Already listed? Sign in with the registered owner account or
-        <a href="mailto:support@itiyum.com?subject=Verify%20business%20ownership">email support</a> to verify ownership.</p>
+      <h1 id="setup-title">Business overview</h1>
+      <p>Signed in as <strong>{{ currentUser()?.email }}</strong> &middot; Business owner</p>
+      @if (ownerAccount().needsReview) {
+        <h2>Ownership review required</h2>
+        <p>We couldn't load your restaurant in this workspace. Contact support to check your existing listing.</p>
+      } @else {
+        <h2>Restaurant details</h2>
+        <p>Your account is active. We couldn't find a restaurant profile for this login.
+          If you already have a listing, request an ownership review before adding another.</p>
+      }
+      <div>
+        <a href="mailto:support@itiyum.com?subject=Verify%20business%20ownership">Request ownership review</a>
+        <button type="button" [disabled]="saving()" (click)="refreshData()">Refresh overview</button>
+      </div>
+      @if (!ownerAccount().needsReview) {
+        <button type="button" class="details-toggle" [attr.aria-expanded]="editingDetails()"
+          [disabled]="saving()" (click)="editingDetails.set(!editingDetails())">
+          {{ editingDetails() ? 'Close details' : 'Add restaurant details' }}
+        </button>
+      }
+      @if (editingDetails()) {
       <form (submit)="createProfile($event)">
-        <h2>Set up a new business</h2>
+        <h2>Review restaurant details</h2>
         <p>Your account email will be used as the business contact. Creating a profile starts your 14-day trial.</p>
-        <label>Business name<input name="name" autocomplete="organization" required maxlength="120"></label>
+        <label>Business name<input name="name" [value]="ownerAccount().suggestedName" autocomplete="organization" required maxlength="120"></label>
         <label>Business type<select name="type" required>
           <option value="restaurant">Restaurant</option><option value="cafe">Caf&eacute;</option>
           <option value="bar">Bar</option><option value="bakery">Bakery</option>
           <option value="food_truck">Food truck</option><option value="catering">Catering</option>
           <option value="other">Other</option>
         </select></label>
-        <label>Phone<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="20"></label>
+        <label>Phone<input name="phone" [value]="ownerAccount().phone" type="tel" autocomplete="tel" required minlength="7" maxlength="20"></label>
         <label>Country<input name="country" autocomplete="country-name" required maxlength="80"></label>
         @if (setupError()) { <p role="alert">{{ setupError() }}</p> }
       <div>
         <button type="submit" [disabled]="saving()">{{ saving() ? 'Creating profile...' : 'Create business profile' }}</button>
-        <button type="button" [disabled]="saving()" (click)="refreshData()">Check again</button>
       </div>
       </form>
-      <p>Once connected, you can manage your menu, bookings and reviews here.</p>
+      }
     </section>
   } @else {
   <!-- Welcome Section -->

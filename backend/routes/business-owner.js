@@ -112,6 +112,31 @@ router.get('/my-business', async (req, res) => {
     `, [userId, tenantId]);
 
     if (result.rows.length === 0) {
+      // Only the overview understands the account-only state. Never infer ownership
+      // from a tenant name, email address or the presence of a single restaurant.
+      if (req.query.overview === '1' && req.user.role === 'business_owner') {
+        const account = await pool.query(`
+          SELECT u.phone,
+            CASE WHEN t.slug <> 'itiyum'
+              AND NOT EXISTS (SELECT 1 FROM users other WHERE other.tenant_id = t.id AND other.id <> u.id)
+              AND NOT EXISTS (SELECT 1 FROM businesses b WHERE b.tenant_id = t.id)
+              THEN t.name END AS suggested_name,
+            EXISTS (SELECT 1 FROM businesses b WHERE b.owner_id = u.id) AS needs_review
+          FROM users u JOIN tenants t ON t.id = u.tenant_id
+          WHERE u.id = $1 AND u.tenant_id = $2 AND u.account_status = 'active'
+        `, [userId, tenantId]);
+        if (!account.rowCount) return res.status(403).json({ error: 'Owner account unavailable.' });
+        const owner = account.rows[0];
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({
+          business: null, subscription: null,
+          ownerAccount: {
+            suggestedName: owner.suggested_name || '',
+            phone: owner.phone || '',
+            needsReview: owner.needs_review
+          }
+        });
+      }
       return res.status(404).json({ error: 'Business not found' });
     }
 
