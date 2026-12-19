@@ -11,6 +11,20 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // "Business Owner" and "Itiyum Admin" was treated as a business owner.
 const ROLE_PRIORITY = ['Itiyum Admin', 'Business Owner', 'Specialist', 'Food Enthusiast', 'Normal User'];
 
+// Role names in existing databases are not always stored in the same format
+// ("Itiyum Admin", "itiyum admin", "ITIYUM_ADMIN"...). Normalise them to the canonical
+// names every permission check uses, so a formatting difference can never lock users
+// out (or let a near-miss name slip past). Unknown roles are kept as-is.
+const CANONICAL_ROLES = {
+  itiyum_admin: 'Itiyum Admin',
+  business_owner: 'Business Owner',
+  specialist: 'Specialist',
+  food_enthusiast: 'Food Enthusiast',
+  normal_user: 'Normal User'
+};
+const roleKey = (name) => String(name).trim().toLowerCase().replace(/[\s_-]+/g, '_');
+const canonicalRole = (name) => CANONICAL_ROLES[roleKey(name)] || name;
+
 // `tokens_valid_after` lets us revoke every token issued before a password change,
 // reset or forced sign-out. The column is created idempotently once per process
 // so authentication can never fail because a migration has not been applied yet.
@@ -104,7 +118,7 @@ async function resolveUser(token) {
     return { status: 403, body: { error: 'Workspace not active', message: 'This workspace is not active. Please contact support.' } };
   }
 
-  const userRoles = (user.roles || []).filter(Boolean);
+  const userRoles = [...new Set((user.roles || []).filter(Boolean).map(canonicalRole))];
   const userPermissions = (user.permissions || []).filter(Boolean);
   const roles = userRoles.length > 0 ? userRoles : ['Normal User'];
   const primary = ROLE_PRIORITY.find(r => roles.includes(r)) || roles[0];
@@ -265,5 +279,6 @@ module.exports = {
   extractToken,
   isAdmin,
   UUID_RE,
+  canonicalRole,
   JWT_VERIFY_OPTIONS
 };

@@ -112,9 +112,12 @@ async function ensureInitialAdmin(client) {
     return;
   }
   const tenantId = tenant.rows[0].id;
-  const role = await client.query("SELECT id FROM roles WHERE name = 'Itiyum Admin' LIMIT 1");
+  // Match the admin role regardless of stored case/format ("Itiyum Admin", "itiyum_admin"...)
+  const role = await client.query(
+    "SELECT id, name FROM roles WHERE lower(regexp_replace(trim(name), '[[:space:]_-]+', '_', 'g')) = 'itiyum_admin' ORDER BY name LIMIT 1");
   if (!role.rows.length) {
-    console.warn('⚠️  Itiyum Admin role not found; skipping admin bootstrap');
+    const names = await client.query('SELECT name FROM roles ORDER BY name');
+    console.warn(`⚠️  Itiyum Admin role not found; skipping admin bootstrap. Roles present: ${names.rows.map(r => r.name).join(', ') || '(none)'}`);
     return;
   }
 
