@@ -14,7 +14,10 @@ FROM ad_space_tiers t CROSS JOIN slots s
 WHERE t.is_active AND NOT EXISTS (
   SELECT 1 FROM ad_placements p
   WHERE p.tier_id = t.id AND p.position = 'inline' AND p.page_location = s.location
-);
+)
+-- A placement may already exist under this name with a different tier/position
+-- (e.g. from migration 047 or an admin edit). Keep it rather than failing.
+ON CONFLICT (name) DO NOTHING;
 
 UPDATE ad_placements
 SET width = 468, height = 60, aspect_ratio = '39:5',
