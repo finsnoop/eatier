@@ -1,5 +1,8 @@
+const { conversationFor } = require('../middleware/conversation');
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
+const { resolveUser } = require('../middleware/auth');
+const PRESENCE_STATES = ['online', 'away', 'busy', 'offline'];
 const pool = require('../config/database');
 
 let io;
@@ -10,30 +13,42 @@ let io;
 function initializeWebSocket(server) {
   io = new Server(server, {
     cors: {
-      origin: process.env.FRONTEND_URL || 'http://localhost:4200',
+      origin: (process.env.FRONTEND_URL || 'http://localhost:4200').split(',').map(u => u.trim().replace(/\/+$/, '')).filter(Boolean),
       methods: ['GET', 'POST'],
       credentials: true
     },
-    path: '/socket.io/'
+    path: '/api/socket.io/',
+    maxHttpBufferSize: 1e5 // 100KB: sockets only carry small signalling events
   });
 
   // Authentication middleware
   io.use(async (socket, next) => {
     try {
-      const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
+      // Browser clients authenticate with the httpOnly access_token cookie sent on the
+      // handshake; API clients may pass a token explicitly.
+      const cookieHeader = socket.handshake.headers.cookie || '';
+      const cookieToken = cookieHeader.split(';').map(c => c.trim())
+        .find(c => c.startsWith('access_token='))?.slice('access_token='.length);
+      const explicit = socket.handshake.auth?.token || socket.handshake.headers.authorization?.split(' ')[1];
+      const token = (explicit && /^[\w-]+\.[\w-]+\.[\w-]*$/.test(explicit) ? explicit : null)
+        || (cookieToken ? decodeURIComponent(cookieToken) : null);
       
       if (!token) {
         return next(new Error('Authentication error: No token provided'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.userId = decoded.userId;
-      socket.tenantId = decoded.tenant_id; // Fixed: JWT contains tenant_id, not tenantId
-      socket.userRole = decoded.role;
-      
+      // Same checks as the HTTP API: pinned algorithm, token type, revocation,
+      // account and workspace status, tenant match.
+      const outcome = await resolveUser(token);
+      const decoded = jwt.decode(token);
+      if (!outcome.user || !decoded?.exp) return next(new Error('Sign in again'));
+      socket.userId = outcome.user.id;
+      socket.tenantId = outcome.user.tenant_id;
+      const expiry = setTimeout(() => socket.disconnect(true), Math.min(2147483647, Math.max(0, decoded.exp * 1000 - Date.now())));
+      socket.once('disconnect', () => clearTimeout(expiry));
       next();
     } catch (error) {
-      console.error('Socket authentication error:', error);
+      console.error('Socket authentication error:', error.message);
       next(new Error('Authentication error'));
     }
   });
@@ -52,12 +67,7 @@ function initializeWebSocket(server) {
     socket.on('join:conversation', async (conversationId) => {
       try {
         // Verify user is a participant
-        const participant = await pool.query(
-          'SELECT id FROM chat_participants WHERE conversation_id = $1 AND user_id = $2',
-          [conversationId, socket.userId]
-        );
-
-        if (participant.rows.length > 0) {
+        if (typeof conversationId === 'string' && conversationId && await conversationFor(socket.userId, socket.tenantId, conversationId)) {
           socket.join(`conversation:${conversationId}`);
           console.log(`User ${socket.userId} joined conversation ${conversationId}`);
         }
@@ -74,6 +84,7 @@ function initializeWebSocket(server) {
 
     // Handle typing indicators
     socket.on('typing:start', async (conversationId) => {
+      if (!socket.rooms.has(`conversation:${conversationId}`)) return;
       socket.to(`conversation:${conversationId}`).emit('user:typing', {
         userId: socket.userId,
         conversationId
@@ -81,6 +92,7 @@ function initializeWebSocket(server) {
     });
 
     socket.on('typing:stop', async (conversationId) => {
+      if (!socket.rooms.has(`conversation:${conversationId}`)) return;
       socket.to(`conversation:${conversationId}`).emit('user:stopped-typing', {
         userId: socket.userId,
         conversationId
@@ -89,6 +101,7 @@ function initializeWebSocket(server) {
 
     // Handle presence updates
     socket.on('presence:update', async (status) => {
+      if (!PRESENCE_STATES.includes(status)) return;
       await updateUserPresence(socket.userId, socket.tenantId, status);
       
       // Broadcast to followers/following
@@ -175,7 +188,7 @@ async function getConnectedUsers(userId, tenantId) {
  */
 function emitNewMessage(conversationId, message) {
   if (io) {
-    io.to(`conversation:${conversationId}`).emit('message:new', message);
+    io.to(`conversation:${conversationId}`).emit('message:new', { conversation_id: conversationId });
   }
 }
 

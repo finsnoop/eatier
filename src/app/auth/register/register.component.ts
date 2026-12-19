@@ -279,13 +279,13 @@ export class RegisterComponent {
       case 'business':
         return '/dashboard/business/ads';
       case 'food_enthusiast':
-        return '/dashboard/food-enthusiast/ads';
+        return '/dashboard/food-enthusiast/overview';
       case 'itiyum_admin':
       case 'itiyum':
         return '/admin/ads';
       case 'normal_user':
       default:
-        return '/dashboard/user/ads';
+        return '/dashboard/user/overview';
     }
   }
 

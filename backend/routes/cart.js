@@ -144,6 +144,10 @@ router.post('/items', async (req, res) => {
     if (!businessId || !menuItemId) {
       return res.status(400).json({ error: 'Business ID and menu item ID are required' });
     }
+    // MONEY: a negative or fractional quantity would reduce the cart total
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 100) {
+      return res.status(400).json({ error: 'Quantity must be a whole number between 1 and 100' });
+    }
 
     // Get menu item details
     const menuResult = await client.query(`
@@ -182,7 +186,7 @@ router.post('/items', async (req, res) => {
     }
 
     const unitPrice = parseFloat(menuItem.price);
-    const totalPrice = unitPrice * quantity;
+    const totalPrice = unitPrice * Number(quantity);
 
     // Check if item already exists in cart
     const existingItem = await client.query(`
@@ -193,7 +197,7 @@ router.post('/items', async (req, res) => {
     let cartItem;
     if (existingItem.rows.length > 0) {
       // Update existing item quantity
-      const newQuantity = existingItem.rows[0].quantity + quantity;
+      const newQuantity = Math.min(100, existingItem.rows[0].quantity + Number(quantity));
       const updateResult = await client.query(`
         UPDATE cart_items
         SET quantity = $1, total_price = $2, updated_at = CURRENT_TIMESTAMP
@@ -263,16 +267,9 @@ router.put('/items/:itemId', async (req, res) => {
     const { itemId } = req.params;
     const { quantity, specialInstructions } = req.body;
 
-    console.log('📝 PUT /items/:itemId - Request details:', {
-      itemId,
-      quantity,
-      quantityType: typeof quantity,
-      specialInstructions,
-      body: req.body
-    });
 
-    if (quantity !== undefined && quantity < 1) {
-      return res.status(400).json({ error: 'Quantity must be at least 1. Use DELETE to remove items.' });
+    if (quantity !== undefined && (!Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 100)) {
+      return res.status(400).json({ error: 'Quantity must be a whole number between 1 and 100. Use DELETE to remove items.' });
     }
 
     // Verify item belongs to user's cart and cart is still active
@@ -348,7 +345,6 @@ router.put('/items/:itemId', async (req, res) => {
     console.error('   SQL state:', error.severity);
     res.status(500).json({
       error: 'Failed to update cart item',
-      details: error.message,
       code: error.code
     });
   } finally {

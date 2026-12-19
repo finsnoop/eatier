@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authenticateToken, requireBusinessOwner, requireOwnedBusiness } = require('../middleware/auth');
 const router = express.Router();
 
 /**
@@ -10,7 +10,7 @@ const router = express.Router();
  */
 async function ownsBusiness(userId, businessId, isAdminCtx) {
   if (isAdminCtx) return true;
-  const r = await pool.query('SELECT owner_id FROM businesses WHERE id = $1', [businessId]);
+  const r = await pool.query('SELECT owner_id FROM businesses WHERE id = $1 AND tenant_id = (SELECT tenant_id FROM users WHERE id = owner_id)', [businessId]);
   if (r.rows.length === 0) return false;
   return r.rows[0].owner_id === userId;
 }
@@ -115,7 +115,7 @@ router.get('/business/:businessId', async (req, res) => {
 });
 
 // Create new menu item
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const {
       businessId,
@@ -207,7 +207,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // Update menu item
-router.put('/:menuId', authenticateToken, async (req, res) => {
+router.put('/:menuId', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const { menuId } = req.params;
     const { title, category, description, price, backgroundImage, isActive } = req.body;
@@ -306,7 +306,7 @@ router.put('/:menuId', authenticateToken, async (req, res) => {
 });
 
 // Delete menu item
-router.delete('/:menuId', authenticateToken, async (req, res) => {
+router.delete('/:menuId', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const { menuId } = req.params;
 
@@ -342,7 +342,7 @@ router.delete('/:menuId', authenticateToken, async (req, res) => {
 });
 
 // Grant menu access
-router.post('/:menuId/access', authenticateToken, async (req, res) => {
+router.post('/:menuId/access', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const { menuId } = req.params;
     const { email, message, accessLevel } = req.body;
@@ -412,7 +412,7 @@ router.post('/:menuId/access', authenticateToken, async (req, res) => {
 });
 
 // Get menu access permissions for a business
-router.get('/access/business/:businessId', async (req, res) => {
+router.get('/access/business/:businessId', authenticateToken, requireBusinessOwner, requireOwnedBusiness, async (req, res) => {
   try {
     const { businessId } = req.params;
 
@@ -451,16 +451,16 @@ router.get('/access/business/:businessId', async (req, res) => {
 });
 
 // Revoke menu access
-router.delete('/access/:accessId', async (req, res) => {
+router.delete('/access/:accessId', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const { accessId } = req.params;
 
     const result = await pool.query(`
       UPDATE menu_access
       SET is_active = false
-      WHERE id = $1
+      WHERE id = $1 AND business_id IN (SELECT id FROM businesses WHERE owner_id = $2 AND tenant_id = $3)
       RETURNING id
-    `, [accessId]);
+    `, [accessId, req.user.id, req.user.tenant_id]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Menu access not found' });

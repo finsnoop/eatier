@@ -47,6 +47,10 @@ function request(method, path, body = null, headers = {}) {
     };
 
     const req = http.request(options, (res) => {
+      // The API sets the session as an httpOnly cookie (no token in the body); reuse it.
+      const setCookie = [].concat(res.headers['set-cookie'] || []).join(';');
+      const cookieMatch = setCookie.match(/access_token=([^;]+)/);
+      if (cookieMatch) authToken = decodeURIComponent(cookieMatch[1]);
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -93,8 +97,8 @@ async function login() {
       password: ADMIN_PASSWORD
     });
 
-    if (res.status === 200 && res.data.accessToken) {
-      authToken = res.data.accessToken;
+    if (res.status === 200 && (res.data.accessToken || authToken)) {
+      authToken = res.data.accessToken || authToken;
       console.log('✅ Login successful!\n');
       return true;
     } else {
@@ -138,8 +142,8 @@ async function testInitializeEndpoint() {
   await test('POST /api/payments/zapper/initialize - Creates payment session', async () => {
     const res = await request('POST', '/api/payments/zapper/initialize', {
       type: 'subscription',
-      amountZAR: 100.00,
-      planId: 'test-plan-123',
+      amountZAR: (await paidPlan()).price,
+      planId: (await paidPlan()).code,
       billingCycle: 'monthly'
     });
 
@@ -216,7 +220,8 @@ async function testVerifyEndpointWithInvalidSession() {
       console.log('   ⚠️  Expected error for invalid session');
       assert(res.data.error, 'Should return an error message');
     } else {
-      assert(res.status === 200 || res.status === 500, 'Should return 200 or 500');
+      // 404: the API only looks up payments that belong to the caller
+      assert(res.status === 200 || res.status === 500 || res.status === 404, 'Should return 200, 404 or 500');
     }
   });
 }
@@ -397,3 +402,16 @@ async function runAllTests() {
 }
 
 runAllTests();
+
+// Server-side pricing: a payment must use a real plan at its real price.
+var cachedPaidPlan = null; // var: hoisted, safe to read before this line runs
+async function paidPlan() {
+  if (!cachedPaidPlan) {
+    const res = await request('GET', '/api/subscriptions/plans');
+    const plans = Array.isArray(res.data) ? res.data : (res.data.plans || []);
+    const paid = plans.filter(p => Number(p.monthly_price) > 0)
+      .sort((a, b) => Number(a.monthly_price) - Number(b.monthly_price))[0];
+    cachedPaidPlan = paid ? { code: paid.plan_code, price: Number(paid.monthly_price) } : { code: 'none', price: 1 };
+  }
+  return cachedPaidPlan;
+}

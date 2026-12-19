@@ -16,7 +16,8 @@ const DAILY_REQUEST_LIMIT = 1300;
 router.get('/google-maps-usage', authenticateToken, async (req, res) => {
   try {
     // Check if user is admin
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'business_owner';
+    // Platform cost data: admins only
+    const isAdmin = (req.user.roles || []).includes('Itiyum Admin');
     
     if (!isAdmin) {
       return res.status(403).json({ 
@@ -67,8 +68,7 @@ router.get('/google-maps-usage', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Error fetching Google Maps usage:', error);
     res.status(500).json({
-      error: 'Failed to fetch usage statistics',
-      message: error.message
+      error: 'Failed to fetch usage statistics'
     });
   }
 });

@@ -15,11 +15,12 @@ router.get('/:id/profile', async (req, res) => {
         u.id,
         u.first_name,
         u.last_name,
-        u.email,
-        u.avatar_url,
-        u.role,
+        u.profile_photo AS avatar_url,
+        (SELECT r.name FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = u.id ORDER BY r.name LIMIT 1) AS role,
         u.bio,
         u.location,
+        u.profile_visibility,
+        u.show_location,
         (SELECT COUNT(*) FROM user_follows WHERE following_id = u.id) as follower_count,
         (SELECT COUNT(*) FROM user_follows WHERE follower_id = u.id) as following_count,
         (SELECT COUNT(*) FROM reviews WHERE user_id = u.id) as review_count
@@ -33,15 +34,16 @@ router.get('/:id/profile', async (req, res) => {
     }
 
     const user = result.rows[0];
+    // PRIVACY: honour the user's visibility settings on the public profile
+    const isPrivate = user.profile_visibility === 'private';
     res.json({
       id: user.id,
       first_name: user.first_name,
-      last_name: user.last_name,
-      email: user.email,
+      last_name: isPrivate ? (user.last_name || '').slice(0, 1) : user.last_name,
       avatar_url: user.avatar_url,
       role: user.role,
-      bio: user.bio,
-      location: user.location,
+      bio: isPrivate ? null : user.bio,
+      location: isPrivate || user.show_location === false ? null : user.location,
       follower_count: parseInt(user.follower_count) || 0,
       following_count: parseInt(user.following_count) || 0,
       review_count: parseInt(user.review_count) || 0
@@ -410,13 +412,10 @@ router.put('/:userId', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('❌ Error updating user:', error);
     console.error('Error details:', {
-      message: error.message,
-      stack: error.stack,
       code: error.code
     });
     res.status(500).json({
-      error: 'Failed to update user profile',
-      details: error.message
+      error: 'Failed to update user profile'
     });
   }
 });

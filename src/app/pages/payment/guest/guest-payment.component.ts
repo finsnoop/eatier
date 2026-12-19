@@ -47,6 +47,7 @@ export class GuestPaymentComponent implements OnInit {
         this.amount.set(response.amount);
         this.orderNumber.set(response.orderNumber);
         this.paymentStatus.set(response.status);
+        this.completePayment();
       },
       error: (err) => {
         this.errorMessage.set('Failed to load payment details');
@@ -54,45 +55,27 @@ export class GuestPaymentComponent implements OnInit {
     });
   }
 
+  /**
+   * Payment happens on the Zapper hosted page (checkout redirects there directly).
+   * The result is confirmed server-side by Zapper's signed notification, so this page
+   * only re-checks the status. It must never report a payment as successful itself.
+   */
   processPayment(): void {
     this.paymentStatus.set('processing');
-    
-    // TODO: Integrate with actual payment gateway (PayFast, Yoco, etc.)
-    // For now, simulate payment processing
-    setTimeout(() => {
-      // Simulate successful payment
-      this.completePayment('success');
-    }, 2000);
+    this.loadPaymentDetails();
   }
 
-  private completePayment(status: 'success' | 'failed'): void {
-    const transactionId = this.transactionId();
-    
-    // Notify backend of payment completion
-    this.http.post(`${environment.apiUrl}/payments/guest/webhook`, {
-      transactionId,
-      status
-    }).subscribe({
-      next: () => {
-        this.paymentStatus.set(status);
-        
-        if (status === 'success') {
-          // Redirect to order confirmation after 2 seconds
-          setTimeout(() => {
-            const returnUrl = this.route.snapshot.queryParams['returnUrl'];
-            if (returnUrl) {
-              this.router.navigateByUrl(returnUrl);
-            } else {
-              this.router.navigate(['/orders']);
-            }
-          }, 2000);
-        }
-      },
-      error: (err) => {
-        this.errorMessage.set('Failed to complete payment');
-        this.paymentStatus.set('failed');
+  private completePayment(): void {
+    if (this.paymentStatus() !== 'success') return;
+    setTimeout(() => {
+      const returnUrl = this.route.snapshot.queryParams['returnUrl'];
+      // Internal paths only; navigateByUrl never leaves the app.
+      if (typeof returnUrl === 'string' && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
+        this.router.navigateByUrl(returnUrl);
+      } else {
+        this.router.navigate(['/orders']);
       }
-    });
+    }, 2000);
   }
 
   cancelPayment(): void {

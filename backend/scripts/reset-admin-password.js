@@ -16,7 +16,11 @@ async function resetAdminPassword() {
   try {
     console.log('🔐 Resetting admin password and role...\n');
 
-    const adminPassword = 'REDACTED';
+    // Password comes from the environment, never from source code
+    const adminPassword = process.env.NEW_ADMIN_PASSWORD;
+    if (!adminPassword || adminPassword.length < 12) {
+      throw new Error('Set NEW_ADMIN_PASSWORD (at least 12 characters) to reset the admin password');
+    }
     const passwordHash = await bcrypt.hash(adminPassword, 10);
 
     // Update admin user password
@@ -74,7 +78,7 @@ async function resetAdminPassword() {
         console.log(`   Email: ${admin.email}`);
         console.log(`   Name: ${admin.first_name} ${admin.last_name}`);
         console.log(`   Roles: ${admin.roles.join(', ')}`);
-        console.log(`   Password: REDACTED`);
+        console.log('   Password: (as provided in NEW_ADMIN_PASSWORD)');
       }
     } else {
       console.log('❌ Admin user not found!');

@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/database');
+const { authenticateToken } = require('../middleware/auth');
 const router = express.Router();
 
 // Get community posts with pagination
@@ -94,12 +95,16 @@ router.get('/posts', async (req, res) => {
 });
 
 // Create a new community post
-router.post('/posts', async (req, res) => {
+router.post('/posts', authenticateToken, async (req, res) => {
   try {
-    const { content, images = [], tags = [], authorId } = req.body;
+    // SECURITY: the author is the authenticated user; a body authorId is ignored
+    const authorId = req.user.id;
+    const { content } = req.body;
+    const images = Array.isArray(req.body.images) ? req.body.images.slice(0, 10).filter(i => typeof i === 'string') : [];
+    const tags = Array.isArray(req.body.tags) ? req.body.tags.slice(0, 20).filter(t => typeof t === 'string') : [];
 
-    if (!content || !authorId) {
-      return res.status(400).json({ error: 'Content and author ID are required' });
+    if (typeof content !== 'string' || !content.trim() || content.length > 5000) {
+      return res.status(400).json({ error: 'Content is required (max 5000 characters)' });
     }
 
     const result = await pool.query(`
@@ -149,14 +154,10 @@ router.post('/posts', async (req, res) => {
 });
 
 // Toggle like on a post
-router.post('/posts/:postId/like', async (req, res) => {
+router.post('/posts/:postId/like', authenticateToken, async (req, res) => {
   try {
     const { postId } = req.params;
-    const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.id;
 
     // Check if user already liked this post
     const existingLike = await pool.query(`
@@ -264,14 +265,10 @@ router.get('/featured-chefs', async (req, res) => {
 });
 
 // Follow/unfollow a chef
-router.post('/chefs/:chefId/follow', async (req, res) => {
+router.post('/chefs/:chefId/follow', authenticateToken, async (req, res) => {
   try {
     const { chefId } = req.params;
-    const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.id;
 
     // Check if user already follows this chef
     const existingFollow = await pool.query(`

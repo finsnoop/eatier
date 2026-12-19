@@ -1,13 +1,14 @@
 const express = require('express');
 const pool = require('../config/database');
 const { sendBookingConfirmation } = require('../services/emailService');
-const { authenticateToken, optionalAuth } = require('../middleware/auth');
+const { authenticateToken, optionalAuth, requireOwnedBusiness, requireBusinessOwner } = require('../middleware/auth');
 const { notifyBookingConfirmed } = require('../utils/notificationHelper');
 const router = express.Router();
 
 // Get all bookings for a user (unified: restaurant + specialist bookings)
-router.get('/user/:userId', async (req, res) => {
+router.get('/user/:userId', authenticateToken, async (req, res) => {
   try {
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Private account' });
     const { userId } = req.params;
     const { status, page = 1, limit = 10 } = req.query;
     const offset = (page - 1) * limit;
@@ -25,18 +26,6 @@ router.get('/user/:userId', async (req, res) => {
       });
     }
 
-    // First, get the user's email to also find guest bookings made with their email
-    let userEmail = null;
-    try {
-      const userResult = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
-      if (userResult.rows.length > 0) {
-        userEmail = userResult.rows[0].email;
-      }
-    } catch (err) {
-      console.log('Could not fetch user email:', err.message);
-    }
-
-    // Query restaurant bookings by user_id OR by email (for guest bookings)
     let restaurantQuery = `
       SELECT
         b.*,
@@ -46,17 +35,9 @@ router.get('/user/:userId', async (req, res) => {
         'restaurant' as booking_type
       FROM bookings b
       JOIN businesses bus ON b.business_id = bus.id
-      WHERE (b.user_id = $1`;
+      WHERE b.user_id = $1`;
 
     const params = [userId];
-
-    // Also include guest bookings made with the same email
-    if (userEmail) {
-      restaurantQuery += ` OR (b.user_id IS NULL AND LOWER(b.contact_email) = LOWER($${params.length + 1})))`;
-      params.push(userEmail);
-    } else {
-      restaurantQuery += `)`;
-    }
 
     if (status) {
       restaurantQuery += ` AND b.status = $${params.length + 1}`;
@@ -152,7 +133,7 @@ router.get('/user/:userId', async (req, res) => {
 });
 
 // Get booking by reference (for email link)
-router.get('/reference/:reference', async (req, res) => {
+router.get('/reference/:reference', authenticateToken, async (req, res) => {
   try {
     const { reference } = req.params;
 
@@ -165,8 +146,8 @@ router.get('/reference/:reference', async (req, res) => {
         bus.address as business_address
       FROM bookings b
       JOIN businesses bus ON b.business_id = bus.id
-      WHERE b.booking_reference = $1
-    `, [reference]);
+      WHERE b.booking_reference = $1 AND (b.user_id = $2 OR (bus.owner_id = $2 AND bus.tenant_id = $3))
+    `, [reference, req.user.id, req.user.tenant_id]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Booking not found' });
@@ -180,9 +161,10 @@ router.get('/reference/:reference', async (req, res) => {
 });
 
 // Get bookings by email (for guests without accounts)
-router.get('/email/:email', async (req, res) => {
+router.get('/email/:email', authenticateToken, async (req, res) => {
   try {
-    const { email } = req.params;
+    const email = req.user.email;
+    if (req.params.email.toLowerCase() !== email.toLowerCase()) return res.sendStatus(403);
     const { page = 1, limit = 10 } = req.query;
     const offset = (page - 1) * limit;
 
@@ -194,10 +176,10 @@ router.get('/email/:email', async (req, res) => {
         bus.email as business_email
       FROM bookings b
       JOIN businesses bus ON b.business_id = bus.id
-      WHERE LOWER(b.contact_email) = LOWER($1)
+      WHERE LOWER(b.contact_email) = LOWER($1) AND b.user_id = $4
       ORDER BY b.booking_date DESC, b.booking_time DESC
       LIMIT $2 OFFSET $3
-    `, [email, limit, offset]);
+    `, [email, limit, offset, req.user.id]);
 
     res.json({
       bookings: result.rows,
@@ -214,7 +196,7 @@ router.get('/email/:email', async (req, res) => {
 });
 
 // Get all bookings for a business
-router.get('/business/:businessId', async (req, res) => {
+router.get('/business/:businessId', authenticateToken, requireBusinessOwner, requireOwnedBusiness, async (req, res) => {
   try {
     const { businessId } = req.params;
     const { status, date, page = 1, limit = 10 } = req.query;
@@ -294,8 +276,44 @@ router.get('/slots/:businessId', async (req, res) => {
   }
 });
 
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BOOKING_TIERS = ['basic', 'standard', 'premium', 'priority'];
+// Each booking emails the contact address, so creation is rate-limited to stop the
+// endpoint being used to spam arbitrary inboxes.
+const bookingCreateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: (req) => (req.user ? 30 : 10),
+  keyGenerator: (req) => req.user?.id || req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many bookings. Please try again later.' }
+});
+
+function validateBookingInput(b) {
+  if (!UUID_RE.test(String(b.businessId))) return 'Restaurant unavailable';
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(b.bookingDate))) return 'Enter a valid booking date';
+  const day = new Date(`${String(b.bookingDate).slice(0, 10)}T00:00:00Z`);
+  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  if (!Number.isFinite(day.getTime()) || day < new Date(today.getTime() - 24 * 3600 * 1000)) return 'Booking date cannot be in the past';
+  if (day > new Date(today.getTime() + 366 * 24 * 3600 * 1000)) return 'Bookings can be made up to a year ahead';
+  if (!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(String(b.bookingTime))) return 'Enter a valid booking time';
+  const party = Number(b.partySize);
+  if (!Number.isInteger(party) || party < 1 || party > 100) return 'Party size must be between 1 and 100';
+  if (typeof b.contactName !== 'string' || !b.contactName.trim() || b.contactName.length > 200) return 'Enter your name';
+  if (typeof b.contactPhone !== 'string' || b.contactPhone.length > 40 || !/^[+\d\s()-]{6,40}$/.test(b.contactPhone)) return 'Enter a valid phone number';
+  if (typeof b.contactEmail !== 'string' || b.contactEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.contactEmail)) return 'Enter a valid email address';
+  for (const [k, max] of [['specialRequests', 1000], ['tablePreferences', 200], ['occasion', 100]]) {
+    if (b[k] !== undefined && b[k] !== null && (typeof b[k] !== 'string' || b[k].length > max)) return `${k} is too long`;
+  }
+  if (b.bookingTier !== undefined && !BOOKING_TIERS.includes(b.bookingTier)) return 'Invalid booking tier';
+  return null;
+}
+
 // Create new booking (supports both authenticated and guest users)
-router.post('/', optionalAuth, async (req, res) => {
+router.post('/', optionalAuth, bookingCreateLimiter, async (req, res) => {
+  const client = await pool.connect();
   try {
     const {
       businessId,
@@ -318,14 +336,24 @@ router.post('/', optionalAuth, async (req, res) => {
         required: ['businessId', 'bookingDate', 'bookingTime', 'partySize', 'contactName', 'contactPhone', 'contactEmail']
       });
     }
+    const inputError = validateBookingInput(req.body);
+    if (inputError) return res.status(400).json({ error: inputError });
+
+    // Serialise bookings for the same restaurant slot so two requests cannot both pass
+    // the availability check and overbook it.
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking:${businessId}:${bookingDate}:${bookingTime}`]);
 
     // Check availability using the database function (if it exists)
     try {
-      const availabilityCheck = await pool.query(`
+      await client.query('SAVEPOINT availability');
+      const availabilityCheck = await client.query(`
         SELECT check_slot_availability($1, $2, $3, $4, $5) as is_available
       `, [businessId, bookingDate, bookingTime, bookingTier, partySize]);
+      await client.query('RELEASE SAVEPOINT availability');
 
       if (availabilityCheck.rows[0] && !availabilityCheck.rows[0].is_available) {
+        await client.query('ROLLBACK');
         return res.status(400).json({
           error: 'This time slot is not available. Please select a different time.',
           code: 'SLOT_NOT_AVAILABLE'
@@ -333,7 +361,8 @@ router.post('/', optionalAuth, async (req, res) => {
       }
     } catch (availabilityError) {
       // Function doesn't exist - skip availability check and allow booking
-      console.log('Availability check skipped (function not found):', availabilityError.message);
+      await client.query('ROLLBACK TO SAVEPOINT availability').catch(() => {});
+      console.log('Availability check skipped (function not found)');
     }
 
     // Optional: Get tier pricing if settings table exists
@@ -372,25 +401,18 @@ router.post('/', optionalAuth, async (req, res) => {
     }
 
     // Generate booking reference
-    const bookingRef = `BK${Date.now().toString().slice(-8)}`;
+    // Random, collision-resistant reference (the old ms-timestamp suffix collided under load)
+    const bookingRef = `BK${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
-    // Multi-tenancy: Use authenticated user's tenant_id, or fall back to business tenant_id for guests
-    let tenantId;
-    let validUserId = null;
-
-    if (req.user) {
-      // Authenticated user - use their tenant_id and user_id
-      tenantId = req.user.tenant_id;
-      validUserId = req.user.id;
-    } else {
-      // Guest booking - use business's tenant_id
-      const tenantResult = await pool.query(`
-        SELECT tenant_id FROM businesses WHERE id = $1
-      `, [businessId]);
-      tenantId = tenantResult.rows[0]?.tenant_id;
+    const tenant = await client.query("SELECT tenant_id FROM businesses WHERE id = $1 AND account_status = 'active'", [businessId]);
+    const tenantId = tenant.rows[0]?.tenant_id;
+    if (!tenantId) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Restaurant unavailable' });
     }
+    const validUserId = req.user?.id ?? null;
 
-    const result = await pool.query(`
+    const result = await client.query(`
       INSERT INTO bookings (
         tenant_id, business_id, user_id, booking_date, booking_time, party_size,
         special_requests, contact_name, contact_phone, contact_email,
@@ -407,15 +429,7 @@ router.post('/', optionalAuth, async (req, res) => {
     ]);
 
     const booking = result.rows[0];
-
-    // Debug: Log booking data for email
-    console.log('📋 Booking created:', {
-      booking_reference: booking.booking_reference,
-      contact_name: booking.contact_name,
-      contact_email: booking.contact_email,
-      user_id: booking.user_id,
-      party_size: booking.party_size
-    });
+    await client.query('COMMIT');
 
     // Get business name for email
     let businessName = 'the restaurant';
@@ -431,12 +445,6 @@ router.post('/', optionalAuth, async (req, res) => {
       console.log('Could not fetch business name:', bizError.message);
     }
 
-    // Debug: Log what we're sending to email service
-    console.log('📧 Sending email with:', {
-      to: booking.contact_email,
-      contact_name: booking.contact_name,
-      businessName: businessName
-    });
 
     // Send confirmation email (non-blocking)
     sendBookingConfirmation(booking, businessName)
@@ -464,16 +472,23 @@ router.post('/', optionalAuth, async (req, res) => {
     res.status(201).json(booking);
 
   } catch (error) {
-    console.error('Error creating booking:', error);
-    res.status(500).json({ error: 'Failed to create booking', details: error.message });
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Error creating booking:', error.message);
+    res.status(500).json({ error: 'Failed to create booking' });
+  } finally {
+    client.release();
   }
 });
 
 // Update booking status
-router.patch('/:bookingId/status', async (req, res) => {
+router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
   try {
     const { bookingId } = req.params;
-    const { status, cancellationReason } = req.body;
+    const { status } = req.body;
+    const cancellationReason = typeof req.body.cancellationReason === 'string' ? req.body.cancellationReason.slice(0, 500) : null;
+    if (!['pending', 'confirmed', 'completed', 'cancelled', 'no_show'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
 
     let query = `
       UPDATE bookings
@@ -491,8 +506,14 @@ router.patch('/:bookingId/status', async (req, res) => {
       query += `, no_show_at = CURRENT_TIMESTAMP`;
     }
 
-    query += ` WHERE id = $${params.length + 1} RETURNING *`;
-    params.push(bookingId);
+    const booking = params.push(bookingId);
+    const actor = params.push(req.user.id);
+    const tenant = params.push(req.user.tenant_id);
+    const manager = params.push(req.user.roles.includes('Business Owner'));
+    query += ` WHERE id = $${booking} AND (
+      (user_id = $${actor} AND $1 = 'cancelled') OR
+      ($${manager} AND business_id IN (SELECT id FROM businesses WHERE owner_id = $${actor} AND tenant_id = $${tenant}))
+    ) RETURNING *`;
 
     const result = await pool.query(query, params);
 
@@ -548,8 +569,9 @@ router.get('/availability/:userId', async (req, res) => {
 });
 
 // Update booking availability
-router.put('/availability/:userId', async (req, res) => {
+router.put('/availability/:userId', authenticateToken, async (req, res) => {
   try {
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Private account' });
     const { userId } = req.params;
     const {
       isAvailable,
@@ -603,8 +625,9 @@ router.put('/availability/:userId', async (req, res) => {
 });
 
 // Get calendar slots for a user
-router.get('/calendar/:userId', async (req, res) => {
+router.get('/calendar/:userId', authenticateToken, async (req, res) => {
   try {
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Private account' });
     const { userId } = req.params;
     const { startDate, endDate } = req.query;
 
@@ -638,10 +661,10 @@ router.get('/calendar/:userId', async (req, res) => {
 });
 
 // Create or update calendar slot
-router.post('/calendar', async (req, res) => {
+router.post('/calendar', authenticateToken, async (req, res) => {
   try {
+    const userId = req.user.id;
     const {
-      userId,
       date,
       startTime,
       endTime,

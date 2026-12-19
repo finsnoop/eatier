@@ -43,7 +43,7 @@ router.get('/statistics', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching statistics:', error);
-    res.status(500).json({ error: 'Failed to fetch statistics', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch statistics' });
   }
 });
 
@@ -125,7 +125,7 @@ router.get('/users', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching users:', error);
-    res.status(500).json({ error: 'Failed to fetch users', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch users' });
   }
 });
 
@@ -214,7 +214,7 @@ router.get('/businesses', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching businesses:', error);
-    res.status(500).json({ error: 'Failed to fetch businesses', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch businesses' });
   }
 });
 
@@ -285,7 +285,7 @@ router.get('/bookings', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching bookings:', error);
-    res.status(500).json({ error: 'Failed to fetch bookings', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch bookings' });
   }
 });
 
@@ -379,7 +379,7 @@ router.get('/ads', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching ads:', error);
-    res.status(500).json({ error: 'Failed to fetch ads', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch ads' });
   }
 });
 

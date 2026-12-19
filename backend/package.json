@@ -12,7 +12,12 @@
     "migrate:legacy": "node scripts/run-migrations.js",
     "seed": "node scripts/seed.js",
     "refresh:views": "node scripts/refresh-materialized-views.js",
-    "monitor:connections": "node scripts/connection-monitor.js"
+    "monitor:connections": "node scripts/connection-monitor.js",
+    "test": "node --test tests/security-utils.test.cjs tests/dashboard-errors.test.cjs && node tests/business-catalog-api.test.js && node tests/business-hours-api.test.js",
+    "test:integration": "node tests/security-integration.test.js",
+    "db:bootstrap": "node scripts/bootstrap-database.js",
+    "db:encrypt-integrations": "node scripts/encrypt-integration-credentials.js",
+    "db:migrate-inline-media": "node scripts/migrate-inline-media.js"
   },
   "dependencies": {
     "axios": "^1.15.1",

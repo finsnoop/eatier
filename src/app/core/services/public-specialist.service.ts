@@ -146,10 +146,8 @@ export class PublicSpecialistService {
    * Book a specialist (requires authentication)
    */
   bookSpecialist(specialistId: string, booking: BookingRequest): Observable<BookingResponse> {
-    const token = localStorage.getItem('auth_token');
     const headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
     return this.http.post<BookingResponse>(`${this.apiUrl}/${specialistId}/book`, booking, { headers });
   }
@@ -158,10 +156,8 @@ export class PublicSpecialistService {
    * Check if current user can leave a testimonial for a specialist
    */
   canReviewSpecialist(specialistId: string): Observable<{ canReview: boolean; pendingBookings: { id: string; bookingDate: string; eventType: string }[] }> {
-    const token = localStorage.getItem('auth_token');
     const headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
     return this.http.get<{ canReview: boolean; pendingBookings: { id: string; bookingDate: string; eventType: string }[] }>(
       `${this.apiUrl}/${specialistId}/can-review`,
@@ -179,10 +175,8 @@ export class PublicSpecialistService {
     eventType?: string;
     eventDate?: string;
   }): Observable<{ message: string; testimonial: any }> {
-    const token = localStorage.getItem('auth_token');
     const headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
     return this.http.post<{ message: string; testimonial: any }>(
       `${this.apiUrl}/${specialistId}/testimonial`,

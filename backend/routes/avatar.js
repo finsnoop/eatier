@@ -93,7 +93,7 @@ router.post('/avatar', authenticateToken, upload.single('avatar'), async (req, r
 
   } catch (error) {
     console.error('Avatar upload error:', error);
-    res.status(500).json({ error: 'Failed to upload avatar', details: error.message });
+    res.status(500).json({ error: 'Failed to upload avatar' });
   }
 });
 
@@ -140,7 +140,7 @@ router.delete('/avatar', authenticateToken, async (req, res) => {
 
   } catch (error) {
     console.error('Avatar deletion error:', error);
-    res.status(500).json({ error: 'Failed to remove avatar', details: error.message });
+    res.status(500).json({ error: 'Failed to remove avatar' });
   }
 });
 

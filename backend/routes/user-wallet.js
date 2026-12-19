@@ -156,9 +156,14 @@ router.post('/redeem', authenticateToken, async (req, res) => {
 
     const userId = req.user.userId;
     const tenantId = req.user.tenant_id;
-    const { amount, amountType = 'cashback', orderId } = req.body;
-
-    if (!amount || amount <= 0) {
+    const { amountType = 'cashback', orderId } = req.body;
+    // MONEY: coerce to numbers. pg returns NUMERIC as strings, and comparing two strings
+    // ("9.00" < "10") is lexicographic, which let a string amount overdraw the wallet.
+    const amount = Math.round(Number(req.body.amount) * 100) / 100;
+    if (!['cashback', 'loyalty_points'].includes(amountType)) {
+      return res.status(400).json({ error: 'Invalid amount type' });
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || (amountType === 'loyalty_points' && !Number.isInteger(amount))) {
       return res.status(400).json({ error: 'Valid amount is required' });
     }
 
@@ -175,17 +180,17 @@ router.post('/redeem', authenticateToken, async (req, res) => {
     const wallet = walletResult.rows[0];
 
     // Check balance
-    if (amountType === 'cashback' && wallet.cashback_balance < amount) {
+    if (amountType === 'cashback' && Number(wallet.cashback_balance) < amount) {
       return res.status(400).json({ error: 'Insufficient cashback balance' });
     }
-    if (amountType === 'loyalty_points' && wallet.loyalty_points < amount) {
+    if (amountType === 'loyalty_points' && Number(wallet.loyalty_points) < amount) {
       return res.status(400).json({ error: 'Insufficient loyalty points' });
     }
 
     // Update wallet
     const newBalance = amountType === 'cashback' 
-      ? wallet.cashback_balance - amount 
-      : wallet.loyalty_points - amount;
+      ? Math.round((Number(wallet.cashback_balance) - amount) * 100) / 100
+      : Number(wallet.loyalty_points) - amount;
 
     await client.query(
       `UPDATE user_wallets SET 
@@ -231,9 +236,8 @@ router.post('/convert-points', authenticateToken, async (req, res) => {
 
     const userId = req.user.userId;
     const tenantId = req.user.tenant_id;
-    const { points } = req.body;
-
-    if (!points || points < 100) {
+    const points = Number(req.body.points);
+    if (!Number.isInteger(points) || points < 100) {
       return res.status(400).json({ error: 'Minimum 100 points required for conversion' });
     }
 
@@ -248,14 +252,14 @@ router.post('/convert-points', authenticateToken, async (req, res) => {
 
     const wallet = walletResult.rows[0];
 
-    if (wallet.loyalty_points < points) {
+    if (Number(wallet.loyalty_points) < points) {
       return res.status(400).json({ error: 'Insufficient points' });
     }
 
     // Conversion rate: 100 points = $1
     const cashbackAmount = points / 100;
-    const newPoints = wallet.loyalty_points - points;
-    const newCashback = parseFloat(wallet.cashback_balance) + cashbackAmount;
+    const newPoints = Number(wallet.loyalty_points) - points;
+    const newCashback = Math.round((parseFloat(wallet.cashback_balance) + cashbackAmount) * 100) / 100;
 
     await client.query(
       `UPDATE user_wallets SET

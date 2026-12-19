@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('../config/database');
+const { revokeUserTokens, resolveUser, ensureRevocationColumn, JWT_VERIFY_OPTIONS } = require('../middleware/auth');
 const {
   areRegistrationsAllowed,
   getPasswordRequirements,
@@ -10,53 +11,21 @@ const {
 } = require('../utils/tenantSettings');
 const router = express.Router();
 
-// Helper function to generate access token
-async function generateAccessToken(payload, sessionTimeoutMinutes = null) {
-  // If sessionTimeoutMinutes is provided, use it; otherwise use env var or default
-  const expiresIn = sessionTimeoutMinutes
-    ? `${sessionTimeoutMinutes}m`
-    : (process.env.JWT_ACCESS_TOKEN_EXPIRES_IN || '1h');
+const {
+  generateAccessToken,
+  generateRefreshToken,
+  refreshSigningKey,
+  setAuthCookies,
+  clearAuthCookies,
+  tokenForBody
+} = require('../utils/authTokens');
 
-  return jwt.sign(
-    payload,
-    process.env.JWT_SECRET || 'fallback-secret',
-    { expiresIn }
-  );
-}
-
-// Helper function to generate refresh token
-function generateRefreshToken(payload) {
-  return jwt.sign(
-    payload,
-    process.env.JWT_REFRESH_TOKEN_SECRET || 'fallback-refresh-secret',
-    { expiresIn: process.env.JWT_REFRESH_TOKEN_EXPIRES_IN || '7d' }
-  );
-}
-
-// Helper function to set auth cookies
-function setAuthCookies(res, accessToken, refreshToken, sessionTimeoutMinutes = 60) {
-  // Set access token cookie with dynamic timeout
-  res.cookie('access_token', accessToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: sessionTimeoutMinutes * 60 * 1000 // Convert minutes to milliseconds
-  });
-
-  // Set refresh token cookie (7 days)
-  res.cookie('refresh_token', refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-  });
-}
-
-// Helper function to clear auth cookies
-function clearAuthCookies(res) {
-  res.clearCookie('access_token');
-  res.clearCookie('refresh_token');
-}
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
+const normaliseEmail = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+const cleanName = (v, max = 100) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Compared against when the email is unknown, so response time does not reveal which emails exist.
+const DUMMY_HASH = bcrypt.hashSync('itiyum-timing-equaliser', 12);
+const BCRYPT_ROUNDS = 12;
 
 // GET endpoint for password requirements (public)
 router.get('/password-requirements', async (req, res) => {
@@ -72,6 +41,14 @@ router.get('/password-requirements', async (req, res) => {
 // Helper function to validate password against requirements
 function validatePassword(password, requirements) {
   const errors = [];
+
+  if (typeof password !== 'string') {
+    return ['Password is required'];
+  }
+
+  if (password.length > 128) {
+    errors.push('Password must be at most 128 characters long');
+  }
 
   if (password.length < requirements.minLength) {
     errors.push(`Password must be at least ${requirements.minLength} characters long`);
@@ -121,16 +98,17 @@ async function ensurePasswordResetTable() {
 // Register new user
 router.post('/register', async (req, res) => {
   const client = await pool.connect();
+  let committed = false;
   try {
     // Start transaction to ensure all operations succeed or fail together
     await client.query('BEGIN');
 
+    const email = normaliseEmail(req.body.email);
+    const firstName = cleanName(req.body.firstName);
+    const lastName = cleanName(req.body.lastName);
+    const phone = typeof req.body.phone === 'string' ? req.body.phone.trim().slice(0, 40) : null;
     const {
-      email,
       password,
-      firstName,
-      lastName,
-      phone,
       country,
       dateOfBirth,
       gender,
@@ -142,9 +120,10 @@ router.post('/register', async (req, res) => {
       addressDetails
     } = req.body;
 
-    console.log('=== REGISTRATION REQUEST ===');
-    console.log('Email:', email);
-    console.log('Role requested:', role);
+    if (!['normal_user', 'food_enthusiast', 'specialist', 'business_owner'].includes(role)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This role is unavailable for registration.' });
+    }
 
     // Check if registrations are allowed
     const registrationsAllowed = await areRegistrationsAllowed();
@@ -161,6 +140,9 @@ router.post('/register', async (req, res) => {
         error: 'Email, password, first name, and last name are required'
       });
     }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
 
     // Validate password against requirements
     const passwordRequirements = await getPasswordRequirements();
@@ -175,50 +157,19 @@ router.post('/register', async (req, res) => {
 
     // Check if user already exists
     const existingUser = await client.query(
-      'SELECT id, account_status, tenant_id FROM users WHERE email = $1',
+      'SELECT id, account_status, tenant_id FROM users WHERE LOWER(email) = $1',
       [email]
     );
 
     if (existingUser.rows.length > 0) {
       const ex = existingUser.rows[0];
 
-      // A previously-deleted account is RESTORED - keeps the user's plan, subscription and data.
-      if (ex.account_status === 'deleted') {
-        const hash = await bcrypt.hash(password, 10);
-        await client.query(
-          `UPDATE users
-           SET password_hash = $1, first_name = $2, last_name = $3, account_status = 'active', updated_at = NOW()
-           WHERE id = $4`,
-          [hash, firstName, lastName, ex.id]
-        );
-
-        // Reuse the existing account (user_subscriptions persists on soft delete -> plan restored)
-        const roleRows = await client.query(`
-          SELECT r.name FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE ur.user_id = $1
-        `, [ex.id]);
-        const primaryRole = (roleRows.rows[0]?.name || 'Normal User').toLowerCase().replace(/ /g, '_');
-
-        const securitySettings = await getSecuritySettings();
-        const tokenPayload = { userId: ex.id, email, role: primaryRole, tenant_id: ex.tenant_id };
-        const accessToken = await generateAccessToken(tokenPayload, securitySettings.sessionTimeout);
-        const refreshToken = generateRefreshToken(tokenPayload);
-        setAuthCookies(res, accessToken, refreshToken, securitySettings.sessionTimeout);
-
-        await client.query('COMMIT');
-        return res.json({
-          message: 'Account restored successfully. Your previous plan and data are still active.',
-          restored: true,
-          user: { id: ex.id, email, firstName, lastName, role: primaryRole, accountStatus: 'active', tenant: ex.tenant_id },
-          accessToken,
-          expiresIn: securitySettings.sessionTimeout * 60
-        });
-      }
-
+      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'User already exists with this email' });
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     let tenantId;
     let businessId = null;
@@ -231,23 +182,13 @@ router.post('/register', async (req, res) => {
       }
 
       // Create a new tenant for this business
-      const slug = businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      // Random suffix: two businesses with the same name must not collide on the unique slug
+      const slug = `${String(businessName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-${crypto.randomBytes(3).toString('hex')}`;
       const tenantResult = await client.query(`
         INSERT INTO tenants (name, slug, status)
         VALUES ($1, $2, 'active')
         RETURNING id
       `, [businessName, slug]);
-
-      tenantId = tenantResult.rows[0].id;
-    } else if (role === 'itiyum_admin') {
-      // Platform admins belong to the Itiyum platform tenant
-      const tenantResult = await client.query(
-        "SELECT id FROM tenants WHERE slug = 'itiyum' LIMIT 1"
-      );
-
-      if (tenantResult.rows.length === 0) {
-        return res.status(500).json({ error: 'Platform tenant not found' });
-      }
 
       tenantId = tenantResult.rows[0].id;
     } else {
@@ -283,7 +224,6 @@ router.post('/register', async (req, res) => {
       'business_owner': 'Business Owner',
       'food_enthusiast': 'Food Enthusiast',
       'specialist': 'Specialist',
-      'itiyum_admin': 'Itiyum Admin',
       'normal_user': 'Normal User'
     };
     const dbRoleName = roleNameMap[role] || 'Normal User';
@@ -394,7 +334,7 @@ router.post('/register', async (req, res) => {
 
     // COMMIT the transaction - this is CRITICAL for persisting the role assignment
     await client.query('COMMIT');
-    console.log('✅ Transaction committed successfully - user and role persisted');
+    committed = true;
 
     res.status(201).json({
       message: 'User registered successfully',
@@ -410,34 +350,39 @@ router.post('/register', async (req, res) => {
         tenant: tenantInfo.rows[0]
       },
       ...(businessId && { businessId }),
-      accessToken, // Also send in response for initial setup
+      accessToken: tokenForBody(accessToken), // session is carried by the httpOnly cookie
       expiresIn: securitySettings.sessionTimeout * 60 // Convert minutes to seconds
     });
 
   } catch (error) {
-    // ROLLBACK on any error to prevent partial data from being saved
-    await client.query('ROLLBACK');
-    console.error('❌ Registration error (transaction rolled back):', error);
-    res.status(500).json({ error: 'Failed to register user' });
+    console.error('Registration error (transaction rolled back):', error.message);
+    if (!res.headersSent) {
+      if (error.code === '23505') {
+        res.status(409).json({ error: 'User already exists with this email' });
+      } else {
+        res.status(500).json({ error: 'Failed to register user' });
+      }
+    }
   } finally {
+    // Never return a connection to the pool with a transaction still open: every early
+    // `return` above used to leave one open, so later queries on that pooled client ran
+    // inside an uncommitted transaction.
+    if (!committed) {
+      try { await client.query('ROLLBACK'); } catch (_) { /* connection unusable */ }
+    }
     client.release();
   }
 });
 
 // Login user
 router.post('/login', async (req, res) => {
-  console.log('=== LOGIN REQUEST ===');
-  console.log('Body:', JSON.stringify(req.body));
-  console.log('Content-Type:', req.headers['content-type']);
 
   const client = await pool.connect();
   try {
-    const { email, password } = req.body;
+    const email = normaliseEmail(req.body.email);
+    const { password } = req.body;
 
-    console.log('Email:', email, 'Password length:', password?.length);
-
-    if (!email || !password) {
-      console.log('Missing email or password');
+    if (!email || typeof password !== 'string' || !password || password.length > 128) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -455,31 +400,25 @@ router.post('/login', async (req, res) => {
       LEFT JOIN tenants t ON u.tenant_id = t.id
       LEFT JOIN user_roles ur ON u.id = ur.user_id
       LEFT JOIN roles r ON ur.role_id = r.id
-      WHERE u.email = $1
+      WHERE LOWER(u.email) = $1
       GROUP BY u.id, u.email, u.password_hash, u.first_name, u.last_name, u.phone,
                u.profile_photo, u.account_status, u.tenant_id, t.slug
     `, [email]);
 
-    if (result.rows.length === 0) {
+    const user = result.rows[0];
+
+    // Always run bcrypt so response time does not reveal whether the email exists.
+    const isValidPassword = await bcrypt.compare(password, user?.password_hash || DUMMY_HASH);
+
+    if (!user || !user.password_hash || !isValidPassword) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const user = result.rows[0];
-
-    // Check account status
+    // Account status is only revealed to someone who knows the password.
     if (user.account_status !== 'active') {
       return res.status(403).json({
         error: `Account is ${user.account_status}`,
         accountStatus: user.account_status
-      });
-    }
-
-    // Verify password
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
-
-    if (!isValidPassword) {
-      return res.status(401).json({
-        error: 'Invalid email or password'
       });
     }
 
@@ -522,12 +461,12 @@ router.post('/login', async (req, res) => {
         role: primaryRole,
         roles: user.roles
       },
-      accessToken, // Also send in response for initial setup
+      accessToken: tokenForBody(accessToken), // session is carried by the httpOnly cookie
       expiresIn: securitySettings.sessionTimeout * 60 // Convert minutes to seconds
     });
 
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('Login error:', error.message);
     res.status(500).json({ error: 'Failed to login' });
   } finally {
     client.release();
@@ -536,9 +475,9 @@ router.post('/login', async (req, res) => {
 
 // Forgot password - generate reset token and email a reset link
 router.post('/forgot-password', async (req, res) => {
-  const { email } = req.body;
+  const email = normaliseEmail(req.body.email);
 
-  if (!email) {
+  if (!email || !EMAIL_RE.test(email)) {
     return res.status(400).json({ error: 'Email is required' });
   }
 
@@ -549,7 +488,7 @@ router.post('/forgot-password', async (req, res) => {
     await ensurePasswordResetTable();
 
     const result = await pool.query(
-      'SELECT id, email, first_name FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      "SELECT id, email, first_name FROM users WHERE LOWER(email) = $1 AND account_status = 'active' LIMIT 1",
       [email]
     );
 
@@ -563,7 +502,7 @@ router.post('/forgot-password', async (req, res) => {
     // Generate a secure raw token; store only a hash of it
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-    const expiresMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES) || (24 * 60);
+    const expiresMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES) || 60;
     const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000);
 
     // Invalidate any previous unused tokens for this user
@@ -594,8 +533,8 @@ router.post('/forgot-password', async (req, res) => {
 router.post('/reset-password', async (req, res) => {
   const { token, password } = req.body;
 
-  if (!token || !password) {
-    return res.status(400).json({ error: 'Token and new password are required' });
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) || !password) {
+    return res.status(400).json({ error: 'Invalid or expired reset link. Please request a new one.' });
   }
 
   // Validate password against configured requirements
@@ -643,17 +582,23 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: 'New password must be different from your current password' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Claim the token atomically so two concurrent requests cannot both use it.
+    const claimed = await pool.query(
+      'UPDATE password_reset_tokens SET used = true WHERE id = $1 AND used = false AND expires_at > NOW() RETURNING id',
+      [resetRecord.id]
+    );
+    if (claimed.rows.length === 0) {
+      return res.status(400).json({ error: 'This reset link has already been used. Please request a new one.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
     await pool.query(
-      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      'UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
       [hashedPassword, resetRecord.user_id]
     );
 
-    // Mark this token as used (single-use)
-    await pool.query(
-      'UPDATE password_reset_tokens SET used = true WHERE id = $1',
-      [resetRecord.id]
-    );
+    // Sign out every existing session: whoever had the old password must lose access.
+    await revokeUserTokens(resetRecord.user_id);
 
     // Optionally log the activity (non-critical - ignore failures)
     try {
@@ -676,29 +621,23 @@ router.post('/reset-password', async (req, res) => {
 // Verify token
 router.get('/verify', async (req, res) => {
   try {
-    const token = req.headers.authorization?.replace('Bearer ', '');
+    const header = req.headers.authorization;
+    const token = (typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : null)
+      || req.cookies?.access_token;
 
     if (!token) {
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
+    const outcome = await resolveUser(token);
+    if (!outcome.user) return res.status(outcome.status).json(outcome.body);
 
-    // Get current user data
-    const result = await pool.query(`
-      SELECT
-        id, email, first_name, last_name, is_chef,
-        profile_photo, account_status
-      FROM users
-      WHERE id = $1
-    `, [decoded.userId]);
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'User not found' });
-    }
-
+    const result = await pool.query(
+      'SELECT id, email, first_name, last_name, is_chef, profile_photo, account_status FROM users WHERE id = $1',
+      [outcome.user.id]
+    );
     const user = result.rows[0];
-
+    res.set('Cache-Control', 'private, no-store');
     res.json({
       valid: true,
       user: {
@@ -711,16 +650,14 @@ router.get('/verify', async (req, res) => {
         accountStatus: user.account_status
       }
     });
-
   } catch (error) {
-    if (error.name === 'JsonWebTokenError') {
+    if (error.name === 'JsonWebTokenError' || error.name === 'NotBeforeError') {
       return res.status(401).json({ error: 'Invalid token' });
     }
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({ error: 'Token expired' });
     }
-
-    console.error('Token verification error:', error);
+    console.error('Token verification error:', error.message);
     res.status(500).json({ error: 'Failed to verify token' });
   }
 });
@@ -729,28 +666,36 @@ router.get('/verify', async (req, res) => {
 router.post('/refresh', async (req, res) => {
   try {
     // Get refresh token from cookie or Authorization header
-    const refreshToken = req.cookies?.refresh_token || req.headers.authorization?.replace('Bearer ', '');
+    const header = req.headers.authorization;
+    const refreshToken = req.cookies?.refresh_token
+      || (typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : null);
 
     if (!refreshToken) {
       return res.status(401).json({ error: 'No refresh token provided' });
     }
 
     // Verify refresh token
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.JWT_REFRESH_TOKEN_SECRET || 'fallback-refresh-secret'
-    );
+    const decoded = jwt.verify(refreshToken, refreshSigningKey(), JWT_VERIFY_OPTIONS);
+    if (decoded.typ && decoded.typ !== 'refresh') {
+      clearAuthCookies(res);
+      return res.status(401).json({ error: 'Invalid refresh token' });
+    }
+    await ensureRevocationColumn();
 
     // Get current user data from database
     const result = await pool.query(`
       SELECT
         u.id, u.email, u.first_name, u.last_name, u.phone,
-        u.avatar_url, u.status, u.tenant_id, u.role
+        u.profile_photo AS avatar_url, u.account_status AS status, u.tenant_id, u.tokens_valid_after,
+        COALESCE((SELECT lower(replace(r.name, ' ', '_')) FROM roles r JOIN user_roles ur ON ur.role_id = r.id
+                  WHERE ur.user_id = u.id ORDER BY r.name LIMIT 1), 'normal_user') AS role
       FROM users u
-      WHERE u.id = $1 AND u.status = 'active'
+      WHERE u.id = $1 AND u.account_status = 'active'
     `, [decoded.userId]);
 
-    if (result.rows.length === 0) {
+    const revoked = result.rows[0]?.tokens_valid_after &&
+      decoded.iat * 1000 < new Date(result.rows[0].tokens_valid_after).getTime() - 1000;
+    if (!result.rows.length || result.rows[0].tenant_id !== decoded.tenant_id || revoked) {
       clearAuthCookies(res);
       return res.status(401).json({ error: 'User not found or inactive' });
     }
@@ -765,7 +710,7 @@ router.post('/refresh', async (req, res) => {
       tenant_id: user.tenant_id
     };
 
-    const newAccessToken = generateAccessToken(tokenPayload);
+    const newAccessToken = await generateAccessToken(tokenPayload);
     const newRefreshToken = generateRefreshToken(tokenPayload);
 
     // Set new cookies
@@ -783,7 +728,7 @@ router.post('/refresh', async (req, res) => {
         accountStatus: user.status,
         role: user.role
       },
-      accessToken: newAccessToken,
+      accessToken: tokenForBody(newAccessToken),
       expiresIn: 3600
     });
 
@@ -797,7 +742,7 @@ router.post('/refresh', async (req, res) => {
       return res.status(401).json({ error: 'Refresh token expired' });
     }
 
-    console.error('Token refresh error:', error);
+    console.error('Token refresh error:', error.message);
     res.status(500).json({ error: 'Failed to refresh token' });
   }
 });

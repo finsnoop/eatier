@@ -9,7 +9,7 @@ const pool = require('../config/database');
 router.get('/', async (req, res) => {
   try {
     const { limit = 10, category, breaking_only } = req.query;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     let query = `
       SELECT 
@@ -69,7 +69,7 @@ router.get('/', async (req, res) => {
  */
 router.get('/trends', async (req, res) => {
   try {
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     const result = await pool.query(`
       SELECT 
@@ -108,7 +108,7 @@ router.get('/trends', async (req, res) => {
  */
 router.get('/categories', async (req, res) => {
   try {
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     const result = await pool.query(`
       SELECT DISTINCT category, COUNT(*) as count

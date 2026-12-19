@@ -653,7 +653,7 @@ export class RestaurantDetailComponent implements OnInit {
         window.open(`mailto:${website}`, '_self');
       } else {
         const url = website.startsWith('http') ? website : `https://${website}`;
-        window.open(url, '_blank');
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
     }
   }

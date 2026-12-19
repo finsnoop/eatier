@@ -19,8 +19,7 @@ router.get('/business/:businessId', async (req, res) => {
     let query = `
       SELECT
         r.*,
-        u.first_name || ' ' || u.last_name as customer_name,
-        u.email as customer_email
+        u.first_name || ' ' || u.last_name as customer_name
       FROM reviews r
       JOIN users u ON r.user_id = u.id
       WHERE r.business_id = $1 AND r.status = 'published'
@@ -105,13 +104,15 @@ router.get('/business/:businessId', async (req, res) => {
  * POST /api/reviews/business/:businessId/vote
  * Vote on a review as helpful or not helpful (PUBLIC endpoint, but requires user to be logged in)
  */
-router.post('/business/:businessId/vote', async (req, res) => {
+router.post('/business/:businessId/vote', authenticateToken, async (req, res) => {
   try {
     const { businessId } = req.params;
-    const { reviewId, isHelpful, userId } = req.body;
+    const userId = req.user.id;
+    const { reviewId } = req.body;
+    const isHelpful = req.body.isHelpful;
 
-    if (!reviewId || isHelpful === undefined || !userId) {
-      return res.status(400).json({ error: 'Review ID, vote type, and user ID are required' });
+    if (!reviewId || typeof isHelpful !== 'boolean') {
+      return res.status(400).json({ error: 'Review ID and vote type are required' });
     }
 
     // Check if review belongs to this business
@@ -371,7 +372,7 @@ router.post('/', authenticateToken, async (req, res) => {
     console.error('Error creating review:', error);
     console.error('Error details:', error.message);
     console.error('Error stack:', error.stack);
-    res.status(500).json({ error: 'Failed to create review', details: error.message });
+    res.status(500).json({ error: 'Failed to create review' });
   }
 });
 
@@ -379,11 +380,11 @@ router.post('/', authenticateToken, async (req, res) => {
  * PUT /api/reviews/:reviewId
  * Update a review (only by the owner)
  */
-router.put('/:reviewId', async (req, res) => {
+router.put('/:reviewId', authenticateToken, async (req, res) => {
   try {
     const { reviewId } = req.params;
+    const userId = req.user.id;
     const {
-      userId,
       overallRating,
       foodRating,
       serviceRating,
@@ -483,10 +484,10 @@ router.put('/:reviewId', async (req, res) => {
  * DELETE /api/reviews/:reviewId
  * Delete a review (only by the owner)
  */
-router.delete('/:reviewId', async (req, res) => {
+router.delete('/:reviewId', authenticateToken, async (req, res) => {
   try {
     const { reviewId } = req.params;
-    const { userId } = req.query;
+    const userId = req.user.id;
 
     // Verify ownership
     const ownerCheck = await pool.query('SELECT user_id FROM reviews WHERE id = $1', [reviewId]);

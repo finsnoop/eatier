@@ -58,7 +58,7 @@ router.post('/initialize', async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error('Payment initialization error:', error);
-    res.status(500).json({ error: error.message || 'Failed to initialize payment' });
+    res.status(500).json({ error: 'Failed to initialize payment' });
   }
 });
 
@@ -82,7 +82,7 @@ router.get('/verify/:reference', async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error('Payment verification error:', error);
-    res.status(500).json({ error: error.message || 'Failed to verify payment' });
+    res.status(500).json({ error: 'Failed to verify payment' });
   }
 });
 

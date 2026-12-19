@@ -3,7 +3,7 @@ const pool = require('../config/database');
 const router = express.Router();
 
 // Middleware to verify JWT and get user info
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireSpecialist } = require('../middleware/auth');
 const { notifySpecialistBookingConfirmed, notifySpecialistBookingDeclined } = require('../utils/notificationHelper');
 
 /**
@@ -28,7 +28,7 @@ function normaliseCuisines(input) {
  * GET /api/specialist/overview
  * Get overview statistics for the logged-in specialist
  */
-router.get('/overview', authenticateToken, async (req, res) => {
+router.get('/overview', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
 
@@ -89,7 +89,7 @@ router.get('/overview', authenticateToken, async (req, res) => {
  * GET /api/specialist/bookings
  * Get bookings for the logged-in specialist
  */
-router.get('/bookings', authenticateToken, async (req, res) => {
+router.get('/bookings', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const { status, limit = 10 } = req.query;
@@ -126,7 +126,7 @@ router.get('/bookings', authenticateToken, async (req, res) => {
  * PATCH /api/specialist/bookings/:id/status
  * Update booking status (accept, decline, complete, cancel)
  */
-router.patch('/bookings/:id/status', authenticateToken, async (req, res) => {
+router.patch('/bookings/:id/status', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const bookingId = req.params.id;
@@ -259,15 +259,12 @@ router.patch('/bookings/:id/status', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Error updating booking status:', error);
     console.error('Error details:', {
-      message: error.message,
-      stack: error.stack,
       bookingId,
       status,
       userId
     });
     res.status(500).json({
-      error: 'Failed to update booking status',
-      details: error.message
+      error: 'Failed to update booking status'
     });
   }
 });
@@ -276,7 +273,7 @@ router.patch('/bookings/:id/status', authenticateToken, async (req, res) => {
  * GET /api/specialist/reviews
  * Get reviews for the logged-in specialist
  */
-router.get('/reviews', authenticateToken, async (req, res) => {
+router.get('/reviews', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const { limit = 10 } = req.query;
@@ -304,7 +301,7 @@ router.get('/reviews', authenticateToken, async (req, res) => {
  * GET /api/specialist/earnings
  * Get earnings for the logged-in specialist
  */
-router.get('/earnings', authenticateToken, async (req, res) => {
+router.get('/earnings', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const { limit = 10 } = req.query;
@@ -338,7 +335,7 @@ router.get('/earnings', authenticateToken, async (req, res) => {
  * GET /api/specialist/services
  * Get all services for the logged-in specialist
  */
-router.get('/services', authenticateToken, async (req, res) => {
+router.get('/services', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
 
@@ -377,7 +374,7 @@ router.get('/services', authenticateToken, async (req, res) => {
  * POST /api/specialist/services
  * Create a new service for the logged-in specialist
  */
-router.post('/services', authenticateToken, async (req, res) => {
+router.post('/services', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -442,7 +439,6 @@ base_price, price_per_person, min_guests, max_guests, duration_hours,
     console.error('Error stack:', error.stack);
     res.status(500).json({
       error: 'Failed to create service',
-      details: error.message,
       hint: error.hint || null
     });
   }
@@ -452,7 +448,7 @@ base_price, price_per_person, min_guests, max_guests, duration_hours,
  * PUT /api/specialist/services/:id
  * Update a service for the logged-in specialist
  */
-router.put('/services/:id', authenticateToken, async (req, res) => {
+router.put('/services/:id', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const serviceId = req.params.id;
@@ -536,7 +532,7 @@ is_active = COALESCE($9, is_active),
  * DELETE /api/specialist/services/:id
  * Delete a service for the logged-in specialist
  */
-router.delete('/services/:id', authenticateToken, async (req, res) => {
+router.delete('/services/:id', authenticateToken, requireSpecialist, async (req, res) => {
   try {
     const userId = req.user.id;
     const serviceId = req.params.id;
@@ -566,7 +562,7 @@ router.delete('/services/:id', authenticateToken, async (req, res) => {
  * GET /api/specialist/service-types
  * Get available service types for dropdown
  */
-router.get('/service-types', authenticateToken, async (req, res) => {
+router.get('/service-types', authenticateToken, requireSpecialist, async (req, res) => {
   res.json({
     serviceTypes: [
       { value: 'private_chef', label: 'Private Chef' },
@@ -587,7 +583,7 @@ router.get('/service-types', authenticateToken, async (req, res) => {
  * GET /api/specialist/cuisine-types
  * Get available cuisine types for dropdown
  */
-router.get('/cuisine-types', authenticateToken, async (req, res) => {
+router.get('/cuisine-types', authenticateToken, requireSpecialist, async (req, res) => {
   res.json({
     cuisineTypes: [
       { value: 'italian', label: 'Italy' },

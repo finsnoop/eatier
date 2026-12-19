@@ -21,7 +21,7 @@ router.get('/:userId/stats', async (req, res) => {
     const userEmail = req.user.email;
 
     // Verify user can access this data (own data or admin)
-    if (req.user.id !== userId && req.user.role !== 'itiyum-admin') {
+    if (req.user.id !== userId && !(req.user.roles || []).includes('Itiyum Admin')) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -105,7 +105,7 @@ router.get('/:userId/activity', async (req, res) => {
     const userEmail = req.user.email;
 
     // Verify user can access this data
-    if (req.user.id !== userId && req.user.role !== 'itiyum-admin') {
+    if (req.user.id !== userId && !(req.user.roles || []).includes('Itiyum Admin')) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -196,7 +196,7 @@ router.get('/:userId/favorites', async (req, res) => {
     const tenantId = req.user.tenant_id;
 
     // Verify user can access this data
-    if (req.user.id !== userId && req.user.role !== 'itiyum-admin') {
+    if (req.user.id !== userId && !(req.user.roles || []).includes('Itiyum Admin')) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
@@ -342,7 +342,7 @@ router.get('/:userId/recommendations', async (req, res) => {
     const tenantId = req.user.tenant_id;
 
     // Verify user can access this data
-    if (req.user.id !== userId && req.user.role !== 'itiyum-admin') {
+    if (req.user.id !== userId && !(req.user.roles || []).includes('Itiyum Admin')) {
       return res.status(403).json({ error: 'Access denied' });
     }
 

@@ -376,7 +376,7 @@ export class GrowComponent implements OnInit {
   canAdvertise(): boolean {
     const user = this.currentUser();
     if (!user) return false;
-    return user.role === 'business_owner' || user.role === 'specialist';
+    return ['business_owner', 'specialist', 'itiyum_admin'].includes(user.role);
   }
 
   navigateToManageAds(): void {

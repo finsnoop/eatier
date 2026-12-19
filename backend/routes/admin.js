@@ -234,7 +234,7 @@ router.get('/statistics', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching statistics:', error);
-    res.status(500).json({ error: 'Failed to fetch statistics', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch statistics' });
   }
 });
 
@@ -319,19 +319,25 @@ router.get('/users', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching users:', error);
-    res.status(500).json({ error: 'Failed to fetch users', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch users' });
   }
 });
 
 // Create a new user (admin only)
 router.post('/users', requireAdmin, async (req, res) => {
-  console.log('=== CREATE USER REQUEST ===');
-  console.log('User making request:', req.user?.email, 'Role:', req.user?.role);
-  console.log('Request body:', JSON.stringify(req.body, null, 2));
+  // SECURITY: never log the request body here: it contains the new user's password.
 
   const client = await pool.connect();
   try {
-    const { email, password, firstName, lastName, phone, role = 'normal_user', status = 'active' } = req.body;
+    const { password, firstName, lastName, phone, role = 'normal_user' } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const status = ['active', 'inactive', 'suspended'].includes(req.body.status) ? req.body.status : 'active';
+    if (!['normal_user', 'food_enthusiast', 'specialist', 'business_owner', 'itiyum_admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
 
     // Validate required fields
     if (!email || !password || !firstName || !lastName) {
@@ -341,9 +347,9 @@ router.post('/users', requireAdmin, async (req, res) => {
     }
 
     // Validate password length
-    if (password.length < 8) {
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
       return res.status(400).json({
-        error: 'Password must be at least 8 characters'
+        error: 'Password must be 8-128 characters'
       });
     }
 
@@ -351,7 +357,7 @@ router.post('/users', requireAdmin, async (req, res) => {
 
     // Check if user already exists
     const existingUser = await client.query(
-      'SELECT id FROM users WHERE email = $1',
+      'SELECT id FROM users WHERE LOWER(email) = $1',
       [email]
     );
 
@@ -377,7 +383,7 @@ router.post('/users', requireAdmin, async (req, res) => {
 
     // Hash password
     const bcryptjs = require('bcryptjs');
-    const hashedPassword = await bcryptjs.hash(password, 10);
+    const hashedPassword = await bcryptjs.hash(password, 12);
 
     // Create user
     const result = await client.query(`
@@ -419,7 +425,7 @@ router.post('/users', requireAdmin, async (req, res) => {
 
     await client.query('COMMIT');
 
-    console.log(`Admin created user: ${email} with role: ${role}`);
+    console.log(`Admin ${req.user.id} created user ${user.id} with role ${role}`);
 
     res.status(201).json({
       message: 'User created successfully',
@@ -437,7 +443,7 @@ router.post('/users', requireAdmin, async (req, res) => {
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error creating user:', error);
-    res.status(500).json({ error: 'Failed to create user', details: error.message });
+    res.status(500).json({ error: 'Failed to create user' });
   } finally {
     client.release();
   }
@@ -507,7 +513,7 @@ router.get('/users/:id', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching user:', error);
-    res.status(500).json({ error: 'Failed to fetch user', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch user' });
   }
 });
 
@@ -602,7 +608,7 @@ router.get('/businesses', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching businesses:', error);
-    res.status(500).json({ error: 'Failed to fetch businesses', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch businesses' });
   }
 });
 
@@ -661,7 +667,7 @@ router.get('/businesses/:id', requireAdmin, async (req, res) => {
     res.json({ business: result.rows[0] });
   } catch (error) {
     console.error('Error fetching business:', error);
-    res.status(500).json({ error: 'Failed to fetch business', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch business' });
   }
 });
 
@@ -687,7 +693,7 @@ router.patch('/businesses/:id/verify', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error verifying business:', error);
-    res.status(500).json({ error: 'Failed to verify business', details: error.message });
+    res.status(500).json({ error: 'Failed to verify business' });
   }
 });
 
@@ -720,7 +726,7 @@ router.patch('/businesses/:id/suspend', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error suspending business:', error);
-    res.status(500).json({ error: 'Failed to suspend business', details: error.message });
+    res.status(500).json({ error: 'Failed to suspend business' });
   }
 });
 
@@ -746,7 +752,7 @@ router.patch('/businesses/:id/activate', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error activating business:', error);
-    res.status(500).json({ error: 'Failed to activate business', details: error.message });
+    res.status(500).json({ error: 'Failed to activate business' });
   }
 });
 
@@ -773,44 +779,43 @@ router.patch('/businesses/:id/feature', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error featuring business:', error);
-    res.status(500).json({ error: 'Failed to update business feature status', details: error.message });
+    res.status(500).json({ error: 'Failed to update business feature status' });
   }
 });
 
 // Delete a business
 router.delete('/businesses/:id', requireAdmin, async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
+    await client.query('BEGIN');
 
-    // First check if business exists
-    const checkResult = await pool.query('SELECT id, business_name FROM businesses WHERE id = $1', [id]);
-
+    // Lock the row so a concurrent update cannot interleave with the delete
+    const checkResult = await client.query('SELECT id, business_name FROM businesses WHERE id = $1 FOR UPDATE', [id]);
     if (checkResult.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Business not found' });
     }
-
     const businessName = checkResult.rows[0].business_name;
 
-    // Delete related records first (cascade should handle most, but let's be explicit)
-    // Delete bookings associated with this business
-    await pool.query('DELETE FROM bookings WHERE business_id = $1', [id]);
+    // All-or-nothing: a failure part-way used to leave a half-deleted business
+    await client.query('DELETE FROM bookings WHERE business_id = $1', [id]);
+    await client.query('DELETE FROM business_locations WHERE business_id = $1', [id]);
+    await client.query('DELETE FROM business_subscriptions WHERE business_id = $1', [id]);
+    await client.query('DELETE FROM businesses WHERE id = $1', [id]);
+    await client.query('COMMIT');
 
-    // Delete business locations
-    await pool.query('DELETE FROM business_locations WHERE business_id = $1', [id]);
-
-    // Delete business subscriptions
-    await pool.query('DELETE FROM business_subscriptions WHERE business_id = $1', [id]);
-
-    // Delete the business
-    await pool.query('DELETE FROM businesses WHERE id = $1', [id]);
-
+    console.log(`Admin ${req.user.id} deleted business ${id}`);
     res.json({
       message: 'Business deleted successfully',
       deletedBusiness: { id, business_name: businessName }
     });
   } catch (error) {
-    console.error('Error deleting business:', error);
-    res.status(500).json({ error: 'Failed to delete business', details: error.message });
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Error deleting business:', error.message);
+    res.status(500).json({ error: 'Failed to delete business' });
+  } finally {
+    client.release();
   }
 });
 
@@ -881,7 +886,7 @@ router.get('/bookings', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching bookings:', error);
-    res.status(500).json({ error: 'Failed to fetch bookings', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch bookings' });
   }
 });
 
@@ -975,7 +980,7 @@ router.get('/ads', requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching ads:', error);
-    res.status(500).json({ error: 'Failed to fetch ads', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch ads' });
   }
 });
 
@@ -1250,7 +1255,7 @@ router.get('/analytics', requireAdmin, async (req, res) => {
 
   } catch (error) {
     console.error('Error fetching analytics:', error);
-    res.status(500).json({ error: 'Failed to fetch analytics', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch analytics' });
   }
 });
 
@@ -1331,8 +1336,7 @@ router.get('/geographical-distribution', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('Error fetching geographical distribution:', error);
     res.status(500).json({
-      error: 'Failed to fetch geographical distribution',
-      details: error.message
+      error: 'Failed to fetch geographical distribution'
     });
   }
 });
@@ -1343,7 +1347,15 @@ router.get('/geographical-distribution', requireAdmin, async (req, res) => {
 router.get('/analytics/ai-insights', requireAdmin, async (req, res) => {
   try {
     // First, get the regular analytics data
-    const analyticsResponse = await fetch('http://localhost:3001/api/admin/analytics');
+    // Internal call to the admin analytics endpoint, carrying the admin's own credentials
+    // (it previously had none, so it always got 401 and this feature never worked).
+    const analyticsResponse = await fetch(`http://127.0.0.1:${process.env.PORT || 3001}/api/admin/analytics`, {
+      headers: {
+        ...(req.headers.authorization ? { Authorization: req.headers.authorization } : {}),
+        ...(req.headers.cookie ? { Cookie: req.headers.cookie } : {})
+      }
+    });
+    if (!analyticsResponse.ok) throw new Error(`analytics returned ${analyticsResponse.status}`);
     const analyticsData = await analyticsResponse.json();
 
     // Generate AI insights
@@ -1364,8 +1376,7 @@ router.get('/analytics/ai-insights', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('Error generating AI insights:', error);
     res.status(500).json({
-      error: 'Failed to generate AI insights',
-      details: error.message
+      error: 'Failed to generate AI insights'
     });
   }
 });
@@ -1400,6 +1411,9 @@ function convertToCSV(data, columns) {
       } else {
         value = String(value);
       }
+      // SECURITY: neutralise spreadsheet formulas (CSV injection). A user-controlled
+      // name like =HYPERLINK(...) would otherwise execute when an admin opens the file.
+      if (/^[=+\-@\t\r]/.test(value)) value = `'${value}`;
       // Escape quotes and wrap in quotes
       return `"${value.replace(/"/g, '""')}"`;
     }).join(',');
@@ -1487,7 +1501,7 @@ router.get('/reports/stats', async (req, res) => {
 
   } catch (error) {
     console.error('Error fetching report stats:', error);
-    res.status(500).json({ error: 'Failed to fetch report stats', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch report stats' });
   }
 });
 
@@ -1584,7 +1598,7 @@ router.post('/reports/users', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating users report:', error);
-    res.status(500).json({ error: 'Failed to generate users report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate users report' });
   }
 });
 
@@ -1691,7 +1705,7 @@ router.post('/reports/businesses', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating businesses report:', error);
-    res.status(500).json({ error: 'Failed to generate businesses report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate businesses report' });
   }
 });
 
@@ -1801,7 +1815,7 @@ router.post('/reports/bookings', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating bookings report:', error);
-    res.status(500).json({ error: 'Failed to generate bookings report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate bookings report' });
   }
 });
 
@@ -1953,7 +1967,7 @@ router.post('/reports/financial', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating financial report:', error);
-    res.status(500).json({ error: 'Failed to generate financial report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate financial report' });
   }
 });
 
@@ -1964,15 +1978,6 @@ router.post('/reports/analytics', async (req, res) => {
     const tenant = await getTenantContext(req);
     const userId = req.user?.id;
 
-    // Build date conditions
-    const dateCondition = (table, column = 'created_at') => {
-      let conditions = [];
-      if (dateFrom) conditions.push(`${table}.${column} >= '${dateFrom}'`);
-      if (dateTo) conditions.push(`${table}.${column} <= '${dateTo}'::date + INTERVAL '1 day'`);
-      return conditions.length > 0 ? 'AND ' + conditions.join(' AND ') : '';
-    };
-
-    const tenantCondition = (table) => tenant ? `AND ${table}.tenant_id = '${tenant.id}'` : '';
 
     // User metrics by month
     const userMetrics = await pool.query(`
@@ -2090,7 +2095,7 @@ router.post('/reports/analytics', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating analytics report:', error);
-    res.status(500).json({ error: 'Failed to generate analytics report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate analytics report' });
   }
 });
 
@@ -2249,7 +2254,7 @@ router.post('/reports/activity', async (req, res) => {
 
   } catch (error) {
     console.error('Error generating activity report:', error);
-    res.status(500).json({ error: 'Failed to generate activity report', details: error.message });
+    res.status(500).json({ error: 'Failed to generate activity report' });
   }
 });
 

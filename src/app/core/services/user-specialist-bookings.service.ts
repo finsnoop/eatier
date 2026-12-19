@@ -75,10 +75,8 @@ export class UserSpecialistBookingsService {
   private apiUrl = `${environment.apiUrl}/user/specialist-bookings`;
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('auth_token');
     return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
   }
 

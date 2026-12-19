@@ -1,7 +1,8 @@
 const express = require('express');
 const pool = require('../config/database');
 const adTrackingService = require('../services/adTrackingService');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireAdvertiser } = require('../middleware/auth');
+const { validateAdContent } = require('../utils/adContent');
 const router = express.Router();
 
 // =====================================================
@@ -111,7 +112,7 @@ router.get('/placements', async (req, res) => {
 // =====================================================
 
 // Get all campaigns for a user
-router.get('/campaigns/:userId', authenticateToken, async (req, res) => {
+router.get('/campaigns/:userId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     // SECURITY: Always operate on the authenticated user's own campaigns
     const userId = req.user.userId;
@@ -124,7 +125,7 @@ router.get('/campaigns/:userId', authenticateToken, async (req, res) => {
         COUNT(acds.id) as daily_stats_count
       FROM ad_campaigns ac
       LEFT JOIN ad_campaign_daily_stats acds ON ac.id = acds.campaign_id
-      WHERE ac.user_id = $1
+      WHERE ac.user_id = $1 AND ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $1)
     `;
 
     const params = [userId];
@@ -155,14 +156,14 @@ router.get('/campaigns/:userId', authenticateToken, async (req, res) => {
 });
 
 // Get single campaign
-router.get('/campaigns/:userId/:campaignId', authenticateToken, async (req, res) => {
+router.get('/campaigns/:userId/:campaignId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const userId = req.user.userId;
 
     const result = await pool.query(`
       SELECT * FROM ad_campaigns
-      WHERE id = $1 AND user_id = $2
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
     `, [campaignId, userId]);
 
     if (result.rows.length === 0) {
@@ -178,7 +179,7 @@ router.get('/campaigns/:userId/:campaignId', authenticateToken, async (req, res)
 });
 
 // Create new campaign
-router.post('/campaigns', authenticateToken, async (req, res) => {
+router.post('/campaigns', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     // SECURITY: Derive identity from the authenticated user
     const userId = req.user.userId;
@@ -204,16 +205,24 @@ router.post('/campaigns', authenticateToken, async (req, res) => {
       endDate
     } = req.body;
 
+    const contentError = validateAdContent(req.body);
+    if (contentError) return res.status(400).json({ error: contentError });
+    const budget = Number(totalBudget);
+    if (!Number.isFinite(budget) || budget <= 0 || (dailyBudget !== undefined && dailyBudget !== null &&
+        (!Number.isFinite(Number(dailyBudget)) || Number(dailyBudget) <= 0 || Number(dailyBudget) > budget))) {
+      return res.status(400).json({ error: 'Enter a valid total budget, with a daily budget no larger than it.' });
+    }
+
     // Created as a paid-required draft. It can only be activated after payment.
     const result = await pool.query(`
       INSERT INTO ad_campaigns (
-        user_id, title, description, type, status,
+        tenant_id, user_id, title, description, type, status,
         total_budget, daily_budget, remaining_amount, currency,
         target_locations, target_age_min, target_age_max, target_gender, target_interests,
         headline, body_text, call_to_action, media_urls, link_url,
         start_date, end_date, is_active, payment_required
       )
-      VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, false, true)
+      VALUES ((SELECT tenant_id FROM users WHERE id = $1), $1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, false, true)
       RETURNING *
     `, [
       userId, title, description, type,
@@ -232,7 +241,7 @@ router.post('/campaigns', authenticateToken, async (req, res) => {
 });
 
 // Update campaign
-router.put('/campaigns/:campaignId', authenticateToken, async (req, res) => {
+router.put('/campaigns/:campaignId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const updates = req.body;
@@ -242,8 +251,8 @@ router.put('/campaigns/:campaignId', authenticateToken, async (req, res) => {
     const ownerResult = await pool.query(`
       SELECT id, user_id, total_budget, payment_required, payment_completed_at, status
       FROM ad_campaigns
-      WHERE id = $1
-    `, [campaignId]);
+      WHERE id = $1 AND user_id = $2 AND tenant_id = $3
+    `, [campaignId, userId, req.user.tenant_id]);
 
     if (ownerResult.rows.length === 0) {
       return res.status(404).json({ error: 'Campaign not found' });
@@ -293,6 +302,22 @@ router.put('/campaigns/:campaignId', authenticateToken, async (req, res) => {
       isActive: 'is_active'
     };
 
+    const contentError = validateAdContent(updates);
+    if (contentError) return res.status(400).json({ error: contentError });
+
+    // MONEY: once a campaign is paid, its budget is whatever was paid. Changing it
+    // afterwards would buy ad delivery that was never paid for.
+    const alreadyPaid = ownAd.payment_required === false || ownAd.payment_completed_at !== null;
+    if (alreadyPaid && (updates.totalBudget !== undefined || updates.dailyBudget !== undefined || updates.currency !== undefined)) {
+      return res.status(400).json({ error: 'The budget of a paid campaign cannot be changed. Create a new campaign instead.' });
+    }
+    // SECURITY: ad links are shown to every visitor; only http(s) destinations are allowed
+    if (updates.destinationUrl !== undefined && updates.destinationUrl !== null && updates.destinationUrl !== '') {
+      let ok = false;
+      try { ok = ['http:', 'https:'].includes(new URL(String(updates.destinationUrl)).protocol); } catch (_) { ok = false; }
+      if (!ok) return res.status(400).json({ error: 'Destination URL must start with http:// or https://' });
+    }
+
     const fields = [];
     const values = [];
     let paramCount = 1;
@@ -331,14 +356,14 @@ router.put('/campaigns/:campaignId', authenticateToken, async (req, res) => {
 });
 
 // Delete campaign
-router.delete('/campaigns/:campaignId', authenticateToken, async (req, res) => {
+router.delete('/campaigns/:campaignId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const userId = req.user.userId;
 
     const result = await pool.query(`
       DELETE FROM ad_campaigns
-      WHERE id = $1 AND user_id = $2
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
       RETURNING id
     `, [campaignId, userId]);
 
@@ -355,14 +380,14 @@ router.delete('/campaigns/:campaignId', authenticateToken, async (req, res) => {
 });
 
 // Get campaign analytics
-router.get('/campaigns/:campaignId/analytics', authenticateToken, async (req, res) => {
+router.get('/campaigns/:campaignId/analytics', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { campaignId } = req.params;
     const { startDate, endDate } = req.query;
 
     // SECURITY: Only the campaign owner may view its analytics
     const ownerCheck = await pool.query(
-      'SELECT id FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+      'SELECT id FROM ad_campaigns WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)',
       [campaignId, req.user.userId]
     );
     if (ownerCheck.rows.length === 0) {
@@ -412,7 +437,7 @@ router.get('/campaigns/:campaignId/analytics', authenticateToken, async (req, re
 });
 
 // Get payment methods for user
-router.get('/payment-methods/:userId', authenticateToken, async (req, res) => {
+router.get('/payment-methods/:userId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     // SECURITY: Always operate on the authenticated user's own payment methods
     const userId = req.user.userId;
@@ -432,7 +457,7 @@ router.get('/payment-methods/:userId', authenticateToken, async (req, res) => {
 });
 
 // Add payment method
-router.post('/payment-methods', authenticateToken, async (req, res) => {
+router.post('/payment-methods', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     // SECURITY: Derive identity from the authenticated user
     const userId = req.user.userId;

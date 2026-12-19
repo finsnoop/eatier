@@ -18,8 +18,15 @@ async function findOrCreateOAuthUser(profile, provider) {
   try {
     // Extract email from profile (different providers structure it differently)
     let email = null;
+    let emailVerified = false;
     if (profile.emails && profile.emails.length > 0) {
-      email = profile.emails[0].value;
+      email = String(profile.emails[0].value || '').trim().toLowerCase() || null;
+      const flag = profile.emails[0].verified ?? profile.emails[0].email_verified ?? profile._json?.email_verified;
+      // SECURITY: only trust an email the provider has verified. Linking on an
+      // unverified email lets an attacker register that address at a provider and
+      // take over the matching Itiyum account.
+      emailVerified = flag === true || flag === 'true' ||
+        (provider === 'apple' && flag !== false && flag !== 'false');
     }
 
     // Extract name
@@ -47,7 +54,8 @@ async function findOrCreateOAuthUser(profile, provider) {
     );
 
     if (user.rows.length > 0) {
-      // User exists, return it
+      // Suspended/deleted accounts cannot sign in through OAuth either
+      if (user.rows[0].account_status && user.rows[0].account_status !== 'active') return false;
       return user.rows[0];
     }
 
@@ -57,11 +65,15 @@ async function findOrCreateOAuthUser(profile, provider) {
         `SELECT u.*, t.slug as tenant_slug
          FROM users u
          LEFT JOIN tenants t ON u.tenant_id = t.id
-         WHERE u.email = $1`,
+         WHERE LOWER(u.email) = $1`,
         [email]
       );
 
       if (user.rows.length > 0) {
+        // Never link to an existing account on an unverified email, and never
+        // revive a suspended or deleted account. Passport treats `false` as a failed login.
+        if (!emailVerified) return false;
+        if (user.rows[0].account_status && user.rows[0].account_status !== 'active') return false;
         // User exists with this email, link OAuth account
         const updatedUser = await client.query(
           `UPDATE users
@@ -96,7 +108,7 @@ async function findOrCreateOAuthUser(profile, provider) {
         email_verified,
         created_at,
         updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
       RETURNING *`,
       [
         email || `${provider}_${profile.id}@oauth.itiyum.com`, // Fallback email if not provided
@@ -105,7 +117,8 @@ async function findOrCreateOAuthUser(profile, provider) {
         'normal_user', // Default role for OAuth users
         tenantId,
         provider,
-        profile.id
+        profile.id,
+        emailVerified
       ]
     );
 

@@ -1,4 +1,5 @@
 import { RouterLink } from '@angular/router';
+import { MediaUploadService } from '../../../core/services/media-upload.service';
 import { Component, OnDestroy, OnInit, HostListener, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, catchError, finalize, of, takeUntil } from 'rxjs';
@@ -24,6 +25,7 @@ interface MenuType {
 export class MenuManagementComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private businessOwnerService = inject(BusinessOwnerService);
+  private mediaUpload = inject(MediaUploadService);
   private destroy$ = new Subject<void>();
 
   // State management
@@ -313,14 +315,14 @@ export class MenuManagementComponent implements OnInit, OnDestroy {
       }
 
       this.selectedImageFile.set(file);
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const result = e.target?.result as string;
-        this.imagePreviewUrl.set(result);
-        this.menuForm.patchValue({ backgroundImage: result });
-      };
-      reader.readAsDataURL(file);
+      this.imagePreviewUrl.set(URL.createObjectURL(file));
+      // Upload first; the menu item stores the file URL, not base64 text
+      this.mediaUpload.upload(file, 'menus')
+        .then(url => this.menuForm.patchValue({ backgroundImage: url }))
+        .catch(err => {
+          this.errorMessage.set(err?.error?.error || 'Could not upload the image');
+          this.removeSelectedImage();
+        });
     }
   }
 
@@ -554,12 +556,9 @@ export class MenuManagementComponent implements OnInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files[0]) {
       const file = input.files[0];
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const imageUrl = e.target?.result as string;
-        this.menuForm.patchValue({ backgroundImage: imageUrl });
-      };
-      reader.readAsDataURL(file);
+      this.mediaUpload.upload(file, 'menus')
+        .then(url => this.menuForm.patchValue({ backgroundImage: url }))
+        .catch(err => this.errorMessage.set(err?.error?.error || 'Could not upload the image'));
     }
   }
 

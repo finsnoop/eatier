@@ -1,4 +1,5 @@
 import { CreativeComponent } from '../../../shared/components/ads/creative.component';
+import { MediaUploadService } from '../../../core/services/media-upload.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { getAdSpaceByPlacement } from '../../../core/services/ad-spaces';
 import {
@@ -52,6 +53,7 @@ export class AdCreationComponent implements OnInit {
   private fb = inject(FormBuilder);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private mediaUpload = inject(MediaUploadService);
 
   // Make Math available in template
   Math = Math;
@@ -805,9 +807,9 @@ export class AdCreationComponent implements OnInit {
       case 'business_owner':
         return '/dashboard/business/ads';
       case 'food_enthusiast':
-        return '/dashboard/food-enthusiast/ads';
+        return '/dashboard/food-enthusiast/overview';
       case 'normal_user':
-        return '/dashboard/user/ads';
+        return '/dashboard/user/overview';
       case 'itiyum_admin':
         return '/admin/ads';
       default:
@@ -942,21 +944,13 @@ export class AdCreationComponent implements OnInit {
       const newImages: UploadedMedia[] = [];
       for (let i = 0; i < input.files.length; i++) {
         const file = input.files[i];
-        const reader = new FileReader();
-        reader.onload = (e: ProgressEvent<FileReader>) => {
-          const media: UploadedMedia = {
-            id: crypto.randomUUID(),
-            url: e.target?.result as string,
-            name: file.name,
-            type: 'image',
-            file: file
-          };
+        // Upload first; only the stored file URL is sent with the ad (no base64 in JSON)
+        this.mediaUpload.upload(file, 'ads').then(url => {
+          const media: UploadedMedia = { id: crypto.randomUUID(), url, name: file.name, type: 'image', file };
           this.uploadedImages.update(images => [...images, media]);
-          // Update form control
           const currentImages = this.contentForm.get('images')?.value || [];
           this.contentForm.patchValue({ images: [...currentImages, { url: media.url, id: media.id }] });
-        };
-        reader.readAsDataURL(file);
+        }).catch(err => alert(err?.error?.error || `Could not upload ${file.name}`));
       }
     }
   }
@@ -966,21 +960,12 @@ export class AdCreationComponent implements OnInit {
     if (input.files && input.files.length > 0) {
       for (let i = 0; i < input.files.length; i++) {
         const file = input.files[i];
-        const reader = new FileReader();
-        reader.onload = (e: ProgressEvent<FileReader>) => {
-          const media: UploadedMedia = {
-            id: crypto.randomUUID(),
-            url: e.target?.result as string,
-            name: file.name,
-            type: 'video',
-            file: file
-          };
+        this.mediaUpload.upload(file, 'ads').then(url => {
+          const media: UploadedMedia = { id: crypto.randomUUID(), url, name: file.name, type: 'video', file };
           this.uploadedVideos.update(videos => [...videos, media]);
-          // Update form control
           const currentVideos = this.contentForm.get('videos')?.value || [];
           this.contentForm.patchValue({ videos: [...currentVideos, { url: media.url, id: media.id }] });
-        };
-        reader.readAsDataURL(file);
+        }).catch(err => alert(err?.error?.error || `Could not upload ${file.name}`));
       }
     }
   }

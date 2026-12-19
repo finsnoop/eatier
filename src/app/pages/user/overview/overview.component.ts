@@ -315,10 +315,8 @@ export class UserOverviewComponent implements OnInit, OnDestroy {
 
   // Helper methods
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('auth_token');
     return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
   }
 

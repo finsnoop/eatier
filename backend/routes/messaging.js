@@ -6,6 +6,9 @@ const { emitNewMessage, emitReaction } = require('../websocket/socketHandler');
 
 // Apply authentication to all routes
 router.use(authenticateToken);
+const { requireConversation, sameWorkspace } = require('../middleware/conversation');
+router.use('/conversations/:conversationId', requireConversation);
+router.use('/messages/:messageId', requireConversation);
 
 // ============================================
 // ERLANG-STYLE ACTOR MODEL MESSAGING
@@ -21,13 +24,6 @@ router.post('/request', async (req, res) => {
   const requesterId = req.user.userId;
   const tenantId = req.user.tenant_id;
 
-  // LOG EVERYTHING for debugging
-  console.log('🔍 Chat request received:');
-  console.log('  Request body:', JSON.stringify(req.body));
-  console.log('  recipientId:', recipientId, 'Type:', typeof recipientId);
-  console.log('  requesterId:', requesterId);
-  console.log('  tenantId:', tenantId);
-
   try {
     // Validate recipientId
     if (!recipientId) {
@@ -42,8 +38,8 @@ router.post('/request', async (req, res) => {
 
     // Verify recipient exists
     const recipientCheck = await pool.query(
-      'SELECT id FROM users WHERE id = $1',
-      [recipientId]
+      "SELECT id FROM users WHERE id = $1 AND tenant_id = $2 AND account_status = 'active'",
+      [recipientId, tenantId]
     );
 
     if (recipientCheck.rows.length === 0) {
@@ -57,10 +53,10 @@ router.post('/request', async (req, res) => {
       INNER JOIN chat_participants cp1 ON c.id = cp1.conversation_id
       INNER JOIN chat_participants cp2 ON c.id = cp2.conversation_id
       WHERE cp1.user_id = $1
-        AND cp2.user_id = $2
+        AND cp2.user_id = $2 AND c.tenant_id = $3 AND ${sameWorkspace}
         AND c.conversation_type = 'direct'
       LIMIT 1
-    `, [requesterId, recipientId]);
+    `, [requesterId, recipientId, tenantId]);
 
     if (existingConversation.rows.length > 0) {
       // Conversation already exists - return it instead of error
@@ -97,7 +93,6 @@ router.post('/request', async (req, res) => {
     );
 
     if (followCheck.rows.length === 0) {
-      console.log('📌 Auto-following user:', recipientId);
       await pool.query(
         'INSERT INTO user_follows (follower_id, following_id, tenant_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
         [requesterId, recipientId, tenantId]
@@ -119,8 +114,6 @@ router.post('/request', async (req, res) => {
 
   } catch (error) {
     console.error('Error creating chat request:', error);
-    console.error('Request body:', req.body);
-    console.error('User info:', { userId: req.user.userId, tenantId: req.user.tenant_id });
     res.status(500).json({ error: 'Failed to send chat request' });
   }
 });
@@ -134,10 +127,11 @@ router.patch('/request/:requestId', async (req, res) => {
   const userId = req.user.userId;
 
   try {
-    // Verify user is the recipient
+    if (!['accepted', 'declined'].includes(status)) return res.status(400).json({ error: 'Invalid response' });
     const request = await pool.query(
-      'SELECT * FROM chat_requests WHERE id = $1 AND recipient_id = $2',
-      [requestId, userId]
+      `SELECT cr.* FROM chat_requests cr JOIN users u ON cr.requester_id = u.id
+       WHERE cr.id = $1 AND cr.recipient_id = $2 AND cr.tenant_id = $3 AND u.tenant_id = cr.tenant_id`,
+      [requestId, userId, req.user.tenant_id]
     );
 
     if (request.rows.length === 0) {
@@ -200,19 +194,17 @@ router.get('/requests', async (req, res) => {
     const column = type === 'received' ? 'recipient_id' : 'requester_id';
     const otherColumn = type === 'received' ? 'requester_id' : 'recipient_id';
 
-    // PUBLIC: Allow chat requests from anyone (cross-tenant allowed for social networking)
     const result = await pool.query(`
       SELECT
         cr.*,
         u.first_name,
         u.last_name,
-        u.email,
-        COALESCE(u.avatar_url, u.profile_photo) as profile_image_url
+        u.profile_photo as profile_image_url
       FROM chat_requests cr
       JOIN users u ON cr.${otherColumn} = u.id
-      WHERE cr.${column} = $1 AND cr.status = 'pending'
+      WHERE cr.${column} = $1 AND cr.status = 'pending' AND cr.tenant_id = $2 AND u.tenant_id = cr.tenant_id
       ORDER BY cr.created_at DESC
-    `, [userId]);
+    `, [userId, req.user.tenant_id]);
 
     res.json({ requests: result.rows });
 
@@ -232,7 +224,6 @@ router.get('/conversations', async (req, res) => {
   const offset = parseInt(req.query.offset) || 0;
 
   try {
-    // PUBLIC: Show all conversations (cross-tenant allowed for social networking)
     const result = await pool.query(`
       SELECT
         c.*,
@@ -245,8 +236,7 @@ router.get('/conversations', async (req, res) => {
             'user_id', u.id,
             'first_name', u.first_name,
             'last_name', u.last_name,
-            'email', u.email,
-            'profile_image_url', COALESCE(u.avatar_url, u.profile_photo)
+            'profile_image_url', u.profile_photo
           ))
           FROM chat_participants cp2
           JOIN users u ON cp2.user_id = u.id
@@ -266,10 +256,10 @@ router.get('/conversations', async (req, res) => {
         ) as last_message
       FROM chat_conversations c
       JOIN chat_participants cp ON c.id = cp.conversation_id
-      WHERE cp.user_id = $1 AND c.is_active = true
+      WHERE cp.user_id = $1 AND c.is_active = true AND c.tenant_id = $4 AND ${sameWorkspace}
       ORDER BY c.last_message_at DESC
       LIMIT $2 OFFSET $3
-    `, [userId, limit, offset]);
+    `, [userId, limit, offset, req.user.tenant_id]);
 
     res.json({ conversations: result.rows });
 
@@ -401,7 +391,7 @@ router.get('/conversations/:conversationId/messages', async (req, res) => {
         cm.*,
         u.first_name as sender_first_name,
         u.last_name as sender_last_name,
-        COALESCE(u.avatar_url, u.profile_photo) as sender_avatar,
+        u.profile_photo as sender_avatar,
         (
           SELECT json_agg(json_build_object(
             'user_id', cmr.user_id,
@@ -546,7 +536,7 @@ router.post('/messages/:messageId/react', async (req, res) => {
 
     // Emit WebSocket event
     if (result.rows[0]) {
-      emitReaction(null, messageId, result.rows[0]);
+      emitReaction(req.threadId, messageId, result.rows[0]);
     }
 
     res.json({

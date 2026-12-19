@@ -1,4 +1,5 @@
 import { avatarInitials } from '../../../shared/avatar-initials';
+import { MediaUploadService } from '../../../core/services/media-upload.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -54,6 +55,7 @@ export class UserSocialComponent implements OnInit {
   private postsService = inject(PostsService);
   private storiesService = inject(StoriesService);
   private messagingService = inject(MessagingService);
+  private mediaUpload = inject(MediaUploadService);
 
   readonly Star = Star;
   readonly Users = Users;
@@ -272,11 +274,10 @@ export class UserSocialComponent implements OnInit {
     const files = event.target.files;
     if (!files) return;
     for (const file of files) {
-      const reader = new FileReader();
-      reader.onload = (e: any) => {
-        this.newPostImages.update(imgs => [...imgs, e.target.result]);
-      };
-      reader.readAsDataURL(file);
+      // Upload first; the post stores the file URL, not base64 text
+      this.mediaUpload.upload(file, 'posts')
+        .then(url => this.newPostImages.update(imgs => [...imgs, url]))
+        .catch(err => this.postError.set(err?.error?.error || `Could not upload ${file.name}`));
     }
   }
 

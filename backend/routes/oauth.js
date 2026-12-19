@@ -1,16 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const passport = require('../config/passport');
-const jwt = require('jsonwebtoken');
 
-// Helper function to generate JWT token
-function generateAccessToken(payload) {
-  return jwt.sign(
-    payload,
-    process.env.JWT_SECRET || 'fallback-secret',
-    { expiresIn: process.env.JWT_ACCESS_TOKEN_EXPIRES_IN || '1h' }
-  );
-}
+const { generateAccessToken, COOKIE_BASE } = require('../utils/authTokens');
 
 // Helper function to handle OAuth callback success
 function handleOAuthSuccess(req, res) {
@@ -30,12 +22,7 @@ function handleOAuthSuccess(req, res) {
     });
 
     // Set HTTP-only cookie
-    res.cookie('access_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 1000 // 1 hour
-    });
+    res.cookie('access_token', token, { ...COOKIE_BASE, maxAge: 60 * 60 * 1000 });
 
     // Determine redirect URL based on role
     let redirectPath = '/';

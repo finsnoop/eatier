@@ -151,44 +151,6 @@ async function runMigration(client, migrationFile) {
   await client.query(sql);
 }
 
-async function ensureAdmin(client) {
-  const tenantResult = await client.query("SELECT id FROM tenants WHERE slug = 'itiyum' LIMIT 1");
-  if (tenantResult.rows.length === 0) {
-    log.warning('Itiyum tenant not found');
-    return;
-  }
-
-  const tenantId = tenantResult.rows[0].id;
-  const passwordHash = await bcrypt.hash('REDACTED', 10);
-
-  const adminResult = await client.query(
-    'SELECT id FROM users WHERE email = $1 AND tenant_id = $2',
-    ['admin@itiyum.com', tenantId]
-  );
-
-  if (adminResult.rows.length === 0) {
-    const insertResult = await client.query(
-      `INSERT INTO users (email, password_hash, first_name, last_name, account_status, email_verified, tenant_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      ['admin@itiyum.com', passwordHash, 'Platform', 'Admin', 'active', true, tenantId]
-    );
-
-    const roleResult = await client.query("SELECT id FROM roles WHERE name = 'Itiyum Admin' LIMIT 1");
-    if (roleResult.rows.length > 0) {
-      await client.query(
-        'INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-        [insertResult.rows[0].id, roleResult.rows[0].id]
-      );
-    }
-    log.success('Admin user created');
-  } else {
-    await client.query(
-      'UPDATE users SET password_hash = $1 WHERE email = $2 AND tenant_id = $3',
-      [passwordHash, 'admin@itiyum.com', tenantId]
-    );
-    log.success('Admin password updated');
-  }
-}
 
 async function verifyDatabase(client) {
   log.header('📋 Database Verification');
@@ -235,6 +197,7 @@ ${colors.blue}╚═════════════════════
   console.log(`   User:     ${colors.bold}${dbConfig.user}${colors.reset}`);
 
   const client = await pool.connect();
+  let released = false;
 
   try {
     // Step 1: Test connection
@@ -259,118 +222,32 @@ ${colors.blue}╚═════════════════════
       log.success(`Migration ${options.reset} has been reset and will be re-run`);
     }
 
-    // Step 2: Fresh install (if requested)
+    // Step 2: Fresh install (if requested) - the base schema DROPs and recreates all tables
     if (options.fresh) {
       log.step(2, 'Running fresh install...');
       console.log(`${colors.red}⚠️  WARNING: This will DELETE ALL DATA!${colors.reset}`);
-
-      const schemaPath = path.join(SCRIPT_DIR, 'schema-with-rbac-multitenancy.sql');
-      if (fs.existsSync(schemaPath)) {
-        const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-        await client.query(schemaSql);
-        log.success('Schema created');
+      if (process.env.NODE_ENV === 'production' && process.env.ALLOW_FRESH_INSTALL !== 'true') {
+        throw new Error('Refusing --fresh in production (set ALLOW_FRESH_INSTALL=true to override)');
       }
-
-      const rbacPath = path.join(SCRIPT_DIR, 'seed-rbac.sql');
-      if (fs.existsSync(rbacPath)) {
-        const rbacSql = fs.readFileSync(rbacPath, 'utf8');
-        await client.query(rbacSql);
-        log.success('RBAC seeded');
-      }
+      await client.query(fs.readFileSync(path.join(SCRIPT_DIR, 'schema-with-rbac-multitenancy.sql'), 'utf8'));
+      await client.query(fs.readFileSync(path.join(SCRIPT_DIR, 'seed-rbac.sql'), 'utf8'));
+      log.success('Schema recreated');
     }
 
-    // Step 3: Create migrations tracking table
-    log.step(3, 'Setting up migrations tracking...');
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        id SERIAL PRIMARY KEY,
-        migration_name VARCHAR(255) UNIQUE NOT NULL,
-        executed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-    log.success('Migrations tracking table ready');
-
-    // Step 4: Run migrations
-    log.step(4, 'Running migrations...');
-    const migrationFiles = await getMigrationFiles();
-    let migrationsRun = 0;
-    let migrationsSkipped = 0;
-
-    for (const migrationFile of migrationFiles) {
-      const alreadyRun = await isMigrationRun(client, migrationFile);
-
-      if (!alreadyRun) {
-        console.log(`   ${colors.cyan}▶${colors.reset} Running: ${colors.bold}${migrationFile}${colors.reset}`);
-        try {
-          await client.query('BEGIN');
-          await runMigration(client, migrationFile);
-          await recordMigration(client, migrationFile);
-          await client.query('COMMIT');
-          console.log(`   ${colors.green}✓${colors.reset} Completed: ${migrationFile}`);
-          migrationsRun++;
-        } catch (err) {
-          await client.query('ROLLBACK');
-          console.log(`   ${colors.red}✗${colors.reset} Failed: ${migrationFile} - ${err.message}`);
-        }
-      } else {
-        console.log(`   ${colors.yellow}⊘${colors.reset} Skipped (already run): ${migrationFile}`);
-        migrationsSkipped++;
-      }
-    }
-
-    log.success(`Migrations complete: ${migrationsRun} run, ${migrationsSkipped} skipped`);
-
-    // Step 5: Ensure admin user
-    log.step(5, 'Ensuring admin user exists...');
-    await ensureAdmin(client);
-    console.log(`   ${colors.cyan}Admin credentials:${colors.reset} admin@itiyum.com / REDACTED`);
-
-    // Step 6: Refresh materialized views
-    log.step(6, 'Refreshing materialized views...');
-    try {
-      await client.query('REFRESH MATERIALIZED VIEW IF EXISTS admin_statistics');
-      log.success('Materialized views refreshed');
-    } catch {
-      log.warning('Could not refresh materialized views (may not exist yet)');
-    }
-
-    // Step 7: Final verification
-    log.step(7, 'Final verification...');
-    const allOk = await verifyDatabase(client);
-
-    // Summary
-    console.log(`
-${colors.blue}╔══════════════════════════════════════════════════════════════╗${colors.reset}
-${colors.blue}║${colors.reset}                    ${colors.bold}📊 SETUP COMPLETE${colors.reset}                         ${colors.blue}║${colors.reset}
-${colors.blue}╚══════════════════════════════════════════════════════════════╝${colors.reset}
-`);
-
-    if (allOk) {
-      console.log(`${colors.green}✅ All core tables are present and ready!${colors.reset}`);
-    } else {
-      console.log(`${colors.yellow}⚠️  Some tables are missing. Check the output above.${colors.reset}`);
-    }
-
-    console.log(`
-${colors.cyan}📌 Quick Reference:${colors.reset}
-   Admin Login:    admin@itiyum.com / REDACTED
-   Database:       ${dbConfig.database} @ ${dbConfig.host}:${dbConfig.port}
-   Migrations Run: ${migrationsRun}
-
-${colors.cyan}📌 Useful Commands:${colors.reset}
-   Run single migration:  node scripts/run-single-migration.js <filename>
-   Verify database:       node scripts/setup-database.js --verify
-   Fresh install:         node scripts/setup-database.js --fresh
-
-${colors.green}🚀 Database is ready! You can now start the server.${colors.reset}
-`);
-
+    // Steps 3-5: base schema (if empty), versioned migrations, initial admin.
+    // Delegated to the same bootstrap the container uses, so there is one migration
+    // runner and one schema_migrations format (the two used to conflict).
+    log.step(3, 'Bootstrapping schema, migrations and admin...');
+    client.release();
+    released = true;
+    await require('./bootstrap-database').bootstrap();
+    return;
   } catch (error) {
     log.error(`Setup failed: ${error.message}`);
     console.error(error);
     process.exit(1);
   } finally {
-    client.release();
+    if (!released) client.release();
     await pool.end();
   }
 }

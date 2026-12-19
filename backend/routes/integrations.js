@@ -10,6 +10,7 @@
  */
 
 const express = require('express');
+const { encryptJson, decryptJson, isEncrypted } = require('../utils/secretBox');
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
@@ -53,7 +54,22 @@ router.get('/google/callback', async (req, res) => {
     }
 
     // Decode state to get userId and tenantId
-    const { userId, tenantId } = JSON.parse(Buffer.from(state, 'base64').toString());
+    let userId, tenantId;
+    try {
+      const [body, sig] = String(state).split('.');
+      const crypto = require('crypto');
+      const expected = crypto.createHmac('sha256', process.env.JWT_SECRET || '').update(`gmb:${body}`).digest('base64url');
+      if (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw new Error('bad signature');
+      const parsed = JSON.parse(Buffer.from(body, 'base64url').toString());
+      if (!parsed.exp || parsed.exp < Date.now()) throw new Error('expired');
+      ({ userId, tenantId } = parsed);
+    } catch (_) {
+      return res.status(400).json({ error: 'Invalid or expired authorization state. Please try connecting again.' });
+    }
+    // The signed-in user must be the one who started the connection
+    if (userId !== req.user.id || tenantId !== req.user.tenant_id) {
+      return res.status(403).json({ error: 'This authorization was started by a different account.' });
+    }
 
     // Exchange code for tokens
     const tokens = await googleMyBusinessService.exchangeCodeForToken(code);
@@ -86,12 +102,13 @@ router.get('/google/callback', async (req, res) => {
     `, [
       tenantId,
       businessId,
-      JSON.stringify({
+      // SECURITY: OAuth tokens are encrypted at rest (AES-256-GCM)
+      JSON.stringify(encryptJson({
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token,
         expires_at: new Date(Date.now() + tokens.expires_in * 1000),
         accounts: accounts.map(a => ({ name: a.name, accountName: a.accountName }))
-      })
+      }))
     ]);
 
     // Redirect to frontend with success message
@@ -125,7 +142,7 @@ router.post('/google/sync', requireBusinessOwner, async (req, res) => {
 
     // Get integration connection
     const connectionResult = await pool.query(`
-      SELECT * FROM integration_connections 
+      SELECT id, business_id, tenant_id, integration_type, status, credentials, last_sync_at FROM integration_connections 
       WHERE business_id = $1 AND integration_type = 'google_my_business' AND status = 'active'
     `, [businessId]);
 
@@ -134,7 +151,8 @@ router.post('/google/sync', requireBusinessOwner, async (req, res) => {
     }
 
     const connection = connectionResult.rows[0];
-    const credentials = connection.credentials;
+    const wasEncrypted = isEncrypted(connection.credentials);
+    const credentials = decryptJson(connection.credentials);
 
     // Check if token needs refresh
     let accessToken = credentials.access_token;
@@ -148,7 +166,11 @@ router.post('/google/sync', requireBusinessOwner, async (req, res) => {
 
       await pool.query(`
         UPDATE integration_connections SET credentials = $1 WHERE id = $2
-      `, [JSON.stringify(credentials), connection.id]);
+      `, [JSON.stringify(encryptJson(credentials)), connection.id]);
+    } else if (!wasEncrypted) {
+      // Legacy plaintext row: encrypt it now
+      await pool.query('UPDATE integration_connections SET credentials = $1 WHERE id = $2',
+        [JSON.stringify(encryptJson(credentials)), connection.id]);
     }
 
     // Get first account and location

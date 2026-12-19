@@ -317,7 +317,9 @@
           <a routerLink="/careers" class="footer-link">Careers</a>
           <a routerLink="/contact" class="footer-link">Contact</a>
           <a routerLink="/grow" class="footer-link">Grow</a>
-          <button type="button" class="footer-link advertise-link" (click)="onAdvertiseNow()">Advertise on Itiyum</button>
+          @if (!currentUser() || ['business_owner', 'specialist', 'itiyum_admin'].includes(currentUser()!.role)) {
+            <button type="button" class="footer-link advertise-link" (click)="onAdvertiseNow()">Advertise on Itiyum</button>
+          }
         </div>
 
         <div class="footer-col">

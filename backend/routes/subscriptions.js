@@ -14,7 +14,7 @@ const router = express.Router();
 router.get('/plans', async (req, res) => {
   try {
     const { userType } = req.query;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     let query = `
       SELECT sp.*, t.slug as tenant_slug
@@ -44,7 +44,7 @@ router.get('/plans/:planId', async (req, res) => {
   try {
     const { planId } = req.params;
     const result = await pool.query(`
-      SELECT * FROM subscription_plans WHERE id = $1
+      SELECT * FROM subscription_plans WHERE id = $1 AND is_active AND tenant_id = (SELECT id FROM tenants WHERE slug = 'itiyum')
     `, [planId]);
 
     if (result.rows.length === 0) {
@@ -87,7 +87,7 @@ router.get('/user/:userId', authenticateToken, async (req, res) => {
 router.post('/subscribe', authenticateToken, async (req, res) => {
   try {
     const { planId, billingCycle, email: bodyEmail, callbackUrl } = req.body;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     // SECURITY: Derive identity from the authenticated user, never from the request body
     const userId = req.user.userId;

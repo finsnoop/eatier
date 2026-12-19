@@ -186,7 +186,7 @@ if [ "$USE_DOCKER" = true ]; then
     echo ""
     echo "🔐 Admin Login:"
     echo "  • Email:    admin@itiyum.com"
-    echo "  • Password: REDACTED"
+    echo "  • Password: set via ADMIN_INITIAL_PASSWORD (no default)"
     echo ""
     echo "=========================================="
     echo ""
@@ -245,7 +245,7 @@ if psql -U michaelkateregga -d itiyum_platform -c "SELECT 1;" > /dev/null 2>&1; 
 
         if [ $? -eq 0 ]; then
             print_success "Database initialized successfully"
-            print_success "Admin user created: admin@itiyum.com / REDACTED"
+            print_success "Admin user created: admin@itiyum.com (password from ADMIN_INITIAL_PASSWORD)"
         else
             print_error "Database initialization failed"
             print_error "Please check the error messages above"
@@ -271,7 +271,7 @@ else
 
         if [ $? -eq 0 ]; then
             print_success "Database initialized successfully"
-            print_success "Admin user created: admin@itiyum.com / REDACTED"
+            print_success "Admin user created: admin@itiyum.com (password from ADMIN_INITIAL_PASSWORD)"
         else
             print_error "Database initialization failed"
             cd ..
@@ -451,7 +451,7 @@ echo "  • Or use:        ./stop_entire_product.sh"
 echo ""
 echo "🔐 Admin Login:"
 echo "  • Email:    admin@itiyum.com"
-echo "  • Password: REDACTED"
+echo "  • Password: set via ADMIN_INITIAL_PASSWORD (no default)"
 echo ""
 echo "=========================================="
 echo ""

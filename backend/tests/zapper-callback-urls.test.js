@@ -10,7 +10,10 @@ const http = require('http');
 
 const BASE_URL = process.env.API_URL || 'http://localhost:3001';
 
+let sessionCookie = null;
+
 function request(method, path, body = null, headers = {}) {
+  if (sessionCookie) headers = { Cookie: sessionCookie, ...headers };
   return new Promise((resolve, reject) => {
     const url = new URL(path, BASE_URL);
     const options = {
@@ -22,6 +25,8 @@ function request(method, path, body = null, headers = {}) {
     };
 
     const req = http.request(options, (res) => {
+      const access = [].concat(res.headers['set-cookie'] || []).find(c => c.startsWith('access_token='));
+      if (access) sessionCookie = access.split(';')[0];
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -52,10 +57,16 @@ async function testCallbackUrls() {
 
   console.log('\n📋 Expected Callback URLs in Session:');
   
+  // /initialize requires a signed-in user
+  if (process.env.ADMIN_PASSWORD) {
+    await request('POST', '/api/auth/login', {
+      email: process.env.ADMIN_EMAIL || 'admin@itiyum.com', password: process.env.ADMIN_PASSWORD
+    });
+  }
   const sessionRes = await request('POST', '/api/payments/zapper/initialize', {
     type: 'subscription',
-    amountZAR: 10.00,
-    planId: 'test-callback-urls'
+    amountZAR: (await paidPlan()).price,
+    planId: (await paidPlan()).code
   });
 
   if (sessionRes.status !== 200) {
@@ -131,3 +142,16 @@ function testUrl(url) {
 
 const https = require('https');
 testCallbackUrls().catch(console.error);
+
+// Server-side pricing: a payment must use a real plan at its real price.
+var cachedPaidPlan = null; // var: hoisted, safe to read before this line runs
+async function paidPlan() {
+  if (!cachedPaidPlan) {
+    const res = await request('GET', '/api/subscriptions/plans');
+    const plans = Array.isArray(res.data) ? res.data : (res.data.plans || []);
+    const paid = plans.filter(p => Number(p.monthly_price) > 0)
+      .sort((a, b) => Number(a.monthly_price) - Number(b.monthly_price))[0];
+    cachedPaidPlan = paid ? { code: paid.plan_code, price: Number(paid.monthly_price) } : { code: 'none', price: 1 };
+  }
+  return cachedPaidPlan;
+}

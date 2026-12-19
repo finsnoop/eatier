@@ -24,7 +24,7 @@ router.get('/', optionalAuth, async (req, res) => {
     const offset = (page - 1) * limit;
     
     // Get tenant from header or default to itiyum
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
     
     let query = `
       SELECT 
@@ -107,7 +107,7 @@ router.get('/', optionalAuth, async (req, res) => {
  */
 router.get('/categories', async (req, res) => {
   try {
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
     
     const result = await pool.query(`
       SELECT bc.id, bc.name, bc.slug, bc.description, bc.icon, bc.sort_order,
@@ -134,7 +134,7 @@ router.get('/categories', async (req, res) => {
 router.get('/:slug', optionalAuth, async (req, res) => {
   try {
     const { slug } = req.params;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
     
     const result = await pool.query(`
       SELECT 
@@ -195,7 +195,7 @@ router.post('/:slug/like', optionalAuth, async (req, res) => {
 
     const { slug } = req.params;
     const userId = req.user.id;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     // Get post
     const postResult = await pool.query(`
@@ -250,7 +250,7 @@ router.get('/related/:slug', async (req, res) => {
   try {
     const { slug } = req.params;
     const { limit = 3 } = req.query;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     // Get current post category and tags
     const currentPost = await pool.query(`

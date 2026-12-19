@@ -87,18 +87,18 @@ export class DatabaseService {
 
   // In a real application, these would come from environment variables
   private readonly API_BASE_URL = '/api/v1';
+  // SECURITY: database credentials must never live in frontend code (it is public).
   private readonly DB_CONFIG: DatabaseConfig = {
-    host: 'localhost',
-    port: 5432,
-    database: 'itiyum_platform',
-    username: 'itiyum_user',
-    password: 'itiyum_secure_password_2024'
+    host: '',
+    port: 0,
+    database: '',
+    username: '',
+    password: ''
   };
 
   private readonly httpOptions = {
     headers: new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + this.getAuthToken()
+      'Content-Type': 'application/json'
     })
   };
 
@@ -111,7 +111,7 @@ export class DatabaseService {
 
   // Get authentication token (would be from auth service in real app)
   private getAuthToken(): string {
-    return localStorage.getItem('auth_token') || 'demo_token';
+    return '';
   }
 
   // Get current user ID (would be from auth service in real app)

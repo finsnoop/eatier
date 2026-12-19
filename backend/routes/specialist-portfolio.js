@@ -7,7 +7,7 @@ const { authenticateToken } = require('../middleware/auth');
  * Middleware to ensure user is a specialist
  */
 const ensureSpecialist = (req, res, next) => {
-  if (req.user.role !== 'specialist') {
+  if (!(req.user.roles || []).includes('Specialist')) {
     return res.status(403).json({ error: 'Access denied. Specialist role required.' });
   }
   next();
@@ -434,10 +434,11 @@ router.put('/settings', authenticateToken, ensureSpecialist, async (req, res) =>
 router.get('/public/:specialistId', async (req, res) => {
   try {
     const { specialistId } = req.params;
-    const tenantId = req.headers['x-tenant-id'];
+    const account = await pool.query("SELECT tenant_id FROM users WHERE id = $1 AND account_status = 'active'", [specialistId]);
+    const tenantId = account.rows[0]?.tenant_id;
 
     if (!tenantId) {
-      return res.status(400).json({ error: 'Tenant ID is required' });
+      return res.status(404).json({ error: 'Portfolio unavailable' });
     }
 
     // Get images

@@ -36,6 +36,10 @@ function request(method, path, body = null, headers = {}) {
     };
 
     const req = http.request(options, (res) => {
+      // The API sets the session as an httpOnly cookie (no token in the body); reuse it.
+      const setCookie = [].concat(res.headers['set-cookie'] || []).join(';');
+      const cookieMatch = setCookie.match(/access_token=([^;]+)/);
+      if (cookieMatch) authToken = decodeURIComponent(cookieMatch[1]);
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -61,8 +65,8 @@ async function login() {
     password: ADMIN_PASSWORD
   });
 
-  if (res.status === 200 && res.data.accessToken) {
-    authToken = res.data.accessToken;
+  if (res.status === 200 && (res.data.accessToken || authToken)) {
+    authToken = res.data.accessToken || authToken;
     console.log('   ✅ Login successful\n');
     return true;
   }
@@ -91,8 +95,8 @@ async function createSession() {
   
   const sessionData = {
     type: 'subscription',
-    amountZAR: 99.00,
-    planId: 'test-plan-e2e',
+    amountZAR: (await paidPlan()).price,
+    planId: (await paidPlan()).code,
     billingCycle: 'monthly'
   };
   
@@ -122,8 +126,8 @@ async function verifyRedirectUrl() {
   
   const res = await request('POST', '/api/payments/zapper/initialize', {
     type: 'subscription',
-    amountZAR: 50.00,
-    planId: 'test-redirect'
+    amountZAR: (await paidPlan()).price,
+    planId: (await paidPlan()).code
   });
   
   const redirectUrl = res.data.redirectUrl;
@@ -314,3 +318,16 @@ async function runE2ETest() {
 }
 
 runE2ETest();
+
+// Server-side pricing: a payment must use a real plan at its real price.
+var cachedPaidPlan = null; // var: hoisted, safe to read before this line runs
+async function paidPlan() {
+  if (!cachedPaidPlan) {
+    const res = await request('GET', '/api/subscriptions/plans');
+    const plans = Array.isArray(res.data) ? res.data : (res.data.plans || []);
+    const paid = plans.filter(p => Number(p.monthly_price) > 0)
+      .sort((a, b) => Number(a.monthly_price) - Number(b.monthly_price))[0];
+    cachedPaidPlan = paid ? { code: paid.plan_code, price: Number(paid.monthly_price) } : { code: 'none', price: 1 };
+  }
+  return cachedPaidPlan;
+}

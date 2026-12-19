@@ -474,10 +474,10 @@ export class HelpCentreComponent implements OnInit, AfterViewInit {
     this.scrollChatToBottom();
 
     const pageContext = { pageName: 'help-centre', pageUrl: '/help' };
-    const token = localStorage.getItem('itiyum_token');
+    // Signed-in state from the cached profile; the session itself is an httpOnly cookie
+    const token = typeof localStorage !== 'undefined' && !!localStorage.getItem('itiyum_user');
     const headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      'Content-Type': 'application/json'
     });
 
     // Build conversation history from previous messages (exclude the current one)

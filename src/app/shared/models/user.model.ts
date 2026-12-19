@@ -279,7 +279,7 @@ export interface LoginCredentials {
 export interface AuthResponse {
   message?: string;
   user: User;
-  accessToken: string;
+  accessToken?: string; // not returned by default: the session is an httpOnly cookie
   refreshToken?: string;
   expiresIn: number;
 }

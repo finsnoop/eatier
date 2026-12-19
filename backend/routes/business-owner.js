@@ -968,6 +968,12 @@ router.post('/change-password', async (req, res) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: 'Current password and new password are required' });
     }
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128 ||
+        !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return res.status(400).json({
+        error: 'New password must be 8-128 characters and include upper and lower case letters and a number'
+      });
+    }
 
     // Get current password hash
     const userResult = await client.query(
@@ -986,11 +992,12 @@ router.post('/change-password', async (req, res) => {
     const isValidPassword = await bcrypt.compare(currentPassword, user.password_hash);
 
     if (!isValidPassword) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+      // 400, not 401: a 401 makes the client think the session expired and sign out.
+      return res.status(400).json({ error: 'Current password is incorrect' });
     }
 
     // Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
 
     // Update password
     await client.query(
@@ -1004,7 +1011,15 @@ router.post('/change-password', async (req, res) => {
       VALUES ($1, $2, 'password_changed', $3, $4)
     `, [userId, tenantId, JSON.stringify({ timestamp: new Date() }), req.ip]);
 
-    res.json({ message: 'Password changed successfully' });
+    // Revoke every other session, then give this one fresh tokens.
+    const { revokeUserTokens } = require('../middleware/auth');
+    const { generateAccessToken, generateRefreshToken, setAuthCookies, tokenForBody } = require('../utils/authTokens');
+    await revokeUserTokens(userId, client);
+    const payload = { userId, email: req.user.email, role: req.user.role, tenant_id: tenantId };
+    const accessToken = generateAccessToken(payload);
+    setAuthCookies(res, accessToken, generateRefreshToken(payload));
+
+    res.json({ message: 'Password changed successfully', accessToken: tokenForBody(accessToken) });
 
   } catch (error) {
     console.error('Error changing password:', error);

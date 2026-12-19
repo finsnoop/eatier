@@ -81,8 +81,8 @@ export class FavoritesService {
    * Initialize favorites - should be called by authenticated components
    */
   initializeFavorites(): void {
-    const token = localStorage.getItem('itiyum_token');
-    if (token) {
+    // Signed-in state comes from the cached profile; the session itself is an httpOnly cookie
+    if (localStorage.getItem('itiyum_user')) {
       this.loadUserFavorites();
       this.loadUserCollections();
     }

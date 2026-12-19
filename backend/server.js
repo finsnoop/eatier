@@ -29,18 +29,55 @@ if (!isProduction && !isDocker) {
   console.log('🐳 Running in Docker mode - using container environment variables');
 }
 
+// SECURITY: refuse to start with a missing, short or well-known JWT secret. A guessable
+// secret lets anyone forge an admin token. Example/placeholder values from the repo's
+// compose files and templates are rejected outright.
+(function assertSecrets() {
+  const secret = process.env.JWT_SECRET || '';
+  const known = /change[-_ ]?in[-_ ]?production|your[-_ ]?super[-_ ]?secret|^secret$|^changeme$|^test$/i;
+  if (secret.length < 32 || known.test(secret)) {
+    const msg = 'JWT_SECRET must be set to a random value of at least 32 characters (e.g. `openssl rand -hex 48`).';
+    if (isProduction || process.env.ENFORCE_SECRETS === 'true') {
+      console.error(`FATAL: ${msg}`);
+      process.exit(1);
+    }
+    console.warn(`⚠️  ${msg} Continuing only because NODE_ENV is not production.`);
+  }
+})();
+
 const app = express();
 const server = require('http').createServer(app);
 const PORT = process.env.PORT || 3001;
 
 // Trust proxy - needed for proper IP detection behind nginx/load balancer
-app.set('trust proxy', process.env.TRUSTED_PROXIES || 'loopback');
+// nginx reaches the API over the Docker bridge (172.17.0.1), not loopback. If that hop
+// is not trusted, every request appears to come from nginx's IP and the per-IP rate
+// limits would throttle all users together. Private/link-local ranges are trusted;
+// a direct connection from a public IP still cannot spoof X-Forwarded-For.
+app.set('trust proxy', process.env.TRUSTED_PROXIES || 'loopback, linklocal, uniquelocal');
+app.disable('x-powered-by');
 
 // Initialize WebSocket (will be started when server starts)
 const { initializeWebSocket } = require('./websocket/socketHandler');
 
-// Security middleware
-app.use(helmet());
+// Security middleware. The API only serves JSON and user media, so the CSP is locked down.
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'none'"],
+      imgSrc: ["'self'", 'data:'],
+      mediaSrc: ["'self'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'none'"]
+    }
+  },
+  // Uploaded images/videos are embedded by the frontend, which may be on another origin.
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true, preload: false } : false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+}));
 
 // CORS configuration for production (Vercel) and development
 const allowedOrigins = new Set([
@@ -59,13 +96,48 @@ app.use(cors({
   credentials: true
 }));
 
-// Rate limiting - More lenient in development
+// Rate limiting
 const limiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 1000, // limit each IP to 1000 requests per minute (very lenient for development)
-  message: 'Too many requests, please try again later.',
+  max: parseInt(process.env.RATE_LIMIT_PER_MINUTE, 10) || 600,
+  message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/health' || req.path === '/api/health' || req.path === '/api/ping'
+});
+
+// Brute-force protection for credential endpoints. Login is limited per IP and,
+// separately, per target email so one account cannot be attacked from many IPs.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.AUTH_RATE_LIMIT, 10) || 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please wait 15 minutes and try again.' }
+});
+const loginPerAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `login:${String(req.body?.email || '').trim().toLowerCase()}`,
+  skip: (req) => !req.body?.email,
+  message: { error: 'Too many sign-in attempts for this account. Please wait 15 minutes or reset your password.' }
+});
+// Public, billable ad tracking: cap event volume per IP (deduplication lives in the service)
+const adTrackingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests' }
+});
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later.' }
 });
 app.use([
   '/api/business-owner', '/api/notifications', '/api/business-ads',
@@ -73,18 +145,96 @@ app.use([
 ], require('./middleware/dashboard-errors'));
 app.use(limiter);
 
-// Body parsing middleware
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true }));
+// Body parsing middleware. Media goes through /api/uploads (multipart), so JSON bodies
+// are small; 1mb (down from 50mb) closes a cheap memory DoS. The admin blog editor may
+// embed images in article HTML, so it keeps a larger limit.
+app.use('/api/admin/blog', express.json({ limit: '12mb' }));
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '1mb' }));
+
+// Reject inline base64 media in JSON: it bypasses the upload endpoint's file-type
+// checks and bloats database rows that are then served to every visitor.
+function findInlineMedia(value, depth = 0) {
+  if (depth > 6 || value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.length > 4096 && /^data:[\w.+-]+\/[\w.+-]+;base64,/.test(value);
+  if (Array.isArray(value)) return value.some(v => findInlineMedia(v, depth + 1));
+  if (typeof value === 'object') return Object.values(value).some(v => findInlineMedia(v, depth + 1));
+  return false;
+}
+app.use((req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH'].includes(req.method) || req.path.startsWith('/api/admin/blog')) return next();
+  if (findInlineMedia(req.body)) {
+    return res.status(400).json({
+      error: 'Images must be uploaded first (POST /api/uploads/:category/single) and sent as a URL.',
+      code: 'INLINE_MEDIA_REJECTED'
+    });
+  }
+  next();
+});
+app.use(express.urlencoded({ extended: true, limit: '100kb', parameterLimit: 200 }));
 
 // Cookie parsing middleware
 app.use(cookieParser());
 
+// SCALABILITY: clamp pagination for every route. Many list endpoints took `limit`
+// straight from the query string, so ?limit=10000000 dumped whole tables in one request.
+// Repeated parameters (?page=1&page=2) arrive as arrays and broke SQL parameter types.
+app.use((req, res, next) => {
+  const q = req.query || {};
+  for (const key of Object.keys(q)) {
+    if (Array.isArray(q[key]) && !key.endsWith('[]')) q[key] = q[key][q[key].length - 1];
+  }
+  for (const key of ['limit', 'pageSize', 'page_size', 'per_page']) {
+    if (q[key] === undefined) continue;
+    const n = parseInt(q[key], 10);
+    q[key] = String(Number.isFinite(n) && n > 0 ? Math.min(n, 1000) : 20);
+  }
+  for (const key of ['page']) {
+    if (q[key] === undefined) continue;
+    const n = parseInt(q[key], 10);
+    q[key] = String(Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 1);
+  }
+  if (q.offset !== undefined) {
+    const n = parseInt(q.offset, 10);
+    q.offset = String(Number.isFinite(n) && n >= 0 ? Math.min(n, 10000000) : 0);
+  }
+  next();
+});
+
+// CSRF protection for cookie-authenticated writes. The session lives in an httpOnly
+// cookie, so a state-changing request must come from one of our own origins. Browsers
+// always send Origin on cross-site POST/PUT/PATCH/DELETE; requests authenticated by an
+// explicit Bearer token (API clients) and signed provider webhooks are not affected.
+const CSRF_EXEMPT = [/^\/api\/payments\/zapper\/webhook/, /^\/api\/auth\/[a-z]+\/callback/];
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (!req.cookies?.access_token && !req.cookies?.refresh_token) return next();
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && /^Bearer [\w-]+\.[\w-]+\.[\w-]*$/.test(auth)) return next();
+  if (CSRF_EXEMPT.some(rx => rx.test(req.path))) return next();
+
+  const source = req.headers.origin || (() => {
+    try { return req.headers.referer ? new URL(req.headers.referer).origin : null; } catch (_) { return 'invalid'; }
+  })();
+  if (!source) return next(); // same-origin navigation from old browsers / non-browser clients
+  const sameHost = (() => { try { return new URL(source).host === req.headers.host; } catch (_) { return false; } })();
+  if (sameHost || allowedOrigins.has(source)) return next();
+  return res.status(403).json({ error: 'Request blocked: cross-site request', code: 'CSRF_REJECTED' });
+});
+
+// Credential endpoints (body must be parsed first so the per-account key can read the email)
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'], authLimiter);
+app.use('/api/auth/login', loginPerAccountLimiter);
+app.use('/api/auth/refresh', refreshLimiter);
+app.use(['/api/business-ads/track', '/api/ads-public/impressions', '/api/ads-public/clicks', '/api/ads/click',
+  '/api/insights/track', '/api/industry-news'], (req, res, next) => (req.method === 'POST' ? adTrackingLimiter(req, res, next) : next()));
+
 // Currency detection middleware (must be after body parser)
 app.use(detectCurrency);
 
-// Logging middleware
-app.use(morgan('combined'));
+// Logging middleware. Query strings are dropped from the log line: they can carry
+// emails, OAuth codes and other personal data.
+morgan.token('path-only', (req) => (req.originalUrl || req.url).split('?')[0]);
+app.use(morgan(':remote-addr - :method :path-only :status :res[content-length] - :response-time ms ":user-agent"'));
 
 // Simple ping endpoint (no database required) - useful for debugging
 app.get('/api/ping', (req, res) => {
@@ -235,6 +385,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/auth', oauthRoutes); // OAuth routes (Google, Facebook, GitHub, LinkedIn)
 app.use('/api/users', userDataRoutes); // User stats, activity, favorites
 app.use('/api/users', userRoutes); // User profile management
+app.use('/api/discovery', require('./routes/discovery'));
 app.use('/api/businesses', businessRoutes);
 app.use('/api/menus', menuRoutes);
 app.use('/api/reviews', reviewsRoutes);
@@ -260,9 +411,20 @@ app.use('/api/specialist/portfolio', specialistPortfolioRoutes); // Specialist p
 app.use('/api/public/specialists', publicSpecialistRoutes); // Public specialist discovery
 app.use('/api/catalog', catalogRoutes); // Reference catalogs (cuisines, business types, price bands, countries)
 app.use('/api/uploads', uploadRoutes); // File upload endpoints
-// Static file serving for uploads - must come AFTER upload routes
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use('/api/uploads', express.static(path.join(__dirname, 'uploads')));
+// Static file serving for uploads - must come AFTER upload routes.
+// Hardened: no directory index, no dotfiles, never sniffed or executed as a document.
+const uploadStaticOptions = {
+  index: false,
+  dotfiles: 'deny',
+  redirect: false,
+  setHeaders(res) {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; sandbox");
+    res.set('Cache-Control', 'public, max-age=86400');
+  }
+};
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), uploadStaticOptions));
+app.use('/api/uploads', express.static(path.join(__dirname, 'uploads'), uploadStaticOptions));
 app.use('/api/favorites', favoritesRoutes); // User favorites endpoints
 app.use('/api/user-preferences', userPreferencesRoutes); // User preferences for personalization
 app.use('/api/orders', ordersRoutes); // Order history and management
@@ -315,21 +477,32 @@ app.use('*', (req, res) => {
   });
 });
 
-// Global error handler
+// Global error handler. Details are logged server-side only: the current docker-compose
+// deployment runs with NODE_ENV=development, so this must not depend on NODE_ENV.
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  console.error('Request failed', req.method, err.status || 500);
+  const status = err.status || err.statusCode || 500;
+  console.error('Request failed', req.method, (req.originalUrl || '').split('?')[0], status, err.message);
 
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid JSON in request body' });
   }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body too large' });
+  }
+  // Postgres: invalid input syntax (e.g. a malformed UUID in the URL) is a client error
+  if (err.code === '22P02') {
+    return res.status(400).json({ error: 'Invalid identifier' });
+  }
 
-  res.status(err.status || 500).json({
-    error: process.env.NODE_ENV === 'production'
-      ? 'Internal server error'
-      : err.message,
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
+  res.status(status).json({
+    error: status < 500 && err.expose ? err.message : 'Internal server error'
   });
+});
+
+// Never let an unhandled rejection take the process down silently.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason && reason.message ? reason.message : reason);
 });
 
 // Start server only if not in serverless environment (Vercel)

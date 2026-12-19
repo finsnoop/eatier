@@ -1,3 +1,4 @@
+import { io } from 'socket.io-client';
 import { Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 
@@ -13,79 +14,28 @@ export class WebSocketService {
   private socket: any = null;
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
-  private socketIoAvailable = false;
+  private room?: string;
 
   connected = signal<boolean>(false);
   typingUsers = signal<Map<string, TypingUser[]>>(new Map());
 
-  constructor() {
-    // Check if socket.io-client is available
-    this.checkSocketIoAvailability();
+  connect(): void {
+    // Authenticated by the httpOnly access_token cookie sent with the handshake
+    if (this.socket || !localStorage.getItem('itiyum_user')) return;
+    const origin = new URL(environment.apiUrl, location.origin).origin;
+    this.socket = io(origin, {
+      path: '/api/socket.io/',
+      withCredentials: true,
+      reconnectionAttempts: this.maxReconnectAttempts
+    });
+    this.setupEventListeners();
   }
 
-  /**
-   * Check if socket.io-client is available
-   */
-  private async checkSocketIoAvailability(): Promise<void> {
-    try {
-      // Try to dynamically import socket.io-client
-      // This will fail gracefully if the package is not installed
-      await (new Function('return import("socket.io-client")')());
-      this.socketIoAvailable = true;
-    } catch (error) {
-      console.warn('socket.io-client not available, WebSocket features will be disabled');
-      this.socketIoAvailable = false;
-    }
-  }
-
-  /**
-   * Connect to WebSocket server
-   */
-  async connect(): Promise<void> {
-    if (!this.socketIoAvailable) {
-      console.warn('WebSocket connection skipped - socket.io-client not available');
-      return;
-    }
-
-    const token = localStorage.getItem('token');
-
-    if (!token) {
-      console.error('No auth token available for WebSocket connection');
-      return;
-    }
-
-    if (this.socket?.connected) {
-      console.log('WebSocket already connected');
-      return;
-    }
-
-    try {
-      // Dynamic import without eval - using Function constructor to bypass build-time module check
-      const socketIo = await (new Function('return import("socket.io-client")')());
-      const io = socketIo.io;
-      const socketUrl = environment.apiUrl.replace('/api', '');
-
-      this.socket = io(socketUrl, {
-        auth: { token },
-        transports: ['websocket', 'polling'],
-        reconnection: true,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        reconnectionAttempts: this.maxReconnectAttempts
-      });
-
-      this.setupEventListeners();
-    } catch (error) {
-      console.error('Failed to load socket.io-client:', error);
-      this.connected.set(false);
-    }
-  }
-
-  /**
-   * Disconnect from WebSocket server
-   */
   disconnect(): void {
     if (this.socket) {
+      this.room = undefined;
+      this.socket.removeAllListeners();
+      this.typingUsers.set(new Map());
       this.socket.disconnect();
       this.socket = null;
       this.connected.set(false);
@@ -101,6 +51,7 @@ export class WebSocketService {
     this.socket.on('connect', () => {
       console.log('✅ WebSocket connected');
       this.connected.set(true);
+      if (this.room) this.socket.emit('join:conversation', this.room);
       this.reconnectAttempts = 0;
     });
 
@@ -133,13 +84,15 @@ export class WebSocketService {
    * Join a conversation room
    */
   joinConversation(conversationId: string): void {
-    this.socket?.emit('join:conversation', conversationId);
+    this.room = conversationId;
+    if (this.socket?.connected) this.socket.emit('join:conversation', conversationId);
   }
 
   /**
    * Leave a conversation room
    */
   leaveConversation(conversationId: string): void {
+    if (this.room === conversationId) this.room = undefined;
     this.socket?.emit('leave:conversation', conversationId);
   }
 

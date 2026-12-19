@@ -1,3 +1,4 @@
+import { RegionalSearchComponent } from './regional-search.component';
 import { DiscoverySearch } from '../../../shared/discovery-search';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { PublicBusiness, PublicBusinessHour, PublicBusinessService } from '../../../core/services/public-business.service';
@@ -40,7 +41,7 @@ interface Restaurant {
     CommonModule,
     RouterModule,
     FormsModule,
-    BannerAdComponent
+    BannerAdComponent, RegionalSearchComponent
   ],
   templateUrl: './restaurant-list.component.html',
   styleUrls: ['./restaurant-list.component.scss']

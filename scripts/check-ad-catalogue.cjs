@@ -42,8 +42,8 @@ async function setup(){
     CREATE TABLE ad_space_tiers(id uuid primary key default gen_random_uuid(), name text, display_name text, description text, currency text default 'ZAR', is_active boolean default true, sort_order int, base_price_daily numeric, base_price_weekly numeric, base_price_monthly numeric, cost_per_click numeric, cost_per_impression numeric, priority_weight int, rotation_speed_seconds int, supports_video boolean, supports_animation boolean, features jsonb, max_ads_per_rotation int, max_width int, max_height int);
     CREATE TABLE ad_placements(id uuid primary key default gen_random_uuid(), name text unique, display_name text, tier_id uuid, description text, position text, page_location text, width int, height int, aspect_ratio text, max_concurrent_ads int, rotation_interval_ms int, sort_order int, is_active boolean, custom_price_daily numeric, custom_price_weekly numeric, custom_price_monthly numeric);
     CREATE TABLE users(id uuid, email text, tenant_id uuid, first_name text,last_name text);
-    CREATE TABLE businesses(id uuid, owner_id uuid, business_name text, logo_url text, phone text, website text);
-    CREATE TABLE ad_campaigns(id uuid default gen_random_uuid(), tenant_id uuid,user_id uuid,business_id uuid,tier_id uuid,placement_id uuid,title text, description text, headline text,body_text text,call_to_action text,cta_type text,cta_url text,cta_phone text,media_urls text[],video_urls text[],target_regions text[],target_locations text[],target_cities text[],currency text,total_budget numeric,daily_budget numeric,remaining_amount numeric,cpc numeric,cpm numeric,start_date timestamptz,end_date timestamptz,priority_score int,payment_required boolean,status text,is_active boolean,created_at timestamptz default now(),updated_at timestamptz,impressions int,clicks int);
+    CREATE TABLE businesses(id uuid, owner_id uuid, tenant_id uuid, business_name text, logo_url text, phone text, website text);
+    CREATE TABLE ad_campaigns(id uuid default gen_random_uuid(), tenant_id uuid,user_id uuid,business_id uuid,tier_id uuid,placement_id uuid,title text, description text, headline text,body_text text,call_to_action text,cta_type text,cta_url text,cta_phone text,media_urls text[],video_urls text[],target_regions text[],target_locations text[],target_cities text[],currency text,total_budget numeric,daily_budget numeric,remaining_amount numeric,cpc numeric,cpm numeric,start_date timestamptz,end_date timestamptz,priority_score int,payment_required boolean,status text,is_active boolean,created_at timestamptz default now(),updated_at timestamptz,impressions int,clicks int,conversions int);
     CREATE TABLE payment_transactions(tenant_id uuid,user_id uuid,reference text,email text,amount numeric,currency text,status text,ad_campaign_id uuid,metadata jsonb);
     INSERT INTO ad_space_tiers(name,display_name,base_price_daily,base_price_weekly,base_price_monthly,sort_order,priority_weight,rotation_speed_seconds) VALUES
       ('basic','Basic',5,30,100,1,25,15),('standard','Standard',15,90,300,2,50,10),('premium','Premium',35,210,700,3,75,7),('featured','Featured',75,450,1500,4,100,5);
@@ -84,6 +84,12 @@ async function check(){
     }
   }
   assert.equal(charges.length,44);
+  const foreignBusiness = randomUUID();
+  await db.query('INSERT INTO ad_campaigns(user_id,tenant_id,business_id,total_budget) VALUES(gen_random_uuid(),gen_random_uuid(),$1,900),($2,gen_random_uuid(),$1,600)', [foreignBusiness,user.id]);
+  const denied = await invoke('get business-ads/stats',{query:{businessId:foreignBusiness}});
+  assert.equal(Number(denied.total_ads),0);
+  assert.equal(Number((await invoke('get business-ads/stats')).total_ads),44);
+  await db.query('DELETE FROM ad_campaigns WHERE business_id = $1',[foreignBusiness]);
   const wrong={tierId:tiers.tiers[1].id,placementId:inventory.placements[0].id,title:'Mismatch',totalBudget:500,dailyBudget:100};
   await invoke('post business-ads/my-ads',{body:wrong},400);
   const ad=(await db.query('SELECT id FROM ad_campaigns LIMIT 1')).rows[0];
@@ -110,7 +116,7 @@ async function browserCheck({tiers,inventory}) {
     const root=path.resolve('dist/itiyum/browser');
     await p.addInitScript(user=>{
       if(location.pathname.startsWith('/dashboard/')){
-        localStorage.setItem('itiyum_user',JSON.stringify(user));
+        localStorage.setItem('itiyum_user',JSON.stringify(location.pathname.includes('/user/') ? {...user,role:'normal_user'} : user));
         localStorage.setItem('itiyum_token','local-preview-only');
       }
     },user);
@@ -159,6 +165,43 @@ async function browserCheck({tiers,inventory}) {
     assert.equal((await response).status(),201);
     assert.equal(charges.at(-1),45);
     console.log('Grow and campaign wizard passed');
+    await p.route('**/api/discovery/places?*', r => r.fulfill({json:{places:[
+      {name:'Sample Estate',address:'Stellenbosch',url:'https://maps.google.com/',sources:[]}
+    ]}}));
+    p.on('pageerror',e=>console.error(e.message.slice(0,120)));
+    await p.goto('http://localhost/restaurants');
+    await p.locator('app-regional-search summary').click();
+    await p.selectOption('[name=category]','wine');
+    await p.locator('app-regional-search [name=region]').pressSequentially('Stellenbosch');
+    await p.getByRole('button',{name:'Search region'}).click();
+    await p.getByText('Sample Estate').waitFor();
+    await p.addInitScript(u => localStorage.setItem('itiyum_user', JSON.stringify(u)), {...user,role:'normal_user'});
+    const thread={id:'one',participants:[{user_id:'peer',first_name:'Alex',last_name:'West'}],last_message_at:new Date().toISOString()};
+    const messages=[{id:'start',sender_id:'peer',conversation_id:'one',content:'Lunch plans',created_at:thread.last_message_at}];
+    await p.route('**/api/messaging/**',async r=>{
+      const req=r.request(), url=new URL(req.url()).pathname;
+      if(url.endsWith('/messages') && req.method()==='POST'){
+        const body=req.postDataJSON();
+        messages.push({id:'answer',conversation_id:'one',sender_id:user.id,content:body.content,
+          reply_to_message_id:body.replyToMessageId,created_at:thread.last_message_at});
+        return r.fulfill({json:{data:messages.at(-1)}});
+      }
+      return r.fulfill({json:{conversations:[thread],requests:[],messages}});
+    });
+    await p.goto('http://localhost/dashboard/user/messages');
+    await p.locator('.conv-card').first().click();
+    assert.equal(await p.locator('a[href*="/ads"]').count(),0);
+    await p.getByRole('button',{name:'Reply',exact:true}).first().click();
+    await p.fill('textarea.msg-input','See you at noon');
+    await p.press('textarea.msg-input','Enter');
+    await p.locator('.msg.my blockquote').waitFor();
+    assert.equal(messages[1].reply_to_message_id,'start');
+    await p.setViewportSize({width:390,height:844});
+    await p.fill('textarea.msg-input','Later');
+    await p.locator('.chat-back').click();
+    await p.locator('.conv-card').first().click();
+    assert.equal(await p.inputValue('textarea.msg-input'),'Later');
+    console.log('Regional discovery, normal user sidebar, chat reply and mobile draft passed');
   }catch(e){console.error(p.url(),(await p.locator('body').innerText()).slice(-800));throw e}
   finally{await browser.close()}
 }

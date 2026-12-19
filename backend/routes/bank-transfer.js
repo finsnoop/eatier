@@ -71,7 +71,7 @@ router.post('/initialize', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Bank transfer init error:', error);
-    res.status(500).json({ error: error.message || 'Failed to create bank transfer instruction' });
+    res.status(500).json({ error: 'Failed to create bank transfer instruction' });
   }
 });
 
@@ -115,7 +115,7 @@ router.post('/confirm', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Bank transfer confirm error:', error);
-    res.status(500).json({ error: error.message || 'Failed to confirm bank transfer' });
+    res.status(500).json({ error: 'Failed to confirm bank transfer' });
   }
 });
 

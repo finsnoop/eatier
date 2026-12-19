@@ -1,4 +1,5 @@
 import { carouselClock } from '../../shared/carousel';
+import { MediaUploadService } from '../../core/services/media-upload.service';
 import { CommunityService, FeaturedChef, CommunityPost as ServiceCommunityPost, TrendingTopic } from '../../core/services/community.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -72,6 +73,7 @@ export class CommunityComponent implements OnInit {
   private fb = inject(FormBuilder);
   private communityService = inject(CommunityService);
   private authService = inject(AuthService);
+  private mediaUpload = inject(MediaUploadService);
 
   // Auth state
   currentUser = this.authService.currentUser;
@@ -324,13 +326,10 @@ export class CommunityComponent implements OnInit {
       const files = Array.from(input.files);
       files.forEach(file => {
         if (file.type.startsWith('image/')) {
-          const reader = new FileReader();
-          reader.onload = (e: ProgressEvent<FileReader>) => {
-            if (e.target?.result) {
-              this.selectedImages.update(images => [...images, e.target!.result as string]);
-            }
-          };
-          reader.readAsDataURL(file);
+          // Upload first; the post stores the file URL, not base64 text
+          this.mediaUpload.upload(file, 'posts')
+            .then(url => this.selectedImages.update(images => [...images, url]))
+            .catch(err => alert(err?.error?.error || `Could not upload ${file.name}`));
         }
       });
       input.value = '';

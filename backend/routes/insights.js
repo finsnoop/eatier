@@ -391,15 +391,13 @@ router.post('/track/pageview', async (req, res) => {
   } catch (error) {
     console.error('Error tracking page view:', error);
     console.error('Error details:', {
-      message: error.message,
       code: error.code,
       detail: error.detail,
       constraint: error.constraint,
       table: error.table
     });
     res.status(500).json({
-      error: 'Failed to track page view',
-      details: error.message
+      error: 'Failed to track page view'
     });
   }
 });
@@ -572,18 +570,21 @@ router.post('/track/session-end', async (req, res) => {
   } catch (error) {
     console.error('Error tracking session end:', error);
     console.error('Error details:', {
-      message: error.message,
       code: error.code,
       detail: error.detail
     });
     // Don't fail - return success to prevent client-side errors
-    res.json({ success: true, tracked: false, error: error.message });
+    res.json({ success: true, tracked: false });
   }
 });
 
 // Get user insights (requires authentication)
 router.get('/user/:userId', authenticateToken, async (req, res) => {
   try {
+    const isAdmin = (req.user.roles || []).includes('Itiyum Admin');
+    if (!isAdmin && req.params.userId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
     const { userId } = req.params;
     const { period = 'daily', startDate, endDate } = req.query;
 

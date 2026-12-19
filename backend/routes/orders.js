@@ -4,11 +4,39 @@ const pool = require('../config/database');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const zapperService = require('../services/zapperService');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const { priceItemsFromMenu, PricingError, VAT_RATE, round2, UUID_RE } = require('../utils/orderPricing');
+const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM } = require('../services/distanceCalculator');
+
+const guestOrderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many orders from this network. Please try again later.' }
+});
+
+async function serverDeliveryFee(db, businessId, orderType, deliveryAddress) {
+  if (orderType !== 'delivery') return 0;
+  const fallback = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
+  try {
+    const biz = await db.query('SELECT address FROM businesses WHERE id = $1', [businessId]);
+    if (!biz.rows[0]?.address || !deliveryAddress) return fallback;
+    const info = await calculateDeliveryFee(biz.rows[0].address, formatAddress({
+      street: deliveryAddress.addressLine1 || deliveryAddress.street,
+      city: deliveryAddress.city,
+      state: deliveryAddress.state || deliveryAddress.province,
+      postalCode: deliveryAddress.postalCode,
+      country: deliveryAddress.country || 'South Africa'
+    }));
+    return Number.isFinite(info?.deliveryFee) ? info.deliveryFee : fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
 
 // Generate order number
 function generateOrderNumber() {
   const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const random = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `ORD-${timestamp}-${random}`;
 }
 
@@ -206,25 +234,18 @@ router.post('/', authenticateToken, async (req, res) => {
       promotionCode
     } = req.body;
 
-    if (!businessId || !items || items.length === 0) {
+    if (!businessId || !UUID_RE.test(String(businessId)) || !items || items.length === 0) {
       return res.status(400).json({ error: 'Business ID and items are required' });
     }
-
-    // Calculate order totals
-    let subtotal = 0;
-    const orderItems = [];
-    for (const item of items) {
-      const itemTotal = item.unitPrice * item.quantity;
-      subtotal += itemTotal;
-      orderItems.push({
-        ...item,
-        totalPrice: itemTotal
-      });
+    if (!['delivery', 'pickup', 'dine_in', 'takeaway'].includes(orderType)) {
+      return res.status(400).json({ error: 'Invalid order type' });
     }
 
-    const taxRate = 0.1; // 10% tax
-    const taxAmount = subtotal * taxRate;
-    const deliveryFee = orderType === 'delivery' ? 5.00 : 0;
+    // MONEY: prices come from the menu, never from the request
+    const { lines: orderItems, subtotal } = await priceItemsFromMenu(client, businessId, items);
+
+    const taxAmount = round2(subtotal * VAT_RATE);
+    const deliveryFee = await serverDeliveryFee(client, businessId, orderType, deliveryAddress);
     let discountAmount = 0;
     let promotionId = null;
 
@@ -266,7 +287,8 @@ router.post('/', authenticateToken, async (req, res) => {
       }
     }
 
-    const totalAmount = subtotal + taxAmount + deliveryFee - discountAmount;
+    discountAmount = Math.min(parseFloat(discountAmount) || 0, subtotal + deliveryFee);
+    const totalAmount = round2(subtotal + taxAmount + deliveryFee - discountAmount);
     const orderNumber = generateOrderNumber();
 
     // Create order
@@ -339,7 +361,8 @@ router.post('/', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error creating order:', error);
+    if (error instanceof PricingError) return res.status(error.status).json({ error: error.message });
+    console.error('Error creating order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {
     client.release();
@@ -415,7 +438,7 @@ router.patch('/:id/rate', authenticateToken, async (req, res) => {
 // ============================================================================
 // POST /api/orders/guest - Create order for guest users (no authentication required)
 // ============================================================================
-router.post('/guest', async (req, res) => {
+router.post('/guest', guestOrderLimiter, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -436,11 +459,19 @@ router.post('/guest', async (req, res) => {
     } = req.body;
 
     // Validate required fields
-    if (!businessId || !items || items.length === 0) {
+    if (!businessId || !UUID_RE.test(String(businessId)) || !items || items.length === 0) {
       return res.status(400).json({ error: 'Business ID and items are required' });
     }
+    if (!['delivery', 'pickup', 'dine_in', 'takeaway'].includes(orderType)) {
+      return res.status(400).json({ error: 'Invalid order type' });
+    }
+    if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
+      return res.status(400).json({ error: 'Invalid payment method' });
+    }
 
-    if (!guestInfo || !guestInfo.email || !guestInfo.phone || !guestInfo.name) {
+    if (!guestInfo || typeof guestInfo.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestInfo.email) ||
+        typeof guestInfo.phone !== 'string' || typeof guestInfo.name !== 'string' ||
+        guestInfo.name.length > 200 || guestInfo.phone.length > 40 || guestInfo.email.length > 254) {
       return res.status(400).json({
         error: 'Guest information required',
         required: ['name', 'email', 'phone']
@@ -467,21 +498,17 @@ router.post('/guest', async (req, res) => {
     // Generate order number
     const orderNumber = generateOrderNumber();
 
-    // Calculate totals if not provided
-    const calculatedSubtotal = subtotal || items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
-    const calculatedTaxAmount = taxAmount || (calculatedSubtotal * 0.15); // 15% VAT (South Africa)
-    const calculatedDeliveryFee = deliveryFee || (orderType === 'delivery' ? 5000 : 0);
-    const calculatedTotal = totalAmount || (calculatedSubtotal + calculatedTaxAmount + calculatedDeliveryFee);
+    // MONEY: totals are always computed on the server from menu prices. Client
+    // subtotal/tax/delivery/total values are ignored.
+    const priced = await priceItemsFromMenu(client, businessId, items);
+    const calculatedSubtotal = priced.subtotal;
+    const calculatedTaxAmount = round2(calculatedSubtotal * VAT_RATE); // 15% VAT (South Africa)
+    const calculatedDeliveryFee = await serverDeliveryFee(client, businessId, orderType, deliveryAddress);
+    const calculatedTotal = round2(calculatedSubtotal + calculatedTaxAmount + calculatedDeliveryFee);
 
     // Prepare order items
-    const orderItems = items.map(item => ({
-      menuItemId: item.menuItemId,
-      itemName: item.itemName || 'Menu Item',
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      totalPrice: item.unitPrice * item.quantity,
-      customizations: item.customizations || [],
-      specialInstructions: item.specialInstructions || ''
+    const orderItems = priced.lines.map(({ menuItemId, itemName, quantity, unitPrice, totalPrice, customizations, specialInstructions }) => ({
+      menuItemId, itemName, quantity, unitPrice, totalPrice, customizations, specialInstructions
     }));
 
     // Create order with guest information
@@ -549,7 +576,7 @@ router.post('/guest', async (req, res) => {
         console.error('❌ Guest Zapper session creation failed:', zapperError.message);
         await client.query('ROLLBACK');
         return res.status(503).json({
-          error: `Payment service error: ${zapperError.message}. Please try cash payment or contact support.`
+          error: 'The payment service is unavailable. Please try cash payment or contact support.'
         });
       }
 
@@ -574,6 +601,9 @@ router.post('/guest', async (req, res) => {
             guestName: guestInfo.name,
             guestEmail: guestInfo.email,
             guestPhone: guestInfo.phone,
+            type: 'guest_order',
+            order_id: order.id,
+            expected_amount: parseFloat(order.total_amount),
             orderNumber: order.order_number,
             businessName: business.business_name,
             zapper_session_id: sessionId
@@ -606,7 +636,8 @@ router.post('/guest', async (req, res) => {
     res.status(201).json(response);
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error creating guest order:', error);
+    if (error instanceof PricingError) return res.status(error.status).json({ error: error.message });
+    console.error('Error creating guest order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {
     client.release();

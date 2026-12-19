@@ -5,6 +5,7 @@
 
 const express = require('express');
 const pool = require('../config/database');
+const { authenticateToken } = require('../middleware/auth');
 const router = express.Router();
 
 /**
@@ -95,7 +96,7 @@ router.get('/specialist/:specialistId', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching specialist reviews:', error);
-    res.status(500).json({ error: 'Failed to fetch reviews', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch reviews'});
   }
 });
 
@@ -103,10 +104,11 @@ router.get('/specialist/:specialistId', async (req, res) => {
  * POST /api/specialist-reviews
  * Create a new specialist review
  */
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req, res) => {
   try {
+    // SECURITY: the reviewer is always the authenticated user, never a body field
+    const userId = req.user.id;
     const {
-      userId,
       specialistId,
       bookingId,
       rating,
@@ -122,7 +124,7 @@ router.post('/', async (req, res) => {
       images
     } = req.body;
 
-    if (!userId || !specialistId || !rating || !comment) {
+    if (!specialistId || !rating || !comment) {
       return res.status(400).json({ 
         error: 'User ID, specialist ID, rating, and comment are required' 
       });
@@ -139,6 +141,12 @@ router.post('/', async (req, res) => {
     }
 
     const tenantId = specialistResult.rows[0].tenant_id;
+    if (specialistId === userId) {
+      return res.status(400).json({ error: 'You cannot review yourself' });
+    }
+    if (!Number.isInteger(Number(rating)) || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+    }
 
     // Check if user already reviewed this specialist (without booking)
     if (!bookingId) {
@@ -209,7 +217,7 @@ router.post('/', async (req, res) => {
     });
   } catch (error) {
     console.error('Error creating specialist review:', error);
-    res.status(500).json({ error: 'Failed to create review', details: error.message });
+    res.status(500).json({ error: 'Failed to create review'});
   }
 });
 
@@ -217,10 +225,11 @@ router.post('/', async (req, res) => {
  * PUT /api/specialist-reviews/:reviewId
  * Update a review (only by the owner)
  */
-router.put('/:reviewId', async (req, res) => {
+router.put('/:reviewId', authenticateToken, async (req, res) => {
   try {
     const { reviewId } = req.params;
-    const { userId, rating, title, comment, images } = req.body;
+    const userId = req.user.id;
+    const { rating, title, comment, images } = req.body;
 
     // Verify ownership
     const ownerCheck = await pool.query(
@@ -250,7 +259,7 @@ router.put('/:reviewId', async (req, res) => {
     res.json(result.rows[0]);
   } catch (error) {
     console.error('Error updating specialist review:', error);
-    res.status(500).json({ error: 'Failed to update review', details: error.message });
+    res.status(500).json({ error: 'Failed to update review'});
   }
 });
 
@@ -258,10 +267,10 @@ router.put('/:reviewId', async (req, res) => {
  * DELETE /api/specialist-reviews/:reviewId
  * Delete a review (only by the owner)
  */
-router.delete('/:reviewId', async (req, res) => {
+router.delete('/:reviewId', authenticateToken, async (req, res) => {
   try {
     const { reviewId } = req.params;
-    const userId = req.query.userId || req.body.userId;
+    const userId = req.user.id;
 
     const ownerCheck = await pool.query(
       'SELECT client_id FROM specialist_reviews WHERE id = $1',
@@ -280,7 +289,7 @@ router.delete('/:reviewId', async (req, res) => {
     res.json({ success: true, message: 'Review deleted successfully' });
   } catch (error) {
     console.error('Error deleting specialist review:', error);
-    res.status(500).json({ error: 'Failed to delete review', details: error.message });
+    res.status(500).json({ error: 'Failed to delete review'});
   }
 });
 
@@ -288,14 +297,11 @@ router.delete('/:reviewId', async (req, res) => {
  * POST /api/specialist-reviews/:reviewId/vote
  * Vote on a review (helpful or not)
  */
-router.post('/:reviewId/vote', async (req, res) => {
+router.post('/:reviewId/vote', authenticateToken, async (req, res) => {
   try {
     const { reviewId } = req.params;
-    const { userId, isHelpful } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user.id;
+    const isHelpful = req.body.isHelpful === true;
 
     // Check existing vote
     const existingVote = await pool.query(
@@ -341,7 +347,7 @@ router.post('/:reviewId/vote', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     console.error('Error voting on review:', error);
-    res.status(500).json({ error: 'Failed to vote on review', details: error.message });
+    res.status(500).json({ error: 'Failed to vote on review'});
   }
 });
 
@@ -382,7 +388,7 @@ router.get('/user/:userId', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching user reviews:', error);
-    res.status(500).json({ error: 'Failed to fetch reviews', details: error.message });
+    res.status(500).json({ error: 'Failed to fetch reviews'});
   }
 });
 

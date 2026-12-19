@@ -2,7 +2,8 @@ const express = require('express');
 const pool = require('../config/database');
 const zapperService = require('../services/zapperService');
 const adTrackingService = require('../services/adTrackingService');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireAdvertiser } = require('../middleware/auth');
+const { validateAdContent } = require('../utils/adContent');
 const router = express.Router();
 
 // =====================================================
@@ -122,7 +123,7 @@ router.get('/cities/country/:countryId', async (req, res) => {
 // =====================================================
 
 // Get all ads for current user/business
-router.get('/my-ads', authenticateToken, async (req, res) => {
+router.get('/my-ads', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { businessId } = req.query;
     const { status, page = 1, limit = 10 } = req.query;
@@ -151,8 +152,8 @@ router.get('/my-ads', authenticateToken, async (req, res) => {
       FROM ad_campaigns ac
       LEFT JOIN ad_space_tiers t ON ac.tier_id = t.id
       LEFT JOIN ad_placements p ON ac.placement_id = p.id
-      LEFT JOIN businesses b ON ac.business_id = b.id
-      WHERE 1=1
+      LEFT JOIN businesses b ON ac.business_id = b.id AND ac.tenant_id = b.tenant_id
+      WHERE ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $1)
     `;
 
     const params = [];
@@ -181,7 +182,7 @@ router.get('/my-ads', authenticateToken, async (req, res) => {
     const result = await pool.query(query, params);
 
     // Get total count
-    let countQuery = `SELECT COUNT(*) as total FROM ad_campaigns ac WHERE 1=1`;
+    let countQuery = `SELECT COUNT(*) as total FROM ad_campaigns ac WHERE ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $1)`;
     const countParams = [];
 
     if (userId) {
@@ -215,7 +216,7 @@ router.get('/my-ads', authenticateToken, async (req, res) => {
 });
 
 // Get single ad by ID
-router.get('/my-ads/:adId', authenticateToken, async (req, res) => {
+router.get('/my-ads/:adId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -239,8 +240,8 @@ router.get('/my-ads/:adId', authenticateToken, async (req, res) => {
       FROM ad_campaigns ac
       LEFT JOIN ad_space_tiers t ON ac.tier_id = t.id
       LEFT JOIN ad_placements p ON ac.placement_id = p.id
-      LEFT JOIN businesses b ON ac.business_id = b.id
-      WHERE ac.id = $1 AND ac.user_id = $2
+      LEFT JOIN businesses b ON ac.business_id = b.id AND ac.tenant_id = b.tenant_id
+      WHERE ac.id = $1 AND ac.user_id = $2 AND ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
     `, [adId, userId]);
 
     if (result.rows.length === 0) {
@@ -260,7 +261,7 @@ router.get('/my-ads/:adId', authenticateToken, async (req, res) => {
  * RBAC: Only business owners and specialists can create ads
  * Multi-tenancy: Uses user's tenant_id from database
  */
-router.post('/my-ads', authenticateToken, async (req, res) => {
+router.post('/my-ads', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const {
       businessId: providedBusinessId,
@@ -302,6 +303,9 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Tier ID and Placement ID are required' });
     }
 
+    const contentError = validateAdContent(req.body);
+    if (contentError) return res.status(400).json({ error: contentError });
+
     if (!totalBudget || totalBudget < 5) {
       return res.status(400).json({
         error: 'Minimum budget is R5',
@@ -313,7 +317,7 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
     const userQuery = await pool.query(`
       SELECT u.tenant_id, b.id as business_id
       FROM users u
-      LEFT JOIN businesses b ON b.owner_id = u.id
+      LEFT JOIN businesses b ON b.owner_id = u.id AND b.tenant_id = u.tenant_id
       WHERE u.id = $1
     `, [userId]);
 
@@ -328,8 +332,8 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
     // SECURITY: Ensure a provided business_id actually belongs to this user
     if (providedBusinessId) {
       const bizCheck = await pool.query(
-        'SELECT id FROM businesses WHERE id = $1 AND owner_id = $2',
-        [providedBusinessId, userId]
+        'SELECT id FROM businesses WHERE id = $1 AND owner_id = $2 AND tenant_id = $3',
+        [providedBusinessId, userId, tenantId]
       );
       if (bizCheck.rows.length === 0) {
         return res.status(403).json({ error: 'The selected business does not belong to your account' });
@@ -490,7 +494,7 @@ router.post('/my-ads', authenticateToken, async (req, res) => {
 
   } catch (error) {
     console.error('Error creating ad:', error);
-    res.status(500).json({ error: 'Failed to create ad', details: error.message });
+    res.status(500).json({ error: 'Failed to create ad' });
   }
 });
 
@@ -509,7 +513,7 @@ function validateAdBudget(total, daily, minimum, currency) {
 }
 
 // Update ad
-router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
+router.put('/my-ads/:adId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -548,6 +552,21 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
       placementId
     } = req.body;
 
+    const contentError = validateAdContent(req.body);
+    if (contentError) return res.status(400).json({ error: contentError });
+
+    // MONEY: once paid, the price-defining fields are locked to what was paid for.
+    if ([tierId, placementId, totalBudget, dailyBudget, currency].some(value => value !== undefined)) {
+      const paidCheck = await pool.query(
+        'SELECT payment_required, payment_completed_at FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+        [adId, userId]
+      );
+      const paidRow = paidCheck.rows[0];
+      if (paidRow && (paidRow.payment_required === false || paidRow.payment_completed_at !== null)) {
+        return res.status(400).json({ error: 'The budget and placement of a paid ad cannot be changed. Create a new ad instead.' });
+      }
+    }
+
     // MONEY: block activating a campaign without a completed payment / budget.
     if ([tierId, placementId, totalBudget, dailyBudget, currency].some(value => value !== undefined)) {
       if (tierId === null || placementId === null || totalBudget === null || dailyBudget === null) {
@@ -558,7 +577,7 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
         FROM ad_campaigns ac
         JOIN ad_space_tiers t ON t.id = COALESCE($3::uuid, ac.tier_id) AND t.is_active
         JOIN ad_placements p ON p.id = COALESCE($4::uuid, ac.placement_id) AND p.tier_id = t.id AND p.is_active
-        WHERE ac.id = $1 AND ac.user_id = $2
+        WHERE ac.id = $1 AND ac.user_id = $2 AND ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
       `, [adId, userId, tierId, placementId]);
       const row = current.rows[0];
       if (!row) return res.status(400).json({ error: 'Choose an available placement for this tier.' });
@@ -568,7 +587,7 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
 
     if (status === 'active') {
       const ownerResult = await pool.query(
-        'SELECT total_budget, payment_required, payment_completed_at, COALESCE(remaining_amount, 0) AS remaining_amount FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+        'SELECT total_budget, payment_required, payment_completed_at, COALESCE(remaining_amount, 0) AS remaining_amount FROM ad_campaigns WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)',
         [adId, userId]
       );
       if (ownerResult.rows.length === 0) {
@@ -730,7 +749,7 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
     const query = `
       UPDATE ad_campaigns
       SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND user_id = $2
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
       RETURNING *
     `;
 
@@ -752,14 +771,14 @@ router.put('/my-ads/:adId', authenticateToken, async (req, res) => {
 });
 
 // Delete ad
-router.delete('/my-ads/:adId', authenticateToken, async (req, res) => {
+router.delete('/my-ads/:adId', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
 
     const result = await pool.query(`
       DELETE FROM ad_campaigns
-      WHERE id = $1 AND user_id = $2
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
       RETURNING id, title
     `, [adId, userId]);
 
@@ -783,7 +802,7 @@ router.delete('/my-ads/:adId', authenticateToken, async (req, res) => {
 // =====================================================
 
 // Get ad statistics for current user
-router.get('/stats', authenticateToken, async (req, res) => {
+router.get('/stats', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const userId = req.user.userId;
     const { businessId } = req.query;
@@ -797,10 +816,10 @@ router.get('/stats', authenticateToken, async (req, res) => {
 
     if (userId) {
       params.push(userId);
-      whereClause = `user_id = $${params.length}`;
+      whereClause = `tenant_id = (SELECT tenant_id FROM users WHERE id = $1) AND user_id = $${params.length}`;
     }
     if (businessId) {
-      if (whereClause) whereClause += ' OR ';
+      if (whereClause) whereClause += ' AND ';
       params.push(businessId);
       whereClause += `business_id = $${params.length}`;
     }
@@ -847,7 +866,7 @@ router.get('/stats', authenticateToken, async (req, res) => {
  * Initialize payment for an existing ad campaign
  * Returns the Zapper Hosted Payment Page redirect URL
  */
-router.post('/my-ads/:adId/payment', authenticateToken, async (req, res) => {
+router.post('/my-ads/:adId/payment', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -863,7 +882,7 @@ router.post('/my-ads/:adId/payment', authenticateToken, async (req, res) => {
       FROM ad_campaigns ac
       LEFT JOIN ad_space_tiers t ON ac.tier_id = t.id
       LEFT JOIN users u ON ac.user_id = u.id
-      WHERE ac.id = $1 AND ac.user_id = $2
+      WHERE ac.id = $1 AND ac.user_id = $2 AND ac.tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
     `, [adId, userId]);
 
     if (adResult.rows.length === 0) {
@@ -929,7 +948,7 @@ router.post('/my-ads/:adId/payment', authenticateToken, async (req, res) => {
  * Verify ad payment (called after the Zapper redirect)
  * Activates the ad campaign if payment is successful
  */
-router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) => {
+router.post('/my-ads/:adId/verify-payment', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const { reference, sessionId } = req.body;
@@ -938,6 +957,14 @@ router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) 
     if (!reference && !sessionId) {
       return res.status(400).json({ error: 'Payment reference or sessionId is required' });
     }
+
+    const payment = await pool.query(`
+      SELECT reference, amount FROM payment_transactions
+      WHERE ad_campaign_id = $1 AND user_id = $2 AND tenant_id = $3
+        AND ($4::text IS NULL OR reference = $4)
+        AND ($5::text IS NULL OR metadata->>'zapper_session_id' = $5)
+    `, [adId, userId, req.user.tenant_id, reference || null, sessionId || null]);
+    if (payment.rows.length !== 1) return res.status(404).json({ error: 'Payment unavailable' });
 
     // Verify payment with Zapper (by reference or session)
     let paymentResult;
@@ -957,11 +984,14 @@ router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) 
 
     // Zapper echoes the merchant order reference; fall back to it when the
     // client verified with a sessionId only.
-    const txReference = reference || paymentResult.merchantOrderId;
+    const txReference = payment.rows[0].reference;
+    if (paymentResult.merchantOrderId && paymentResult.merchantOrderId !== txReference) {
+      return res.status(400).json({ error: 'Payment does not match this campaign' });
+    }
 
     // SECURITY: only the owner may verify/activate their own campaign.
     const adCheck = await pool.query(
-      'SELECT id, total_budget, payment_required FROM ad_campaigns WHERE id = $1 AND user_id = $2',
+      'SELECT id, total_budget, payment_required FROM ad_campaigns WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)',
       [adId, userId]
     );
     if (adCheck.rows.length === 0) {
@@ -980,7 +1010,7 @@ router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) 
     }
 
     const paidAmount = Math.round(((paymentResult.amount || 0) / 100) * 100) / 100;
-    if (!(paidAmount > 0)) {
+    if (!(paidAmount > 0) || paidAmount !== Number(payment.rows[0].amount) || paidAmount !== Number(ad.total_budget)) {
       return res.status(400).json({ error: 'Payment amount could not be verified' });
     }
 
@@ -1004,12 +1034,12 @@ router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) 
         status = 'active',
         is_active = true,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND user_id = $3 AND payment_required = true
+      WHERE id = $1 AND user_id = $3 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $3) AND payment_required = true
       RETURNING *
     `, [adId, paidAmount, userId]);
 
     if (result.rows.length === 0) {
-      const existing = await pool.query('SELECT * FROM ad_campaigns WHERE id = $1 AND user_id = $2', [adId, userId]);
+      const existing = await pool.query('SELECT * FROM ad_campaigns WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)', [adId, userId]);
       return res.json({
         success: true,
         message: 'Payment already verified. Your ad is active.',
@@ -1036,7 +1066,7 @@ router.post('/my-ads/:adId/verify-payment', authenticateToken, async (req, res) 
 // Start ad (activate a draft ad).
 // SECURITY/MONEY: A paid ad can ONLY be activated after successful payment.
 // Only zero-budget (free) ads may be activated without payment.
-router.post('/my-ads/:adId/start', authenticateToken, async (req, res) => {
+router.post('/my-ads/:adId/start', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -1045,7 +1075,7 @@ router.post('/my-ads/:adId/start', authenticateToken, async (req, res) => {
     const adResult = await pool.query(`
       SELECT id, user_id, total_budget, payment_required, payment_completed_at, status
       FROM ad_campaigns
-      WHERE id = $1 AND user_id = $2
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2)
     `, [adId, userId]);
 
     if (adResult.rows.length === 0) {
@@ -1073,7 +1103,7 @@ router.post('/my-ads/:adId/start', authenticateToken, async (req, res) => {
     const result = await pool.query(`
       UPDATE ad_campaigns
       SET status = 'active', is_active = true, payment_required = false, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND user_id = $2 AND status = 'draft'
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2) AND status = 'draft'
       RETURNING *
     `, [adId, userId]);
 
@@ -1093,7 +1123,7 @@ router.post('/my-ads/:adId/start', authenticateToken, async (req, res) => {
 });
 
 // Pause ad
-router.post('/my-ads/:adId/pause', authenticateToken, async (req, res) => {
+router.post('/my-ads/:adId/pause', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -1101,7 +1131,7 @@ router.post('/my-ads/:adId/pause', authenticateToken, async (req, res) => {
     const result = await pool.query(`
       UPDATE ad_campaigns
       SET status = 'paused', is_active = false, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND user_id = $2 AND status = 'active'
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2) AND status = 'active'
       RETURNING *
     `, [adId, userId]);
 
@@ -1121,7 +1151,7 @@ router.post('/my-ads/:adId/pause', authenticateToken, async (req, res) => {
 });
 
 // Resume ad
-router.post('/my-ads/:adId/resume', authenticateToken, async (req, res) => {
+router.post('/my-ads/:adId/resume', authenticateToken, requireAdvertiser, async (req, res) => {
   try {
     const { adId } = req.params;
     const userId = req.user.userId;
@@ -1129,7 +1159,7 @@ router.post('/my-ads/:adId/resume', authenticateToken, async (req, res) => {
     const result = await pool.query(`
       UPDATE ad_campaigns
       SET status = 'active', is_active = true, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND user_id = $2 AND status = 'paused'
+      WHERE id = $1 AND user_id = $2 AND tenant_id = (SELECT tenant_id FROM users WHERE id = $2) AND status = 'paused'
       RETURNING *
     `, [adId, userId]);
 

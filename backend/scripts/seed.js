@@ -1,3 +1,10 @@
+// SECURITY: development-only script; it sets known passwords on real accounts.
+if (process.env.NODE_ENV === 'production' || process.env.DB_HOST === 'postgres') {
+  if (process.env.ALLOW_DEMO_SCRIPTS !== 'true') {
+    console.error('Refusing to run against a production database (set ALLOW_DEMO_SCRIPTS=true to override).');
+    process.exit(1);
+  }
+}
 const pool = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');

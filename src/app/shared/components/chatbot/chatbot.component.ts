@@ -174,8 +174,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
     if (this.isOpen() && this.messages().length === 0) {
       // Check if user is logged in
-      const token = localStorage.getItem('itiyum_token');
-
+      const token = this.isSignedIn();
       if (token) {
         // Logged-in user: Full access to personalized data
         this.addMessage(
@@ -215,16 +214,14 @@ export class ChatbotComponent implements OnInit, OnDestroy {
         pageData: this.getPageData()
       };
 
-      // Get authentication token (using same key as AuthService)
-      const token = localStorage.getItem('itiyum_token');
-
+      // Signed-in state (the session itself is an httpOnly cookie)
+      const token = this.isSignedIn();
       let response: ChatResponse;
 
       if (token) {
         // Authenticated user: Use main chat API with full database access (RBAC + multi-tenancy)
         const headers = new HttpHeaders({
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         });
 
         response = await firstValueFrom(
@@ -308,21 +305,23 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     return {};
   }
 
+  /** Signed-in state from the cached profile; the session is an httpOnly cookie. */
+  private isSignedIn(): boolean {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem('itiyum_user');
+  }
+
   /**
    * Load chat history
    */
   async loadChatHistory(): Promise<void> {
     try {
-      const token = localStorage.getItem('itiyum_token');
-
+      const token = this.isSignedIn();
       if (!token) {
         // User not logged in, skip loading history
         return;
       }
 
-      const headers = new HttpHeaders({
-        'Authorization': `Bearer ${token}`
-      });
+      const headers = new HttpHeaders();
 
       const response = await firstValueFrom(
         this.http.get<ChatHistoryResponse>(`${this.apiUrl}/history?limit=10`, { headers })
@@ -348,16 +347,13 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   async clearHistory(): Promise<void> {
     if (confirm('Are you sure you want to clear your chat history?')) {
       try {
-        const token = localStorage.getItem('itiyum_token');
-
+        const token = this.isSignedIn();
         if (!token) {
           alert('Please log in to clear chat history.');
           return;
         }
 
-        const headers = new HttpHeaders({
-          'Authorization': `Bearer ${token}`
-        });
+        const headers = new HttpHeaders();
 
         await firstValueFrom(
           this.http.delete(`${this.apiUrl}/history`, { headers })

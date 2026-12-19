@@ -114,10 +114,30 @@ class AdTrackingService {
    * @param {Object} options - { userId, ipAddress, userAgent, placement }
    * @returns {Object} - { success, costPerImpression }
    */
+  /**
+   * MONEY/FRAUD: the tracking endpoints are public, so without this anyone could
+   * drain a competitor's budget by replaying clicks/impressions. Only the first
+   * event per IP per campaign within the window is billable.
+   */
+  async isDuplicate(client, table, adId, ipAddress, minutes) {
+    if (!ipAddress) return false;
+    const { rows } = await client.query(
+      `SELECT 1 FROM ${table} WHERE campaign_id = $1 AND ip_address = $2
+         AND created_at > NOW() - make_interval(mins => $3) LIMIT 1`,
+      [adId, String(ipAddress).slice(0, 50), minutes]
+    );
+    return rows.length > 0;
+  }
+
   async trackImpression(adId, { userId = null, ipAddress = null, userAgent = null, placement = null } = {}) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
+      if (await this.isDuplicate(client, 'ad_impressions', adId, ipAddress, 5)) {
+        await client.query('ROLLBACK');
+        return { success: true, duplicate: true, costPerImpression: 0 };
+      }
 
       const charge = await this.chargeCampaign(client, adId, 'cpm');
 
@@ -130,7 +150,8 @@ class AdTrackingService {
       await client.query(`
         INSERT INTO ad_impressions (campaign_id, user_id, ip_address, user_agent, placement)
         VALUES ($1, $2, $3, $4, $5)
-      `, [adId, userId, ipAddress, userAgent, placement]);
+      `, [adId, userId, ipAddress ? String(ipAddress).slice(0, 50) : null, userAgent ? String(userAgent).slice(0, 500) : null,
+          placement ? String(placement).slice(0, 100) : null]);
 
       await this.updateDailyStats(client, adId, 'impression', charge.cost);
 
@@ -160,6 +181,11 @@ class AdTrackingService {
     try {
       await client.query('BEGIN');
 
+      if (await this.isDuplicate(client, 'ad_clicks', adId, ipAddress, 30)) {
+        await client.query('ROLLBACK');
+        return { success: true, duplicate: true, costPerClick: 0 };
+      }
+
       const charge = await this.chargeCampaign(client, adId, 'cpc');
 
       if (charge.error === 'Campaign not found or not active') {
@@ -170,7 +196,7 @@ class AdTrackingService {
       await client.query(`
         INSERT INTO ad_clicks (campaign_id, impression_id, user_id, ip_address, user_agent)
         VALUES ($1, $2, $3, $4, $5)
-      `, [adId, impressionId, userId, ipAddress, userAgent]);
+      `, [adId, impressionId, userId, ipAddress ? String(ipAddress).slice(0, 50) : null, userAgent ? String(userAgent).slice(0, 500) : null]);
 
       await this.updateDailyStats(client, adId, 'click', charge.cost);
 

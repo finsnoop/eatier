@@ -106,7 +106,7 @@ export class LoginComponent {
     if (intent === 'ADS') {
       const tier = this.route.snapshot.queryParamMap.get('tier');
       const period = this.route.snapshot.queryParamMap.get('period');
-      if (tier && ['basic', 'standard', 'premium', 'featured'].includes(tier)) {
+      if (this.getAdsRoute(role).endsWith('/ads') && tier && ['basic', 'standard', 'premium', 'featured'].includes(tier)) {
         return this.router.serializeUrl(this.router.createUrlTree([this.getAdsRoute(role) + '/create'], {
           queryParams: { tier, period: period && ['day', 'week', 'month'].includes(period) ? period : 'day' }
         }));
@@ -153,13 +153,13 @@ export class LoginComponent {
       case 'business':
         return '/dashboard/business/ads';
       case 'food_enthusiast':
-        return '/dashboard/food-enthusiast/ads';
+        return '/dashboard/food-enthusiast/overview';
       case 'itiyum_admin':
       case 'itiyum':
         return '/admin/ads';
       case 'normal_user':
       default:
-        return '/dashboard/user/ads';
+        return '/dashboard/user/overview';
     }
   }
 

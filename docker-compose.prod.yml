@@ -9,12 +9,12 @@ services:
     container_name: itiyum-postgres-prod
     environment:
       POSTGRES_USER: ${DB_USER:-itiyum}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-itiyum_secure_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       POSTGRES_DB: ${DB_NAME:-itiyum}
     volumes:
       - itiyum_postgres_data:/var/lib/postgresql/data
     ports:
-      - "5466:5432"  # Host port 5466 - unique for itiyum
+      - "127.0.0.1:5466:5432"  # DB reachable from the host only, never the internet  # Host port 5466 - unique for itiyum
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U itiyum -d itiyum"]
       interval: 5s
@@ -37,9 +37,9 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-itiyum}
-      DB_PASSWORD: ${DB_PASSWORD:-itiyum_secure_password}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       DB_NAME: ${DB_NAME:-itiyum}
-      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set to a long random value}
       CORS_ORIGIN: ${CORS_ORIGIN:-https://itiyum.aidocumines.com}
       # Google OAuth (optional)
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

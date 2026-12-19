@@ -61,7 +61,9 @@ export class MessagesComponent implements OnInit, OnDestroy {
   loadMoreLoading = signal<boolean>(false);
 
   private pollingSubscription?: Subscription;
-  private currentUserId: string = '';
+  reply = signal<ChatMessage | null>(null);
+  sendError = signal('');
+  private drafts = new Map<string, string>();
   private typingSubject = new Subject<string>();
   private typingTimeout: any;
 
@@ -69,11 +71,11 @@ export class MessagesComponent implements OnInit, OnDestroy {
     private messagingService: MessagingService,
     private route: ActivatedRoute,
     public router: Router,
-    private websocketService: WebSocketService,
+    readonly websocketService: WebSocketService,
     private presenceService: PresenceService,
     private authService: AuthService
   ) {
-    this.currentUserId = localStorage.getItem('userId') || '';
+
 
     this.typingSubject.pipe(
       debounceTime(3000)
@@ -131,6 +133,8 @@ export class MessagesComponent implements OnInit, OnDestroy {
       this.websocketService.leaveConversation(currentConv.id);
     }
 
+    clearTimeout(this.typingTimeout);
+    this.websocketService.disconnect();
     this.presenceService.stopHeartbeat();
   }
 
@@ -142,6 +146,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (response) => {
           this.conversations.set(response.conversations);
+          this.onSearchChange();
 
           if (this.selectedConversation()) {
             this.loadMessagesSmooth(this.selectedConversation()!.id);
@@ -227,11 +232,40 @@ export class MessagesComponent implements OnInit, OnDestroy {
     }
   }
 
-  selectConversation(conversation: ChatConversation): void {
-    this.selectedConversation.set(conversation);
-    this.loadMessages(conversation.id);
+  closeThread(): void {
+    const current = this.selectedConversation();
+    if (current) {
+      this.drafts.set(current.id, this.newMessage());
+      this.websocketService.stopTyping(current.id);
+      this.websocketService.leaveConversation(current.id);
+    }
+    this.selectedConversation.set(null);
+    this.messages.set([]);
+    this.reply.set(null);
+    this.sendError.set('');
+    this.loadMoreLoading.set(false);
+    clearTimeout(this.typingTimeout);
+  }
 
-    this.router.navigate(['/messages', conversation.id], { replaceUrl: true });
+  selectConversation(conversation: ChatConversation): void {
+    if (this.selectedConversation()?.id === conversation.id) return;
+    this.closeThread();
+    this.activeView.set('conversations');
+    this.newMessage.set(this.drafts.get(conversation.id) || '');
+    this.selectedConversation.set(conversation);
+    this.websocketService.joinConversation(conversation.id);
+    this.loadMessages(conversation.id);
+  }
+
+  quote(id: string): string {
+    return this.messages().find(item => item.id === id)?.content || 'Earlier message';
+  }
+
+  composeKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      this.sendMessage();
+    }
   }
 
   selectConversationById(conversationId: string): void {
@@ -256,6 +290,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
     this.allMessagesLoaded.set(false);
     this.messagingService.getMessages(conversationId, this.messagesLimit, 0).subscribe({
       next: (response) => {
+        if (this.selectedConversation()?.id !== conversationId) return;
         this.messages.set(response.messages);
         if (response.messages.length < this.messagesLimit) {
           this.allMessagesLoaded.set(true);
@@ -265,7 +300,8 @@ export class MessagesComponent implements OnInit, OnDestroy {
         setTimeout(() => this.scrollToBottom(), 100);
       },
       error: (err) => {
-        console.error('Error loading messages:', err);
+        if (this.selectedConversation()?.id !== conversationId) return;
+        this.sendError.set('Unable to load messages. Reopen this conversation to retry.');
         this.loadingMessages.set(false);
       }
     });
@@ -274,28 +310,14 @@ export class MessagesComponent implements OnInit, OnDestroy {
   private loadMessagesSmooth(conversationId: string): void {
     this.messagingService.getMessages(conversationId, this.messagesLimit, 0).subscribe({
       next: (response) => {
-        const currentMessages = this.messages();
-        const newMessages = response.messages;
-
-        if (newMessages.length > currentMessages.length) {
-          const messagesToAdd = newMessages.filter(msg => {
-            return !currentMessages.some(current => current.id === msg.id);
-          });
-
-          if (messagesToAdd.length > 0) {
-            this.messages.set([...currentMessages, ...messagesToAdd]);
-
-            setTimeout(() => {
-              const container = document.querySelector('.messages-container');
-              if (container) {
-                const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
-                if (isNearBottom) {
-                  this.scrollToBottom();
-                }
-              }
-            }, 50);
-          }
-        }
+        if (this.selectedConversation()?.id !== conversationId || this.loadingMessages()) return;
+        const container = document.querySelector('.messages-container');
+        const follow = container && container.scrollHeight - container.scrollTop - container.clientHeight < 100;
+        const incoming = new Map(response.messages.map(item => [item.id, item]));
+        const known = new Set(this.messages().map(item => item.id));
+        const added = response.messages.filter(item => !known.has(item.id));
+        this.messages.update(current => [...current.map(item => incoming.get(item.id) || item), ...added]);
+        if (added.length && follow) setTimeout(() => this.scrollToBottom());
       },
       error: (err) => {
         console.error('Error loading messages smoothly:', err);
@@ -309,11 +331,13 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
     this.loadMoreLoading.set(true);
     const nextPage = this.messagesPage() + 1;
-    const offset = (nextPage - 1) * this.messagesLimit;
+    const offset = this.messages().length;
 
     this.messagingService.getMessages(conversationId, this.messagesLimit, offset).subscribe({
       next: (response) => {
-        this.messages.update(current => [...response.messages, ...current]);
+        if (this.selectedConversation()?.id !== conversationId) return;
+        const ids = new Set(this.messages().map(m => m.id));
+        this.messages.update(current => [...response.messages.filter(m => !ids.has(m.id)), ...current]);
         this.messagesPage.set(nextPage);
         if (response.messages.length < this.messagesLimit) {
           this.allMessagesLoaded.set(true);
@@ -329,23 +353,24 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
   sendMessage(): void {
     const content = this.newMessage().trim();
-    if (!content || !this.selectedConversation()) return;
-
+    const id = this.selectedConversation()?.id;
+    if (!id || !content || this.sendingMessage() || this.loadingMessages()) return;
     this.sendingMessage.set(true);
-    this.messagingService.sendMessage(
-      this.selectedConversation()!.id,
-      content
-    ).subscribe({
-      next: (response) => {
-        this.messages.update(msgs => [...msgs, response.data]);
+    this.sendError.set('');
+    this.websocketService.stopTyping(id);
+    this.messagingService.sendMessage(id, {content, replyToMessageId: this.reply()?.id}).subscribe({
+      next: ({data}) => {
+        this.sendingMessage.set(false);
+        this.drafts.delete(id);
+        if (this.selectedConversation()?.id !== id) return;
+        this.messages.update(items => items.some(m => m.id === data.id) ? items : [...items, data]);
         this.newMessage.set('');
-        this.sendingMessage.set(false);
-
-        setTimeout(() => this.scrollToBottom(), 100);
+        this.reply.set(null);
+        setTimeout(() => this.scrollToBottom());
       },
-      error: (err) => {
-        console.error('Error sending message:', err);
+      error: () => {
         this.sendingMessage.set(false);
+        if (this.selectedConversation()?.id === id) this.sendError.set('Message not sent. Your draft is here. Try again.');
       }
     });
   }
@@ -358,30 +383,8 @@ export class MessagesComponent implements OnInit, OnDestroy {
   }
 
   private setupWebSocketListeners(): void {
-    this.websocketService.onNewMessage((message: ChatMessage) => {
-      const currentConv = this.selectedConversation();
-      if (currentConv && message.conversation_id === currentConv.id) {
-        const current = this.messages();
-        this.messages.set([...current, message]);
-        setTimeout(() => this.scrollToBottom(), 100);
-      }
-
-      this.loadConversations();
-    });
-
-    this.websocketService.onNewMessage((data: any) => {
-    });
-
-    this.websocketService.onPoke((poke: any) => {
-      console.log('Received poke:', poke);
-    });
-
-    this.websocketService.onPresenceChange((data: { userId: string; status: string }) => {
-      console.log('Presence changed:', data);
-    });
-
-    this.websocketService.onMessageReaction((data: { messageId: string; reaction: any }) => {
-      console.log('Message reaction:', data);
+    this.websocketService.onNewMessage(({conversation_id}) => {
+      if (this.selectedConversation()?.id === conversation_id) this.loadMessagesSmooth(conversation_id);
     });
   }
 
@@ -422,7 +425,6 @@ export class MessagesComponent implements OnInit, OnDestroy {
       const response = await fetch(`${this.messagingService['apiUrl']}/uploads`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
         body: formData
       });
@@ -487,7 +489,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
     }
     const participant = conversation.participants?.[0];
     if (!participant) return 'Unknown';
-    return `${participant.first_name || ''} ${participant.last_name || ''}`.trim() || participant.email;
+    return `${participant.first_name || ''} ${participant.last_name || ''}`.trim() || participant.email || 'Member';
   }
 
   getParticipantAvatar(conversation: ChatConversation): string {
@@ -497,9 +499,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
       return participant.profile_image_url || participant.avatar_url || '';
     }
 
-    const seed = participant?.id || participant?.email || this.getParticipantName(conversation);
-    const encodedSeed = encodeURIComponent(seed);
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodedSeed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50`;
+    return 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"%3E%3Crect width="40" height="40" fill="%23eee7da"/%3E%3Ccircle cx="20" cy="14" r="7" fill="%23556b7d"/%3E%3Cpath d="M6 38a14 14 0 0128 0" fill="%23556b7d"/%3E%3C/svg%3E';
   }
 
   getRequesterName(request: ChatRequest): string {
@@ -512,9 +512,7 @@ export class MessagesComponent implements OnInit, OnDestroy {
       return request.profile_image_url || request.avatar_url || '';
     }
 
-    const seed = request.id || request.email || this.getRequesterName(request);
-    const encodedSeed = encodeURIComponent(seed);
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodedSeed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&radius=50`;
+    return 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"%3E%3Crect width="40" height="40" fill="%23eee7da"/%3E%3Ccircle cx="20" cy="14" r="7" fill="%23556b7d"/%3E%3Cpath d="M6 38a14 14 0 0128 0" fill="%23556b7d"/%3E%3C/svg%3E';
   }
 
   formatTimestamp(timestamp: string): string {
@@ -539,10 +537,11 @@ export class MessagesComponent implements OnInit, OnDestroy {
   }
 
   isMyMessage(message: ChatMessage): boolean {
-    return message.sender_id === this.currentUserId;
+    return message.sender_id === this.currentUser()?.id;
   }
 
   setActiveView(view: 'conversations' | 'requests'): void {
+    if (view === 'requests') this.closeThread();
     this.activeView.set(view);
   }
 

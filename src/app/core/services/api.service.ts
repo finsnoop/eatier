@@ -13,16 +13,10 @@ export class ApiService {
   constructor(private http: HttpClient) {}
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('auth_token');
-    let headers = new HttpHeaders({
+    // The session is an httpOnly cookie sent by the auth interceptor; no token header.
+    return new HttpHeaders({
       'Content-Type': 'application/json'
     });
-    
-    if (token) {
-      headers = headers.set('Authorization', `Bearer ${token}`);
-    }
-    
-    return headers;
   }
 
   private handleError(error: any): Observable<never> {
@@ -97,12 +91,7 @@ export class ApiService {
       });
     }
 
-    const token = localStorage.getItem('auth_token');
-    let headers = new HttpHeaders();
-    
-    if (token) {
-      headers = headers.set('Authorization', `Bearer ${token}`);
-    }
+    const headers = new HttpHeaders();
 
     return this.http.post<T>(`${this.baseUrl}/${endpoint}`, formData, {
       headers

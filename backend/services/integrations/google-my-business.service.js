@@ -32,7 +32,10 @@ class GoogleMyBusinessService {
       'https://www.googleapis.com/auth/plus.business.manage'
     ].join(' ');
 
-    const state = Buffer.from(JSON.stringify({ userId, tenantId })).toString('base64');
+    // SECURITY: signed, expiring state so a callback cannot be forged for another account
+    const body = Buffer.from(JSON.stringify({ userId, tenantId, exp: Date.now() + 10 * 60 * 1000 })).toString('base64url');
+    const sig = require('crypto').createHmac('sha256', process.env.JWT_SECRET || '').update(`gmb:${body}`).digest('base64url');
+    const state = encodeURIComponent(`${body}.${sig}`);
 
     return `https://accounts.google.com/o/oauth2/v2/auth?` +
       `client_id=${clientId}&` +

@@ -39,7 +39,6 @@ router.get('/stats', async (req, res) => {
     console.error('DATABASE_URL exists:', !!process.env.DATABASE_URL);
     res.status(500).json({
       error: 'Failed to fetch statistics',
-      details: error.message,
       // Return zeros as fallback
       activeUsers: 0,
       restaurants: 0,

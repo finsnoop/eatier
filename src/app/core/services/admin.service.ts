@@ -133,10 +133,9 @@ export class AdminService {
   private apiUrl = `${environment.apiUrl}/admin`;
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('auth_token');
+    // The session is an httpOnly cookie sent by the auth interceptor; no token header.
     return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
   }
 

@@ -254,61 +254,9 @@ echo ""
 
 # Step 5: Create/Update admin user
 echo -e "${YELLOW}⏳ Step 5: Ensuring admin user exists...${NC}"
-node -e "
-const { Pool } = require('pg');
-const bcrypt = require('bcryptjs');
-
-const pool = new Pool({
-  user: process.env.DB_USER || '$DB_USER',
-  host: process.env.DB_HOST || '$DB_HOST',
-  database: process.env.DB_NAME || '$DB_NAME',
-  password: process.env.DB_PASSWORD || '$DB_PASSWORD',
-  port: process.env.DB_PORT || $DB_PORT
-});
-
-async function ensureAdmin() {
-  const client = await pool.connect();
-  try {
-    const tenantResult = await client.query(\"SELECT id FROM tenants WHERE slug = 'itiyum' LIMIT 1\");
-    if (tenantResult.rows.length === 0) {
-      console.log('⚠️  Itiyum tenant not found');
-      return;
-    }
-
-    const tenantId = tenantResult.rows[0].id;
-    const passwordHash = await bcrypt.hash('REDACTED', 10);
-
-    const adminResult = await client.query(
-      'SELECT id FROM users WHERE email = \$1 AND tenant_id = \$2',
-      ['admin@itiyum.com', tenantId]
-    );
-
-    if (adminResult.rows.length === 0) {
-      const insertResult = await client.query(
-        'INSERT INTO users (email, password_hash, first_name, last_name, account_status, email_verified, tenant_id) VALUES (\$1, \$2, \$3, \$4, \$5, \$6, \$7) RETURNING id',
-        ['admin@itiyum.com', passwordHash, 'Platform', 'Admin', 'active', true, tenantId]
-      );
-
-      const roleResult = await client.query(\"SELECT id FROM roles WHERE name = 'Itiyum Admin' LIMIT 1\");
-      if (roleResult.rows.length > 0) {
-        await client.query('INSERT INTO user_roles (user_id, role_id) VALUES (\$1, \$2) ON CONFLICT DO NOTHING',
-          [insertResult.rows[0].id, roleResult.rows[0].id]);
-      }
-      console.log('✅ Admin user created');
-    } else {
-      await client.query('UPDATE users SET password_hash = \$1 WHERE email = \$2 AND tenant_id = \$3',
-        [passwordHash, 'admin@itiyum.com', tenantId]);
-      console.log('✅ Admin password updated');
-    }
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}
-
-ensureAdmin().catch(e => console.error('Error:', e.message));
-"
-echo -e "   ${CYAN}Admin credentials:${NC} admin@itiyum.com / REDACTED"
+# Ensure an initial admin without a hardcoded password (see scripts/bootstrap-database.js)
+node scripts/bootstrap-database.js --skip-migrations
+echo -e "   ${CYAN}Admin credentials:${NC} admin@itiyum.com (password: ADMIN_INITIAL_PASSWORD or the one-time password printed above)"
 echo ""
 
 # Step 6: Refresh materialized views
@@ -391,7 +339,7 @@ fi
 
 echo ""
 echo -e "${CYAN}📌 Quick Reference:${NC}"
-echo -e "   Admin Login:    admin@itiyum.com / REDACTED"
+echo -e "   Admin Login:    admin@itiyum.com (password: ADMIN_INITIAL_PASSWORD or the one-time password printed above)"
 echo -e "   Database:       $DB_NAME @ $DB_HOST:$DB_PORT"
 echo -e "   Migrations Run: $MIGRATIONS_RUN"
 echo ""

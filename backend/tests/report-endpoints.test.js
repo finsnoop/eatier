@@ -9,7 +9,7 @@
  *
  * Prerequisites:
  *   - Backend server running on port 5001
- *   - Admin user exists (admin@itiyum.com / REDACTED)
+ *   - Admin user exists (ADMIN_EMAIL / ADMIN_PASSWORD env vars)
  */
 
 const http = require('http');
@@ -20,7 +20,7 @@ const API_PREFIX = '/api/admin';
 
 // Admin credentials
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@itiyum.com';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'REDACTED';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD; // no default: there is no shared admin password
 
 // Test results tracking
 let passed = 0;
@@ -55,6 +55,10 @@ function request(method, path, body = null, headers = {}) {
     };
 
     const req = http.request(options, (res) => {
+      // The API sets the session as an httpOnly cookie (no token in the body); reuse it.
+      const setCookie = [].concat(res.headers['set-cookie'] || []).join(';');
+      const cookieMatch = setCookie.match(/access_token=([^;]+)/);
+      if (cookieMatch) authToken = decodeURIComponent(cookieMatch[1]);
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -106,8 +110,8 @@ async function login() {
     });
 
     // Check for accessToken (API response format)
-    if (res.status === 200 && res.data.accessToken) {
-      authToken = res.data.accessToken;
+    if (res.status === 200 && (res.data.accessToken || authToken)) {
+      authToken = res.data.accessToken || authToken;
       console.log('✅ Login successful!');
       console.log(`   User: ${res.data.user?.firstName} ${res.data.user?.lastName} (${res.data.user?.role})\n`);
       return true;
@@ -309,7 +313,7 @@ async function runAllTests() {
   const loggedIn = await login();
   if (!loggedIn) {
     console.error('\n⚠️  Cannot run tests without authentication');
-    console.log('Make sure the admin user exists: admin@itiyum.com / REDACTED');
+    console.log('Make sure the admin user exists: ADMIN_EMAIL / ADMIN_PASSWORD');
     process.exit(1);
   }
 

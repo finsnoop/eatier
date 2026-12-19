@@ -9,8 +9,13 @@ const { authenticateToken, optionalAuth } = require('../middleware/auth');
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const isLoggedIn = !!req.user;
-    const tenantId = req.user?.tenant_id || req.query.tenantId;
     const { businessId, date, partySize } = req.query;
+
+    const scope = businessId
+      ? await pool.query("SELECT tenant_id FROM businesses WHERE id = $1 AND account_status = 'active'", [businessId])
+      : await pool.query("SELECT id AS tenant_id FROM tenants WHERE slug = 'itiyum'");
+    const tenantId = scope.rows[0]?.tenant_id;
+    if (!tenantId) return res.status(404).json({ error: 'Incentives unavailable' });
 
     // Base query for active incentives
     let query = `

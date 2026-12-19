@@ -1,10 +1,10 @@
-<div class="messages-page">
+<div class="messages-page" [class.thread-open]="!!selectedConversation()">
   <section class="msg-header">
     <div class="section-inner">
       <div class="header-flex">
         <div class="header-left">
           <span class="tag">Messaging</span>
-          <h2 class="section-title">Your Conversations</h2>
+          <h2 class="section-title">Inbox</h2>
         </div>
         <button type="button" class="back-btn" (click)="router.navigate([socialRoute()])">
           <lucide-icon [img]="ChevronLeft" [size]="16"></lucide-icon>
@@ -69,7 +69,7 @@
           } @else {
             <div class="conv-list">
               @for (conversation of filteredConversations(); track conversation.id) {
-                <div class="conv-card" [class.active]="selectedConversation()?.id === conversation.id" [class.unread]="conversation.unread_count > 0" (click)="selectConversation(conversation)">
+                <div class="conv-card" tabindex="0" role="button" (keydown.enter)="selectConversation(conversation)" [class.active]="selectedConversation()?.id === conversation.id" [class.unread]="conversation.unread_count > 0" (click)="selectConversation(conversation)">
                   <div class="conv-left">
                     <img [src]="getParticipantAvatar(conversation)" [alt]="getParticipantName(conversation)" class="conv-avatar" appAvatarContextMenu (uploadAvatar)="openAvatarUpload()" (removeAvatar)="openAvatarUpload()">
                   </div>
@@ -137,13 +137,13 @@
         <div class="section-inner">
           <div class="chat-card">
             <div class="chat-top">
-              <button type="button" class="chat-back" (click)="selectedConversation.set(null)">
+              <button type="button" class="chat-back" aria-label="Back to conversations" (click)="closeThread()">
                 <lucide-icon [img]="ChevronLeft" [size]="16"></lucide-icon>
               </button>
               <img [src]="getParticipantAvatar(selectedConversation()!)" [alt]="getParticipantName(selectedConversation()!)" class="chat-avatar">
               <div class="chat-meta">
                 <h3>{{ getParticipantName(selectedConversation()!) }}</h3>
-                <span class="chat-status">Active</span>
+                <span class="chat-status" aria-live="polite">{{ websocketService.getTypingUsers(selectedConversation()!.id).length ? 'Typing...' : 'Private conversation' }}</span>
               </div>
             </div>
 
@@ -170,8 +170,10 @@
                       <img [src]="getParticipantAvatar(selectedConversation()!)" [alt]="message.sender_first_name" class="msg-avatar">
                     }
                     <div class="msg-bubble">
+                      @if (message.reply_to_message_id) { <blockquote>{{ quote(message.reply_to_message_id) }}</blockquote> }
                       <p>{{ message.content }}</p>
-                      <span class="msg-time">{{ formatMessageTime(message.created_at) }}</span>
+                      <button class="quote-action" type="button" (click)="reply.set(message); composer.focus()">Reply</button>
+                      <span class="msg-time">{{ formatMessageTime(message.created_at) }} @if (isMyMessage(message)) { {{ message.read_by?.length ? "Read" : "Sent" }} }</span>
                     </div>
                   </div>
                 }
@@ -179,9 +181,13 @@
             </div>
 
             <div class="chat-input">
+              @if (sendError()) { <p role="alert">{{ sendError() }}</p> }
+              @if (reply(); as target) {
+                <div class="reply-preview"><span>{{ target.content }}</span><button type="button" (click)="reply.set(null)">Cancel reply</button></div>
+              }
               <form (submit)="sendMessage(); $event.preventDefault()">
-                <input type="text" [(ngModel)]="newMessage" name="message" placeholder="Type a message..." class="msg-input" [disabled]="sendingMessage()" (input)="onMessageInput()" />
-                <button type="submit" class="send-btn" [disabled]="!newMessage().trim() || sendingMessage()">
+                <textarea #composer rows="2" aria-label="Message" maxlength="4000" [ngModel]="newMessage()" (ngModelChange)="newMessage.set($event); onMessageInput()" name="message" placeholder="Write a message" class="msg-input" [disabled]="sendingMessage()" (keydown)="composeKey($event)"></textarea>
+                <button type="submit" aria-label="Send message" class="send-btn" [disabled]="!newMessage().trim() || sendingMessage()">
                   @if (sendingMessage()) {
                     <span class="spinner-sm"></span>
                   } @else {

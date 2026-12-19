@@ -1,8 +1,8 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, SecurityContext } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 import { LucideAngularModule, Heart } from 'lucide-angular';
 import { SeoService } from '../../../core/services/seo.service';
 import { environment } from '../../../../environments/environment';
@@ -133,9 +133,14 @@ export class BlogPostComponent implements OnInit {
     });
   }
   
-  getSafeContent(): SafeHtml {
+  /**
+   * SECURITY: run post HTML through Angular's sanitizer instead of bypassing it, so a
+   * compromised editor account or a tampered record cannot inject script into every
+   * reader's session (which would expose their stored access token).
+   */
+  getSafeContent(): string {
     const content = this.post()?.content || '';
-    return this.sanitizer.bypassSecurityTrustHtml(content);
+    return this.sanitizer.sanitize(SecurityContext.HTML, content) || '';
   }
   
   toggleLike(): void {

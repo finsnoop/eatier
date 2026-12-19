@@ -1,10 +1,11 @@
+const { authenticateToken, requireBusinessOwner, requireOwnedBusiness, optionalAuth, isAdmin } = require('../middleware/auth');
 const express = require('express');
 const pool = require('../config/database');
 const router = express.Router();
 const { setBusinessCuisines, refreshPriceClassification } = require('../utils/businessCuisines');
 
 // Get all businesses
-router.get('/', async (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
     try {
       const {
         page = 1,
@@ -186,7 +187,7 @@ const businessIds = result.rows.map(b => b.id);
       id: business.id,
       ownerId: business.owner_id,
       ownerName: business.owner_name,
-      ownerEmail: business.owner_email,
+      ownerEmail: isAdmin(req) ? business.owner_email : undefined,
       businessName: business.business_name,
       businessType: business.business_type,
       cuisineTypes: business.cuisine_types || [], // Array of cuisine slugs (legacy)
@@ -239,7 +240,7 @@ res.json({
 });
 
 // Get business by ID or slug (PUBLIC endpoint)
-router.get('/:businessId', async (req, res) => {
+router.get('/:businessId', optionalAuth, async (req, res) => {
   try {
     const { businessId } = req.params;
 
@@ -317,7 +318,7 @@ const result = await pool.query(query, [businessId]);
         id: business.id,
         ownerId: business.owner_id,
         ownerName: business.owner_name,
-        ownerEmail: business.owner_email,
+        ownerEmail: isAdmin(req) ? business.owner_email : undefined,
         businessName: business.business_name,
         businessType: business.business_type,
         // Legacy slug array, kept for existing consumers.
@@ -367,10 +368,9 @@ const result = await pool.query(query, [businessId]);
 });
 
 // Create new business
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, requireBusinessOwner, async (req, res) => {
   try {
     const {
-      ownerId,
       businessName,
       businessType,
       email,
@@ -387,6 +387,7 @@ facilities = [],
       } = req.body;
 
     // Validate required fields
+    const ownerId = req.user.id;
     if (!ownerId || !businessName || !businessType || !email || !phone || !country) {
       return res.status(400).json({
         error: 'Owner ID, business name, type, email, phone, and country are required'
@@ -401,11 +402,11 @@ facilities = [],
 
     const result = await pool.query(`
       INSERT INTO businesses (
-        owner_id, business_name, business_type, email, phone, country,
+        tenant_id, owner_id, business_name, business_type, email, phone, country,
         address, sustainability_ethos, opens_at, closes_at, facilities,
         location_links, bio
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      VALUES ((SELECT tenant_id FROM users WHERE id = $1), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
     `, [
       ownerId, businessName, businessType, email, phone, country,
@@ -460,7 +461,7 @@ const business = result.rows[0];
 });
 
 // Update business
-router.put('/:businessId', async (req, res) => {
+router.put('/:businessId', authenticateToken, requireBusinessOwner, requireOwnedBusiness, async (req, res) => {
   try {
     const { businessId } = req.params;
     const {
@@ -633,7 +634,7 @@ result = await pool.query(
 });
 
 // Freeze business account
-router.post('/:businessId/freeze', async (req, res) => {
+router.post('/:businessId/freeze', authenticateToken, requireBusinessOwner, requireOwnedBusiness, async (req, res) => {
   try {
     const { businessId } = req.params;
     const { duration, reason } = req.body;
@@ -690,7 +691,7 @@ router.post('/:businessId/freeze', async (req, res) => {
 });
 
 // Delete business
-router.delete('/:businessId', async (req, res) => {
+router.delete('/:businessId', authenticateToken, requireBusinessOwner, requireOwnedBusiness, async (req, res) => {
   try {
     const { businessId } = req.params;
     const { confirmDelete } = req.body;

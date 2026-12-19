@@ -762,3 +762,39 @@ $radius-xl: 12px;
     }
   }
 }
+
+.messages-page {
+  --ink:#354f65;
+  --line:#ddd8d0;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px;
+  .msg-header,.msg-controls,.msg-chat,.msg-body { padding:0; min-width:0 }
+  .section-inner { max-width:none; padding:0 }
+  .section-title { font-size:1.4rem; line-height:1.25 }
+  .conv-list { display:flex; flex-direction:column; gap:4px }
+  .conv-card { padding:12px; border-radius:10px; box-shadow:none }
+  .conv-card.active { background:#eee8df; border-color:#c6b69d }
+  .chat-card { display:flex; flex-direction:column; height:clamp(400px,72dvh,860px); border-color:var(--line) }
+  .messages-container { flex:1; min-height:0; height:auto; background:#f8f6f1; padding:16px; overflow:auto }
+  .msg .msg-bubble { min-width:0; box-shadow:none; background:white; color:var(--ink); border-radius:14px 14px 14px 4px }
+  .msg.my .msg-bubble { background:#435e74; color:white; border-radius:14px 14px 4px 14px }
+  .msg-bubble p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.94rem; line-height:1.5; color:inherit }
+  .quote-action,.reply-preview button { background:none; color:inherit; font:inherit; font-size:.78rem; border:0; cursor:pointer; padding:4px 0; text-decoration:underline }
+  blockquote,.reply-preview { margin:0 0 6px; padding:6px 10px; border-left:3px solid #bd9e72; font-size:.85rem; background:#90806c14; overflow-wrap:anywhere }
+  .reply-preview { display:flex; justify-content:space-between; gap:8px }
+  .reply-preview span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+  .reply-preview button { flex:none }
+  .chat-input { padding:12px; border-top:1px solid var(--line) }
+  .chat-input form { display:flex; align-items:center; gap:10px }
+  .chat-input .msg-input { flex:1; min-width:0; resize:none; font:inherit; border:1px solid var(--line); border-radius:14px; padding:10px }
+  .chat-input .send-btn { background:var(--ink); color:white }
+}
+@media(min-width:960px) {
+  .messages-page.thread-open {
+    grid-template-columns:minmax(245px,32%) minmax(0,1fr);
+    .msg-header,.msg-controls { grid-column:1/-1 }
+    .msg-body { max-height:72dvh; overflow:auto }
+  }
+}
+@media(max-width:959px) {
+  .thread-open { .msg-body,.msg-controls,.msg-header { display:none } .chat-card { height:calc(100dvh - 140px) } }
+}

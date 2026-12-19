@@ -18,7 +18,30 @@ function zapperUrls() {
 }
 
 function newRef(prefix) {
-  return `ZAP_${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  return `ZAP_${prefix}_${Date.now()}_${require('crypto').randomBytes(6).toString('hex')}`;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * MONEY: a payment only counts if Zapper reports at least the amount we asked for.
+ * Without this, a session created for R1 could activate a R999 plan.
+ */
+function amountCoversExpected(expected, paid) {
+  const want = parseFloat(expected);
+  if (!Number.isFinite(want) || want <= 0) return false;
+  return Number.isFinite(paid) && paid + 0.01 >= want;
+}
+
+async function markAmountMismatch(reference, paid) {
+  await pool.query(`
+    UPDATE payment_transactions
+    SET status = 'failed',
+        metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('failure_reason', 'amount_mismatch', 'paid_amount', $2::numeric),
+        updated_at = CURRENT_TIMESTAMP
+    WHERE reference = $1 AND status IS DISTINCT FROM 'success'
+  `, [reference, paid]);
+  console.error(`Zapper payment ${reference} paid ${paid} which is less than the amount owed; not activated`);
 }
 
 /**
@@ -87,7 +110,7 @@ router.get('/health', async (req, res) => {
     });
     res.json({ ok: true, sessionId: result.sessionId, message: 'Zapper reachable and credentials valid' });
   } catch (error) {
-    res.status(503).json({ ok: false, error: error.message });
+    res.status(503).json({ ok: false, error: 'Zapper is unreachable' });
   }
 });
 
@@ -98,28 +121,79 @@ router.get('/health', async (req, res) => {
  */
 router.post('/initialize', authenticateToken, async (req, res) => {
   try {
-    if (!zapperService.isConfigured()) {
-      return res.status(503).json({ error: 'Zapper is not configured' });
-    }
-
     const { type, amountZAR, planId, adCampaignId, bookingId, billingCycle } = req.body;
     const userId = req.user.userId;
     const tenantId = req.user.tenant_id;
 
-    if (!type || !amountZAR || amountZAR <= 0 || ![ 'subscription', 'ad_campaign', 'booking' ].includes(type)) {
+    const requested = Number(amountZAR);
+    if (!type || !Number.isFinite(requested) || requested <= 0 || ![ 'subscription', 'ad_campaign', 'booking' ].includes(type)) {
       return res.status(400).json({ error: 'type and a positive amountZAR are required' });
     }
+    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+    // Validate the request before reporting provider availability
+    if (!zapperService.isConfigured()) {
+      return res.status(503).json({ error: 'Zapper is not configured' });
+    }
 
-    // MONEY/SECURITY: for ad campaigns, only the owner may pay, and the amount
-    // must match the campaign budget (no funding arbitrary campaigns / amounts).
-    let adAmount = amountZAR;
+    // MONEY/SECURITY: the amount charged always comes from the database, never the client.
+    let adAmount = requested;
+    let resolvedPlanId = null;
+
+    if (type === 'subscription') {
+      if (!planId) return res.status(400).json({ error: 'planId is required for a subscription payment' });
+      const planResult = await pool.query(`
+        SELECT sp.id, sp.monthly_price, sp.yearly_price
+        FROM subscription_plans sp
+        JOIN tenants t ON sp.tenant_id = t.id
+        WHERE t.slug = 'itiyum' AND (sp.plan_code = $1 OR sp.id::text = $1)
+        LIMIT 1
+      `, [String(planId)]);
+      if (planResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Plan not found' });
+      }
+      const plan = planResult.rows[0];
+      const price = parseFloat(cycle === 'yearly' ? plan.yearly_price : plan.monthly_price);
+      if (!Number.isFinite(price) || price <= 0) {
+        return res.status(400).json({ error: 'This plan does not require payment' });
+      }
+      if (Math.abs(price - requested) > 0.01) {
+        return res.status(409).json({ error: 'The plan price has changed. Please refresh and try again.', amount: price });
+      }
+      adAmount = price;
+      resolvedPlanId = plan.id;
+    }
+
+    if (type === 'booking') {
+      if (!bookingId || !UUID_RE.test(String(bookingId))) {
+        return res.status(400).json({ error: 'bookingId is required for a booking payment' });
+      }
+      const bookingResult = await pool.query(
+        "SELECT COALESCE(NULLIF(total_amount, 0), tier_price) AS amount, status FROM bookings WHERE id = $1 AND user_id = $2",
+        [bookingId, userId]
+      );
+      if (bookingResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Booking not found' });
+      }
+      const owed = parseFloat(bookingResult.rows[0].amount);
+      if (!Number.isFinite(owed) || owed <= 0) {
+        return res.status(400).json({ error: 'This booking does not require payment' });
+      }
+      if (Math.abs(owed - requested) > 0.01) {
+        return res.status(400).json({ error: 'Payment amount does not match the booking amount' });
+      }
+      adAmount = owed;
+    }
+
     if (type === 'ad_campaign') {
       if (!adCampaignId) {
         return res.status(400).json({ error: 'adCampaignId is required for an ad campaign payment' });
       }
+      if (!UUID_RE.test(String(adCampaignId))) {
+        return res.status(404).json({ error: 'Ad campaign not found' });
+      }
       const adResult = await pool.query(
-        'SELECT id, total_budget, payment_required FROM ad_campaigns WHERE id = $1 AND user_id = $2',
-        [adCampaignId, userId]
+        'SELECT id, total_budget, payment_required FROM ad_campaigns WHERE id = $1 AND user_id = $2 AND tenant_id = $3',
+        [adCampaignId, userId, tenantId]
       );
       if (adResult.rows.length === 0) {
         return res.status(404).json({ error: 'Ad campaign not found' });
@@ -128,8 +202,8 @@ router.post('/initialize', authenticateToken, async (req, res) => {
       if (ad.payment_required === false) {
         return res.status(400).json({ error: 'This ad campaign has already been paid for' });
       }
-      adAmount = parseFloat(ad.total_budget) || amountZAR;
-      if (Math.abs(adAmount - amountZAR) > 0.01) {
+      adAmount = parseFloat(ad.total_budget);
+      if (!Number.isFinite(adAmount) || adAmount <= 0 || Math.abs(adAmount - requested) > 0.01) {
         return res.status(400).json({ error: 'Payment amount does not match the ad campaign budget' });
       }
     }
@@ -138,9 +212,10 @@ router.post('/initialize', authenticateToken, async (req, res) => {
       type,
       user_id: userId,
       tenant_id: tenantId,
-      ...(planId ? { plan_id: planId, billing_cycle: billingCycle || 'monthly' } : {}),
-      ...(adCampaignId ? { ad_campaign_id: adCampaignId } : {}),
-      ...(bookingId ? { booking_id: bookingId } : {})
+      expected_amount: adAmount,
+      ...(type === 'subscription' ? { plan_id: resolvedPlanId, billing_cycle: cycle } : {}),
+      ...(type === 'ad_campaign' ? { ad_campaign_id: adCampaignId } : {}),
+      ...(type === 'booking' ? { booking_id: bookingId } : {})
     };
 
     const reference = newRef(type.toUpperCase());
@@ -181,8 +256,8 @@ router.post('/initialize', authenticateToken, async (req, res) => {
       amount: adAmount
     });
   } catch (error) {
-    console.error('Zapper initialize error:', error);
-    res.status(500).json({ error: error.message || 'Failed to initialize Zapper payment' });
+    console.error('Zapper initialize error:', error.message);
+    res.status(500).json({ error: 'Failed to initialize Zapper payment' });
   }
 });
 
@@ -214,7 +289,11 @@ router.post('/webhook', async (req, res) => {
       return res.status(200).json({ received: true, alreadyProcessed: true });
     }
 
-    const amount = (notification.amount || 0) / 100; // cents -> ZAR
+    const amount = (Number(notification.amount) || 0) / 100; // cents -> ZAR
+    if (status === 'Success' && !amountCoversExpected(tx.rows[0].metadata?.expected_amount ?? tx.rows[0].amount, amount)) {
+      await markAmountMismatch(reference, amount);
+      return res.status(200).json({ received: true });
+    }
     const finalized = await finalizeTransaction(reference, status, {
       paidAt: notification.paymentUTCDate || null,
       amount
@@ -226,7 +305,7 @@ router.post('/webhook', async (req, res) => {
 
     res.status(200).json({ received: true });
   } catch (error) {
-    console.error('Zapper webhook error:', error);
+    console.error('Zapper webhook error:', error.message);
     res.status(500).json({ error: 'Webhook processing failed' });
   }
 });
@@ -237,23 +316,44 @@ router.post('/webhook', async (req, res) => {
  */
 router.get('/verify', authenticateToken, async (req, res) => {
   try {
-    const { sessionId, reference } = req.query;
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : null;
+    const reference = typeof req.query.reference === 'string' ? req.query.reference : null;
+    const isAdmin = (req.user.roles || []).includes('Itiyum Admin');
     let payment;
+
+    // SECURITY: look the transaction up first and require that it belongs to the caller.
+    const own = await pool.query(
+      `SELECT reference FROM payment_transactions
+        WHERE (reference = $1 OR metadata->>'zapper_session_id' = $2)
+          AND ($3::boolean OR user_id = $4)
+        LIMIT 1`,
+      [reference, sessionId, isAdmin, req.user.id]
+    );
+    if (!sessionId && !reference) {
+      return res.status(400).json({ error: 'sessionId or reference is required' });
+    }
+    if (own.rows.length === 0) {
+      return res.status(404).json({ error: 'Payment not found' });
+    }
 
     if (sessionId) {
       payment = await zapperService.getPaymentBySession(sessionId);
-    } else if (reference) {
-      payment = await zapperService.getPaymentByReference(reference);
     } else {
-      return res.status(400).json({ error: 'sessionId or reference is required' });
+      payment = await zapperService.getPaymentByReference(reference);
     }
 
     const status = normalizeZapperStatus(payment.paymentStatus);
 
-    if (payment.merchantOrderId) {
+    if (payment.merchantOrderId && payment.merchantOrderId === own.rows[0].reference) {
       const tx = await pool.query('SELECT * FROM payment_transactions WHERE reference = $1', [payment.merchantOrderId]);
       if (tx.rows.length > 0) {
-        const amount = (payment.amount || 0) / 100;
+        const amount = (Number(payment.amount) || 0) / 100;
+
+        if (status === 'Success' && tx.rows[0].status !== 'success' &&
+            !amountCoversExpected(tx.rows[0].metadata?.expected_amount ?? tx.rows[0].amount, amount)) {
+          await markAmountMismatch(payment.merchantOrderId, amount);
+          return res.json({ success: false, status: 'Failed', userMessage: 'The amount paid does not match the amount owed.' });
+        }
 
         if (tx.rows[0].status !== 'success') {
           const finalized = await finalizeTransaction(payment.merchantOrderId, status, {
@@ -275,8 +375,8 @@ router.get('/verify', authenticateToken, async (req, res) => {
       userMessage: payment.userMessage
     });
   } catch (error) {
-    console.error('Zapper verify error:', error);
-    res.status(500).json({ error: error.message || 'Failed to verify payment' });
+    console.error('Zapper verify error:', error.message);
+    res.status(500).json({ error: 'Failed to verify payment' });
   }
 });
 
@@ -338,6 +438,12 @@ async function applySuccess(metadata, reference, payment) {
     }
 
     await pool.query('UPDATE payment_transactions SET ad_campaign_id = $1 WHERE reference = $2', [metadata.ad_campaign_id, reference]);
+
+  } else if (metadata.type === 'guest_order' && metadata.order_id) {
+    await pool.query(`
+      UPDATE orders SET payment_status = 'paid', status = 'confirmed', updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND payment_status IS DISTINCT FROM 'paid'
+    `, [metadata.order_id]);
 
   } else if (metadata.type === 'booking') {
     await pool.query(`

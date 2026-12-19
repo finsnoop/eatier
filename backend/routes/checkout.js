@@ -9,6 +9,8 @@ const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM, MI
 const zapperService = require('../services/zapperService');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderConfirmation } = require('../services/emailService');
+const crypto = require('crypto');
+const { priceItemsFromMenu, PricingError, round2 } = require('../utils/orderPricing');
 
 // Apply authentication to all routes
 router.use(authenticateToken);
@@ -33,6 +35,7 @@ router.post('/:cartId/calculate-delivery', async (req, res) => {
       FROM shopping_carts sc
       JOIN businesses b ON sc.business_id = b.id
       WHERE sc.id = $1 AND sc.user_id = $2 AND sc.tenant_id = $3 AND sc.status = 'active'
+      FOR UPDATE OF sc
     `, [cartId, userId, tenantId]);
 
     if (cartResult.rows.length === 0) {
@@ -76,8 +79,7 @@ router.post('/:cartId/calculate-delivery', async (req, res) => {
   } catch (error) {
     console.error('Error calculating delivery fee:', error);
     res.status(500).json({ 
-      error: 'Failed to calculate delivery fee',
-      details: error.message 
+      error: 'Failed to calculate delivery fee' 
     });
   }
 });
@@ -192,7 +194,7 @@ router.get('/:cartId/summary', async (req, res) => {
             distanceKm: 5,
             deliveryFee: deliveryFee,
             duration: '20-30 mins',
-            error: err.message
+            error: 'Distance service unavailable'
           };
         }
       } else {
@@ -267,6 +269,19 @@ router.post('/:cartId', async (req, res) => {
       addressLabel = 'Home'
     } = req.body;
 
+    if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid payment method' });
+    }
+    if (scheduledTime !== undefined && scheduledTime !== null && scheduledTime !== '') {
+      const when = new Date(scheduledTime);
+      if (!Number.isFinite(when.getTime()) || when < new Date(Date.now() - 5 * 60 * 1000) ||
+          when > new Date(Date.now() + 30 * 24 * 3600 * 1000)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Choose a delivery time within the next 30 days' });
+      }
+    }
+
     // Get cart with items
     const cartResult = await client.query(`
       SELECT sc.*, 
@@ -329,7 +344,7 @@ router.post('/:cartId', async (req, res) => {
           distanceKm: 5,
           deliveryFee: deliveryFee,
           duration: '20-30 mins',
-          error: err.message
+          error: 'Distance service unavailable'
         };
       }
     } else if (cart.order_type === 'delivery') {
@@ -337,14 +352,44 @@ router.post('/:cartId', async (req, res) => {
     }
 
     // Calculate final pricing
-    const subtotal = parseFloat(cart.subtotal) || 0;
+    // MONEY: re-price every line from the current menu. Cart rows keep the price from
+    // when they were added, and the item may have been repriced or withdrawn since.
+    const repriced = await priceItemsFromMenu(client, cart.business_id, items.map(i => ({
+      menuItemId: i.menu_item_id,
+      quantity: Number(i.quantity),
+      customizations: i.customizations,
+      specialInstructions: i.special_instructions
+    })));
+    const priceByItem = new Map(repriced.lines.map(l => [l.menuItemId, l.unitPrice]));
+    for (const item of items) {
+      item.unit_price = priceByItem.get(item.menu_item_id);
+      item.total_price = round2(item.unit_price * Number(item.quantity));
+    }
+    const subtotal = repriced.subtotal;
     const taxRate = 0.15;
-    const taxAmount = subtotal * taxRate;
-    const discountAmount = parseFloat(cart.discount_amount) || 0;
-    const totalAmount = subtotal + taxAmount + deliveryFee - discountAmount;
+    const taxAmount = round2(subtotal * taxRate);
+
+    // MONEY: re-validate the promo against the final subtotal. It was calculated when
+    // applied, so removing items afterwards kept a discount the order no longer earned.
+    let discountAmount = 0;
+    if (cart.promotion_id) {
+      const promo = await client.query(`
+        SELECT discount_type, discount_value, minimum_order, max_discount FROM promotions
+        WHERE id = $1 AND status = 'active' AND start_date <= CURRENT_TIMESTAMP AND end_date >= CURRENT_TIMESTAMP
+      `, [cart.promotion_id]);
+      const p = promo.rows[0];
+      if (p && !(p.minimum_order && subtotal < parseFloat(p.minimum_order))) {
+        discountAmount = p.discount_type === 'percentage'
+          ? subtotal * (parseFloat(p.discount_value) / 100)
+          : parseFloat(p.discount_value) || 0;
+        if (p.max_discount) discountAmount = Math.min(discountAmount, parseFloat(p.max_discount));
+      }
+    }
+    discountAmount = round2(Math.max(0, Math.min(discountAmount, subtotal)));
+    const totalAmount = round2(subtotal + taxAmount + deliveryFee - discountAmount);
 
     // Generate order number
-    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
+    const orderNumber = `ORD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     // Format items for order
     const orderItems = items.map(item => ({
@@ -594,7 +639,10 @@ router.post('/:cartId', async (req, res) => {
     res.json(response);
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error processing checkout:', error);
+    if (error instanceof PricingError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    console.error('Error processing checkout:', error.message);
     
     // Provide detailed error messages
     let errorMessage = 'Failed to process checkout';
@@ -610,16 +658,10 @@ router.post('/:cartId', async (req, res) => {
       errorMessage = 'Missing required data. Please fill in all fields.';
       statusCode = 400;
     } else if (error.message && error.message.includes('Zapper')) {
-      errorMessage = `Payment service error: ${error.message}. Please try a different payment method or contact support.`;
+      errorMessage = 'The payment service is unavailable. Please try a different payment method or contact support.';
       statusCode = 503;
-    } else if (error.message) {
-      errorMessage = `Checkout failed: ${error.message}`;
     }
-    
-    res.status(statusCode).json({ 
-      error: errorMessage,
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    res.status(statusCode).json({ error: errorMessage });
   } finally {
     client.release();
   }
@@ -651,6 +693,13 @@ router.post('/addresses', async (req, res) => {
     if (!addressLine1 || !city) {
       return res.status(400).json({ error: 'Address line 1 and city are required' });
     }
+    const tooLong = [[label, 50], [recipientName, 200], [phone, 40], [addressLine1, 300], [addressLine2, 300],
+      [city, 120], [state, 120], [postalCode, 20], [country, 100], [deliveryInstructions, 500]]
+      .some(([v, max]) => v !== undefined && v !== null && (typeof v !== 'string' || v.length > max));
+    if (tooLong) return res.status(400).json({ error: 'One of the address fields is invalid or too long' });
+    const addrCount = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM user_delivery_addresses WHERE user_id = $1 AND is_active = true', [userId]);
+    if (addrCount.rows[0].n >= 20) return res.status(400).json({ error: 'You can save up to 20 addresses' });
 
     // If this is set as default, unset other defaults
     if (isDefault) {

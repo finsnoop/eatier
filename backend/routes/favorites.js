@@ -6,7 +6,10 @@ const router = express.Router();
 // Get all favorites for a user
 router.get('/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    // SECURITY: consumers share the platform tenant, so tenant scoping alone would
+    // expose other users' favorites. Only the caller's own favorites are returned.
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
+    const userId = req.user.id;
     const tenantId = req.user.tenant_id;
 
     const result = await pool.query(`
@@ -44,7 +47,8 @@ router.get('/:userId', authenticateToken, async (req, res) => {
 // Get collections for a user
 router.get('/collections/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
+    const userId = req.user.id;
     const tenantId = req.user.tenant_id;
 
     const result = await pool.query(`
@@ -135,9 +139,9 @@ router.patch('/:favoriteId', authenticateToken, async (req, res) => {
 
     const result = await pool.query(`
       UPDATE favorites SET notes = $1
-      WHERE id = $2 AND tenant_id = $3
+      WHERE id = $2 AND tenant_id = $3 AND user_id = $4
       RETURNING *
-    `, [notes, favoriteId, tenantId]);
+    `, [notes, favoriteId, tenantId, req.user.id]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Favorite not found' });
@@ -157,8 +161,8 @@ router.delete('/:favoriteId', authenticateToken, async (req, res) => {
     const tenantId = req.user.tenant_id;
 
     const result = await pool.query(`
-      DELETE FROM favorites WHERE id = $1 AND tenant_id = $2 RETURNING id
-    `, [favoriteId, tenantId]);
+      DELETE FROM favorites WHERE id = $1 AND tenant_id = $2 AND user_id = $3 RETURNING id
+    `, [favoriteId, tenantId, req.user.id]);
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Favorite not found' });

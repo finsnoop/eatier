@@ -25,7 +25,7 @@ async function checkMaintenanceMode(req, res, next) {
     if (token) {
       try {
         // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         // Get user role from database
         const client = await pool.connect();

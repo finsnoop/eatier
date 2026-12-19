@@ -122,7 +122,11 @@
             }
           </ul>
           <a class="placement-count" href="/grow#placements">{{ tier.placementCount }} placement types</a>
-          <button type="button" class="btn-primary" (click)="navigateToCreateAd(tier.name)">Advertise with {{ tier.title }}</button>
+          @if (!isAuthenticated() || canAdvertise()) {
+            <button type="button" class="btn-primary" (click)="navigateToCreateAd(tier.name)">Advertise with {{ tier.title }}</button>
+          } @else {
+            <small>Campaigns are available to business owners and specialists.</small>
+          }
         </article>
       }
     </div>

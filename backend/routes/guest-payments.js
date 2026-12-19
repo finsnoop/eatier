@@ -13,7 +13,13 @@ router.post('/initialize', async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    const { orderId, amount, paymentMethod, returnUrl, cancelUrl, guestInfo } = req.body;
+    const { orderId, amount, paymentMethod, guestInfo } = req.body;
+    // SECURITY: only allow redirects back to our own frontend (no open redirect via the
+    // payment provider).
+    const frontend = (process.env.FRONTEND_URL || 'https://itiyum.com').split(',')[0].trim().replace(/\/+$/, '');
+    const sameOrigin = (u) => { try { return new URL(u).origin === new URL(frontend).origin; } catch { return false; } };
+    const returnUrl = sameOrigin(req.body.returnUrl) ? req.body.returnUrl : `${frontend}/payment/callback?provider=zapper`;
+    const cancelUrl = sameOrigin(req.body.cancelUrl) ? req.body.cancelUrl : `${frontend}/`;
 
     // Validate required fields
     if (!orderId || !amount || !paymentMethod || !returnUrl || !cancelUrl) {
@@ -105,6 +111,9 @@ router.post('/initialize', async (req, res) => {
           guestName: guestInfo.name,
           guestEmail: guestInfo.email,
           guestPhone: guestInfo.phone,
+          type: 'guest_order',
+          order_id: orderId,
+          expected_amount: parseFloat(order.total_amount),
           orderNumber: order.order_number,
           businessName: order.business_name,
           zapper_session_id: sessionId
@@ -128,7 +137,7 @@ router.post('/initialize', async (req, res) => {
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error initializing guest payment:', error);
-    res.status(500).json({ error: 'Failed to initialize payment: ' + error.message });
+    res.status(500).json({ error: 'Failed to initialize payment' });
   } finally {
     client.release();
   }
@@ -139,6 +148,11 @@ router.post('/initialize', async (req, res) => {
  * Webhook for payment gateway callbacks
  */
 router.post('/webhook', async (req, res) => {
+  // SECURITY: retired. This endpoint was unauthenticated and unsigned, so anyone could
+  // mark any order as paid. Payment results now arrive only through the signature-
+  // validated Zapper notification (/api/payments/zapper/webhook).
+  return res.status(410).json({ error: 'Payment confirmations are received directly from the payment provider.' });
+  /* eslint-disable no-unreachable */
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -201,6 +215,7 @@ router.post('/webhook', async (req, res) => {
   } finally {
     client.release();
   }
+  /* eslint-enable no-unreachable */
 });
 
 /**

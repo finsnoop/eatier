@@ -51,7 +51,10 @@ try {
     console.log(isProduction ? '🌐 Using Neon production database' : '💻 Using local DATABASE_URL');
     connectionConfig = {
       connectionString: cleanDbUrl,
-      ssl: isProduction ? { rejectUnauthorized: false } : false
+      // Verify the server certificate unless explicitly disabled (self-signed setups only).
+      ssl: isProduction
+        ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+        : false
     };
   } else {
     // Fallback: Use individual DB_* environment variables (local development only)
@@ -66,19 +69,63 @@ try {
     };
   }
 
+  // Bounded pool with timeouts: requests fail fast instead of hanging forever when the
+  // pool is exhausted, and a runaway query cannot hold a connection indefinitely.
+  Object.assign(connectionConfig, {
+    max: parseInt(process.env.DB_POOL_MAX, 10) || 20,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: parseInt(process.env.DB_CONNECT_TIMEOUT_MS, 10) || 10000,
+    statement_timeout: parseInt(process.env.DB_STATEMENT_TIMEOUT_MS, 10) || 30000,
+    idle_in_transaction_session_timeout: 60000,
+    application_name: 'itiyum-api'
+  });
+
   pool = new Pool(connectionConfig);
 
-  pool.on('connect', () => {
-    console.log('✅ Connected to PostgreSQL database');
+  // An error on an idle client (DB restart, network blip) must not kill the API.
+  // pg discards the broken client and the pool reconnects on the next query.
+  pool.on('error', (err) => {
+    console.error('❌ Database idle client error:', err.message);
   });
 
-  pool.on('error', (err) => {
-    console.error('❌ Database connection error:', err.message);
-    // In serverless, don't exit the process
-    if (!isProduction) {
-      process.exit(-1);
+  // Safety net for transactions: if a route returns early after BEGIN without
+  // COMMIT/ROLLBACK, roll back before the client goes back to the pool. Otherwise
+  // the next request to get that client would run inside someone else's open
+  // transaction and its writes would never be committed.
+  const rawConnect = pool.connect.bind(pool);
+  pool.connect = async (...args) => {
+    if (args.length) return rawConnect(...args); // callback style: leave untouched
+    const client = await rawConnect();
+    // pg-pool assigns a fresh client.release on every checkout, so release is wrapped
+    // each time; query is wrapped once per physical connection.
+    if (!client.__txGuarded) {
+      client.__txGuarded = true;
+      client.__rawQuery = client.query.bind(client);
+      client.query = (...q) => {
+        const text = typeof q[0] === 'string' ? q[0] : q[0]?.text;
+        if (typeof text === 'string') {
+          const cmd = text.trim().slice(0, 16).toUpperCase();
+          if (cmd.startsWith('BEGIN') || cmd.startsWith('START TRANSACTION')) client.__inTx = true;
+          else if (cmd.startsWith('COMMIT') || cmd.startsWith('ROLLBACK') || cmd.startsWith('END')) client.__inTx = false;
+        }
+        return client.__rawQuery(...q);
+      };
     }
-  });
+    const rawQuery = client.__rawQuery;
+    const rawRelease = client.release.bind(client);
+    client.__inTx = false;
+    client.release = (err) => {
+      if (client.__inTx && !err) {
+        client.__inTx = false;
+        console.warn('⚠️  Connection released with an open transaction; rolling back');
+        rawQuery('ROLLBACK').then(() => rawRelease(), (e) => rawRelease(e));
+        return;
+      }
+      client.__inTx = false;
+      return rawRelease(err);
+    };
+    return client;
+  };
 
   // Health check function
   pool.healthCheck = async () => {

@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/database');
+const { authenticateToken } = require('../middleware/auth');
 // Paystack is no longer the payment partner (Zapper is). Retained but unused so
 // it can be re-integrated later.
 // const paystackService = require('../services/paystackService');
@@ -38,7 +39,7 @@ router.post('/purchase', async (req, res) => {
   /* eslint-disable no-unreachable */
   try {
     const { userId, email, listingType, billingCycle, businessId, specialistId } = req.body;
-    const tenantSlug = req.headers['x-tenant-slug'] || 'itiyum';
+    const tenantSlug = 'itiyum';
 
     if (!userId || !email || !listingType) {
       return res.status(400).json({ error: 'userId, email, and listingType are required' });
@@ -106,9 +107,10 @@ router.post('/purchase', async (req, res) => {
 });
 
 // Get user's active premium listings
-router.get('/user/:userId', async (req, res) => {
+router.get('/user/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    if (req.params.userId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
+    const userId = req.user.id;
 
     // Get businesses with premium status
     const businesses = await pool.query(`

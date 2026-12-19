@@ -137,10 +137,8 @@ export class SpecialistService {
   private apiUrl = `${environment.apiUrl}/specialist`;
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('auth_token');
     return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Content-Type': 'application/json'
     });
   }
 

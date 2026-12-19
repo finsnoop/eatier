@@ -4,39 +4,45 @@ const chatService = require('../services/chatService');
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
 
-// Rate limiting map (simple in-memory rate limiting)
-const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60000; // 1 minute
-const MAX_REQUESTS_PER_WINDOW = 10;
-const MAX_PUBLIC_REQUESTS_PER_WINDOW = 5; // Stricter limit for public users
+const expressRateLimit = require('express-rate-limit');
 
-/**
- * Simple rate limiting middleware
- */
-function rateLimiter(req, res, next) {
-  const userId = req.user?.id || req.ip;
-  const now = Date.now();
+// Rate limiting (express-rate-limit's store expires entries; the old Map grew forever).
+// Every message costs OpenAI tokens, so limits are per user (or IP when anonymous),
+// plus a daily ceiling for anonymous traffic.
+const perMinute = expressRateLimit({
+  windowMs: 60 * 1000,
+  max: (req) => (req.user ? 10 : 5),
+  keyGenerator: (req) => req.user?.id || req.ip,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a moment before trying again.' }
+});
+const publicDaily = expressRateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: parseInt(process.env.PUBLIC_CHAT_DAILY_LIMIT, 10) || 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Daily chat limit reached. Please sign in or try again tomorrow.' }
+});
+const rateLimiter = [perMinute];
 
-  if (!rateLimitMap.has(userId)) {
-    rateLimitMap.set(userId, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
-    return next();
-  }
+// Client-supplied history is untrusted: bound its size and keep only plain text turns.
+function boundedContext(ctx) {
+  if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) return {};
+  try { return JSON.stringify(ctx).length <= 4000 ? ctx : { pageName: String(ctx.pageName || '').slice(0, 100) }; }
+  catch (_) { return {}; }
+}
 
-  const userLimit = rateLimitMap.get(userId);
-
-  if (now > userLimit.resetTime) {
-    rateLimitMap.set(userId, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
-    return next();
-  }
-
-  if (userLimit.count >= MAX_REQUESTS_PER_WINDOW) {
-    return res.status(429).json({
-      error: 'Too many requests. Please wait a moment before trying again.'
-    });
-  }
-
-  userLimit.count++;
-  next();
+function sanitizeHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history.slice(-10)
+    .filter(m => m && typeof m === 'object')
+    .map(m => ({
+      isAI: m.isAI === true,
+      content: typeof m.content === 'string' ? m.content.slice(0, 2000) : '',
+      text: typeof m.text === 'string' ? m.text.slice(0, 2000) : undefined,
+      message: typeof m.message === 'string' ? m.message.slice(0, 2000) : undefined
+    }));
 }
 
 /**
@@ -60,9 +66,10 @@ function sanitizeInput(input) {
  * Send a message to the AI chatbot for PUBLIC (unauthenticated) users
  * Only provides information from public pages content
  */
-router.post('/public', rateLimiter, async (req, res) => {
+router.post('/public', publicDaily, perMinute, async (req, res) => {
   try {
-    const { message, pageContext } = req.body;
+    const { message } = req.body;
+    const pageContext = boundedContext(req.body.pageContext);
 
     if (!message || !message.trim()) {
       return res.status(400).json({ error: 'Message is required' });
@@ -76,7 +83,7 @@ router.post('/public', rateLimiter, async (req, res) => {
     }
 
     // Get conversation history for follow-up context (sent from frontend)
-    const conversationHistory = req.body.conversationHistory || [];
+    const conversationHistory = sanitizeHistory(req.body.conversationHistory);
 
     // Generate AI response with PUBLIC context only (no database access)
     const aiResponse = await chatService.generatePublicResponse(
@@ -96,7 +103,7 @@ router.post('/public', rateLimiter, async (req, res) => {
   } catch (error) {
     console.error('Error in public chat endpoint:', error);
 
-    if (error.message.includes('OpenAI')) {
+    if (String(error?.message || '').includes('OpenAI')) {
       return res.status(503).json({
         error: 'AI service is temporarily unavailable. Please try again later.'
       });
@@ -115,7 +122,8 @@ router.post('/public', rateLimiter, async (req, res) => {
  */
 router.post('/', authenticateToken, rateLimiter, async (req, res) => {
   try {
-    const { message, pageContext } = req.body;
+    const { message } = req.body;
+    const pageContext = boundedContext(req.body.pageContext);
 
     if (!message || !message.trim()) {
       return res.status(400).json({ error: 'Message is required' });
@@ -164,7 +172,7 @@ router.post('/', authenticateToken, rateLimiter, async (req, res) => {
   } catch (error) {
     console.error('Error in chat endpoint:', error);
 
-    if (error.message.includes('OpenAI')) {
+    if (String(error?.message || '').includes('OpenAI')) {
       return res.status(503).json({
         error: 'AI service is temporarily unavailable. Please try again later.'
       });
