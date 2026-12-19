@@ -1,5 +1,10 @@
 import { CommonModule, TitleCasePipe } from '@angular/common';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/services/auth.service';
+import { MediaUploadService } from '../../core/services/media-upload.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { FormsModule } from '@angular/forms';
@@ -64,70 +69,14 @@ export class FeedbackComponent implements OnInit {
   // Form
   feedbackForm: FormGroup;
 
-  // Mock data
-  recentFeedback = signal<FeedbackItem[]>([
-    {
-      id: '1',
-      type: 'feature',
-      subject: 'Dark mode support',
-      description: 'Would love to see a dark mode option for the app',
-      status: 'reviewed',
-      submittedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-      response: 'Thanks for the suggestion! Dark mode is planned for our next major release.'
-    },
-    {
-      id: '2',
-      type: 'bug',
-      subject: 'Search not working on mobile',
-      description: 'Restaurant search crashes on iPhone',
-      status: 'resolved',
-      submittedAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
-      response: 'This issue has been fixed in version 2.1.3. Please update your app.'
-    }
-  ]);
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private mediaUpload = inject(MediaUploadService);
+  readonly submitError = signal<string | null>(null);
 
-  communityStats = signal<CommunityStats>({
-    totalFeedback: 12847,
-    implementedSuggestions: 156,
-    bugsFixed: 89,
-    averageRating: 4.6
-  });
-
-  // Mock restaurants for search
-  private mockRestaurants: Restaurant[] = [
-    {
-      id: '1',
-      name: 'The Golden Spoon',
-      cuisine: 'Italian',
-      location: 'Downtown',
-      rating: 4.5,
-      image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=100&h=100&fit=crop'
-    },
-    {
-      id: '2',
-      name: 'Sakura Sushi',
-      cuisine: 'Japanese',
-      location: 'Midtown',
-      rating: 4.8,
-      image: 'https://images.unsplash.com/photo-1579027989536-b7b1f875659b?w=100&h=100&fit=crop'
-    },
-    {
-      id: '3',
-      name: 'Burger Palace',
-      cuisine: 'American',
-      location: 'Food Court',
-      rating: 4.2,
-      image: 'https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=100&h=100&fit=crop'
-    },
-    {
-      id: '4',
-      name: 'Spice Garden',
-      cuisine: 'Indian',
-      location: 'Little India',
-      rating: 4.7,
-      image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=100&h=100&fit=crop'
-    }
-  ];
+  // Real data only: the signed-in user's own feedback and aggregate platform numbers
+  recentFeedback = signal<FeedbackItem[]>([]);
+  communityStats = signal<CommunityStats>({ totalFeedback: 0, implementedSuggestions: 0, bugsFixed: 0, averageRating: 0 });
 
   constructor(private fb: FormBuilder) {
     this.feedbackForm = this.fb.group({
@@ -142,7 +91,16 @@ export class FeedbackComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Initialize component
+    this.http.get<CommunityStats>(`${environment.apiUrl}/feedback/stats`).subscribe({
+      next: (stats) => this.communityStats.set(stats),
+      error: () => {}
+    });
+    if (this.auth.isAuthenticated()) {
+      this.http.get<{ feedback: any[] }>(`${environment.apiUrl}/feedback/mine`).subscribe({
+        next: (r) => this.recentFeedback.set((r.feedback || []).map(f => ({ ...f, submittedAt: new Date(f.submittedAt) }))),
+        error: () => {}
+      });
+    }
   }
 
   // Feedback type selection
@@ -266,20 +224,28 @@ export class FeedbackComponent implements OnInit {
   }
 
   // Restaurant search functionality
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
   searchRestaurants(): void {
-    const query = this.restaurantQuery.toLowerCase().trim();
-    if (!query) {
+    const query = this.restaurantQuery.trim();
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    if (query.length < 2) {
       this.restaurantResults.set([]);
       return;
     }
-
-    const results = this.mockRestaurants.filter(restaurant =>
-      restaurant.name.toLowerCase().includes(query) ||
-      restaurant.cuisine.toLowerCase().includes(query) ||
-      restaurant.location.toLowerCase().includes(query)
-    );
-
-    this.restaurantResults.set(results);
+    this.searchTimer = setTimeout(() => {
+      this.http.get<{ businesses: any[] }>(`${environment.apiUrl}/businesses`, { params: { search: query, limit: '6' } }).subscribe({
+        next: (r) => this.restaurantResults.set((r.businesses || []).map(b => ({
+          id: b.id,
+          name: b.businessName,
+          cuisine: b.cuisines?.[0]?.name || b.cuisineTypes?.[0] || '',
+          location: [b.city, b.country].filter(Boolean).join(', ') || b.address || '',
+          rating: Number(b.averageRating) || 0,
+          image: b.backgroundImage || b.profilePhotos?.[0] || ''
+        }))),
+        error: () => this.restaurantResults.set([])
+      });
+    }, 250);
   }
 
   selectRestaurant(restaurant: Restaurant): void {
@@ -391,33 +357,32 @@ export class FeedbackComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
+    this.submitError.set(null);
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      // Create feedback object
+      // Upload image attachments first; only their URLs are sent
+      const attachments: string[] = [];
+      for (const file of this.attachedFiles().filter(f => f.type.startsWith('image/')).slice(0, 5)) {
+        attachments.push(await this.mediaUpload.upload(file, 'posts'));
+      }
       const feedbackData = {
         type: this.selectedFeedbackType(),
         subject: this.feedbackForm.get('subject')?.value,
         description: this.feedbackForm.get('description')?.value,
         rating: this.rating() > 0 ? this.rating() : undefined,
-        restaurant: this.selectedRestaurant(),
+        restaurantId: this.selectedRestaurant()?.id,
         priority: this.feedbackForm.get('priority')?.value,
         stepsToReproduce: this.feedbackForm.get('stepsToReproduce')?.value,
         name: this.feedbackForm.get('name')?.value,
         email: this.feedbackForm.get('email')?.value,
         anonymous: this.feedbackForm.get('anonymous')?.value,
-        attachments: this.attachedFiles(),
-        submittedAt: new Date()
+        attachments
       };
 
-      console.log('Feedback submitted:', feedbackData);
-
-      // Show success step
+      await firstValueFrom(this.http.post(`${environment.apiUrl}/feedback`, feedbackData));
       this.currentStep.set('success');
-    } catch (error) {
-      alert('Sorry, there was an error submitting your feedback. Please try again.');
+    } catch (error: any) {
+      this.submitError.set(error?.error?.error || 'Sorry, we could not send your feedback. Please try again.');
     } finally {
       this.isSubmitting.set(false);
     }

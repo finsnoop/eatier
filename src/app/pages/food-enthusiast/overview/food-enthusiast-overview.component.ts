@@ -230,7 +230,7 @@ export class FoodEnthusiastOverviewComponent implements OnInit {
           image: item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
           restaurant: item.restaurant || item.business_name,
           cuisine: item.cuisine || 'Various',
-          popularity: Math.floor(Math.random() * 30) + 70, // Mock popularity
+          popularity: Number(item.popularity ?? item.order_count ?? item.views ?? 0) || undefined, // real metric only; was random
           description: item.description || 'A trending favorite'
         }));
         this.trendingDishes.set(trending);

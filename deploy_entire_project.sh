@@ -24,6 +24,8 @@ wait_ready Backend docker exec itiyum-backend wget -q --spider http://localhost:
 docker exec itiyum-backend npm run migrate
 rm -rf dist
 sudo rm -rf .angular node_modules/.cache .nx
+# Install exactly the locked dependencies so new packages are present for the build
+npm ci --no-audit --no-fund
 npm run build
 ITIYUM_SKIP_FRONTEND_BUILD=true bash scripts/deploy_to_caprover_v2.sh
 docker compose ps

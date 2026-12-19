@@ -1,4 +1,5 @@
 import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
+import { exportCard, qrDataUrl } from '../../../shared/digital-card-export';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -93,7 +94,7 @@ export class DigitalCardComponent implements OnInit {
             status: 'active',
             createdAt: new Date(),
             updatedAt: new Date(),
-            qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://itiyum.com/restaurants/${response.business.slug || response.business.id}`,
+            qrCodeUrl: '',
             businessCardCustomization: {
               primaryColor: '#415f77',
               secondaryColor: '#648299',
@@ -104,7 +105,8 @@ export class DigitalCardComponent implements OnInit {
             }
           };
           this.businessProfile.set(mappedProfile);
-          this.qrCodeUrl.set(mappedProfile.qrCodeUrl || '');
+          // QR generated locally (no third-party service sees the URL)
+          qrDataUrl(this.cardUrl()).then(url => this.qrCodeUrl.set(url)).catch(() => {});
           this.loadSavedCustomization();
         }
         this.isLoading.set(false);
@@ -178,17 +180,20 @@ export class DigitalCardComponent implements OnInit {
     }
   }
 
+  private cardUrl(): string {
+    const biz = this.business();
+    const identifier = (biz as any)?.slug || this.businessProfile()?.id;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://itiyum.com';
+    return `${origin}/restaurants/${identifier}`;
+  }
+
   generateQRCode(): void {
     this.isGenerating.set(true);
-    setTimeout(() => {
-      const biz = this.business();
-      const identifier = (biz as any)?.slug || this.businessProfile()?.id;
-      const url = `https://itiyum.com/restaurants/${identifier}`;
-      this.qrCodeUrl.set(`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`);
-      this.isGenerating.set(false);
+    qrDataUrl(this.cardUrl()).then(url => {
+      this.qrCodeUrl.set(url);
       this.successMessage.set('QR code generated successfully!');
       setTimeout(() => this.successMessage.set(null), 3000);
-    }, 1500);
+    }).finally(() => this.isGenerating.set(false));
   }
 
   saveCustomization(): void {
@@ -214,17 +219,21 @@ export class DigitalCardComponent implements OnInit {
   }
 
   downloadCard(format: 'png' | 'pdf' | 'svg'): void {
+    const profile: any = this.businessProfile();
+    const biz: any = this.business();
+    const v = this.formValue;
     this.isDownloading.set(true);
-    setTimeout(() => {
-      const name = this.businessProfile()?.businessName?.toLowerCase().replace(/\s+/g, '-') || 'business-card';
-      const link = document.createElement('a');
-      link.href = '#';
-      link.download = `${name}.${format}`;
-      link.click();
-      this.isDownloading.set(false);
-      this.successMessage.set(`Business card downloaded as ${format.toUpperCase()}!`);
-      setTimeout(() => this.successMessage.set(null), 3000);
-    }, 2000);
+    exportCard({
+      title: profile?.businessName || biz?.businessName || biz?.business_name || 'Business',
+      subtitle: biz?.businessType || undefined,
+      lines: v.includeContact ? [profile?.phone || biz?.phone, profile?.email || biz?.email, biz?.address].filter(Boolean) : [],
+      url: this.cardUrl(),
+      primary: v.primaryColor, secondary: v.secondaryColor, includeQr: !!v.includeQR
+    }, format, profile?.businessName || 'business-card').then(() => {
+      this.successMessage.set(format === 'pdf' ? 'Use "Save as PDF" in the print dialog.' : `Business card downloaded as ${format.toUpperCase()}!`);
+      setTimeout(() => this.successMessage.set(null), 4000);
+    }).catch(err => this.errorMessage.set(err?.message || 'Could not export the card.'))
+      .finally(() => this.isDownloading.set(false));
   }
 
   shareCard(): void {

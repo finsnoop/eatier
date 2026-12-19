@@ -27,6 +27,13 @@ interface MenuItem {
   isAdding?: boolean;
 }
 
+const DISH_PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">' +
+  '<rect width="300" height="200" fill="#f3ede4"/>' +
+  '<g fill="none" stroke="#b9a58a" stroke-width="3" stroke-linecap="round">' +
+  '<circle cx="150" cy="100" r="34"/><circle cx="150" cy="100" r="22"/>' +
+  '<path d="M96 70v60M90 70v18a6 6 0 0 0 12 0V70M204 70c-8 0-10 14-10 26s6 14 10 14v20"/></g></svg>');
+
 @Component({
   selector: 'app-restaurant-detail',
   standalone: true,
@@ -267,8 +274,9 @@ export class RestaurantDetailComponent implements OnInit {
           name: business.businessName,
           cuisine,
           priceRange: '', // Don't show price range
-          rating: 0, // Will be calculated from reviews later
-          reviewCount: 0, // Will be fetched from reviews later
+          // Rollup kept current by the database; never reset to 0 (the reviews request may finish first)
+          rating: Number(business.averageRating) || this.restaurant().rating || 0,
+          reviewCount: Number(business.totalReviews) || this.restaurant().reviewCount || 0,
           images,
           address: business.address || 'Address not provided',
           phone: business.phone || 'Phone not provided',
@@ -421,7 +429,8 @@ export class RestaurantDetailComponent implements OnInit {
       return days.map(day => ({ day, hours: '' }));
     }
 
-    const hoursString = `${opensAt} - ${closesAt}`;
+    // Show HH:MM (or 12h) rather than the database's HH:MM:SS
+    const hoursString = `${this.formatTime(opensAt)} - ${this.formatTime(closesAt)}`;
     return days.map(day => ({ day, hours: hoursString }));
   }
 
@@ -453,7 +462,8 @@ export class RestaurantDetailComponent implements OnInit {
           price: menu.price,
           formattedPrice: this.currencyService.formatAmount(menu.price),
           description: menu.description,
-          image: menu.backgroundImage || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=300&h=200&fit=crop',
+          // Neutral placeholder: a stock salad photo made every dish (even drinks) look the same
+          image: menu.backgroundImage || DISH_PLACEHOLDER,
           rating: 0,
           orders: 0,
           isAdding: false

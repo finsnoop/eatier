@@ -348,6 +348,9 @@
             }
           </button>
         </div>
+        @if (submitError()) {
+          <p class="submit-error" role="alert" style="margin-top:.75rem;color:#9b3d2e;">{{ submitError() }}</p>
+        }
       </form>
     </section>
   }
@@ -439,7 +442,7 @@
   }
 
   <!-- Feedback Statistics -->
-  @if (currentStep() === 'type-selection') {
+  @if (currentStep() === 'type-selection' && communityStats().totalFeedback >= 10) {
     <section class="feedback-stats" aria-label="Community Feedback Statistics">
       <h2 class="section-title">Community Impact</h2>
       <div class="stats-grid">

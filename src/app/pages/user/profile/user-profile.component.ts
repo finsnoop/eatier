@@ -1,4 +1,5 @@
 import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
+import { MediaUploadService } from '../../../core/services/media-upload.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, User, CheckCircle, AlertTriangle, Image, ClipboardList, ChefHat, Camera, Lock, X, Save } from 'lucide-angular';
@@ -20,6 +21,7 @@ export class UserProfileComponent implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private userService = inject(UserService);
+  private mediaUpload = inject(MediaUploadService);
 
   // Lucide Icons
   readonly User = User;
@@ -282,19 +284,20 @@ export class UserProfileComponent implements OnInit {
         return;
       }
 
-      // Mock file upload - in real app, upload to cloud storage
-      const mockUrl = URL.createObjectURL(file);
-
-      if (type === 'profile') {
-        this.profilePhoto.set(mockUrl);
-      } else if (type === 'background') {
-        this.backgroundPhoto.set(mockUrl);
-      } else if (type === 'portfolio') {
-        const current = this.portfolioImages();
-        if (current.length < this.constraints.MAX_PORTFOLIO_IMAGES) {
-          this.portfolioImages.set([...current, mockUrl]);
+      // Upload to the server; a blob: URL only lived in this tab and was saved as a broken link
+      this.mediaUpload.upload(file, 'profiles').then(url => {
+        if (type === 'profile') {
+          this.profilePhoto.set(url);
+        } else if (type === 'background') {
+          this.backgroundPhoto.set(url);
+        } else if (type === 'portfolio') {
+          const current = this.portfolioImages();
+          if (current.length < this.constraints.MAX_PORTFOLIO_IMAGES) {
+            this.portfolioImages.set([...current, url]);
+          }
         }
-      }
+      }).catch(err => alert(err?.error?.error || 'Could not upload the image. Please try again.'));
+      input.value = '';
     }
   }
 

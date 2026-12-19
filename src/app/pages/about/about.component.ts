@@ -6,7 +6,9 @@ import { Component, DestroyRef, OnInit, afterNextRender, inject, signal } from '
 import { CommonModule } from '@angular/common';
 import { PublicStatsService } from '../../core/services/public-stats.service';
 import { AdServingService, Ad } from '../../core/services/ad-serving.service';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { PublicBusinessService } from '../../core/services/public-business.service';
 import { LucideAngularModule, Zap, Store, UtensilsCrossed, User, ChefHat, CheckCircle, Shield, BookOpen, MessageCircle, GraduationCap, Handshake, Calendar, BarChart3, Megaphone, Globe, Heart, Target, Award, AlertTriangle, XCircle, MessageSquare, Mail, Phone, MapPin, Send, Star } from 'lucide-angular';
 
 interface UserGroup {
@@ -31,13 +33,50 @@ interface CarouselSlide {
 @Component({
   selector: 'app-about',
   standalone: true,
-  imports: [ViewedAdDirective, CreativeComponent, InlineAdComponent, CommonModule, RouterModule, LucideAngularModule],
+  imports: [ViewedAdDirective, CreativeComponent, InlineAdComponent, CommonModule, RouterModule, FormsModule, LucideAngularModule],
   templateUrl: './about.component.html',
   styleUrl: './about.component.scss'
 })
 export class AboutComponent implements OnInit {
   private publicStatsService = inject(PublicStatsService);
   private adServing = inject(AdServingService);
+  private router = inject(Router);
+  private publicBusinesses = inject(PublicBusinessService);
+
+  // Home search ("restaurant, cuisine or city") and a strip of real, bookable places
+  heroQuery = '';
+  featured = signal<Array<{ id: string; slug?: string; name: string; cuisine: string; city: string; rating: number; reviews: number; image: string | null }>>([]);
+
+  placeMeta(p: { cuisine: string; city: string }): string {
+    return [p.cuisine, p.city].filter(v => !!v).join(' · ');
+  }
+
+  searchRestaurants(): void {
+    const q = this.heroQuery.trim();
+    this.router.navigate(['/restaurants'], q ? { queryParams: { q } } : {});
+  }
+
+  private loadFeatured(): void {
+    this.publicBusinesses.getBusinesses({ limit: 6 }).subscribe({
+      next: (res: any) => {
+        const list = (res?.businesses || res || []) as any[];
+        const cap = (v: string) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : v);
+        this.featured.set(list.slice(0, 12).map(b => ({
+          id: b.id, slug: b.slug,
+          name: b.businessName || b.name,
+          cuisine: cap(b.cuisines?.[0]?.name || b.cuisineTypes?.[0] || b.businessType || ''),
+          city: b.city || (b.address || '').split(',').pop()?.trim() || '',
+          rating: Number(b.averageRating) || 0,
+          reviews: Number(b.totalReviews) || 0,
+          image: b.backgroundImage || b.coverImageUrl || b.profilePhotos?.[0] || null
+        }))
+          // Well-reviewed places first, then the rest
+          .sort((a, b) => (b.reviews > 0 ? 1 : 0) - (a.reviews > 0 ? 1 : 0) || b.rating - a.rating || b.reviews - a.reviews)
+          .slice(0, 6));
+      },
+      error: () => this.featured.set([])
+    });
+  }
 
   currentSlide = signal<number>(0);
   readonly paused = signal(false);
@@ -153,6 +192,7 @@ export class AboutComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadStatistics();
+    this.loadFeatured();
     this.loadCarouselAds();
   }
 
@@ -162,6 +202,11 @@ export class AboutComponent implements OnInit {
   loadStatistics(): void {
     this.publicStatsService.getStatistics().subscribe({
       next: (data) => {
+        // Small launch-day numbers undersell the platform; show the strip once it is meaningful
+        if ((Number(data.restaurants) || 0) < 25 && (Number(data.activeUsers) || 0) < 250) {
+          this.stats.set([]);
+          return;
+        }
         this.stats.set([
           { value: this.formatNumber(data.activeUsers), label: 'Active Users' },
           { value: this.formatNumber(data.restaurants), label: 'Restaurants' },

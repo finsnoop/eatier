@@ -44,44 +44,9 @@ export class LegacyAccessComponent implements OnInit {
     }
   ];
 
-  // Mock data
-  mockLegacyAccesses: LegacyAccountAccess[] = [
-    {
-      id: '1',
-      ownerId: 'user-1',
-      delegateEmail: 'assistant@example.com',
-      delegateName: 'Sarah Johnson',
-      accessLevel: 'manage_profile',
-      permissions: {
-        editProfile: true,
-        viewInsights: true,
-        manageBusinessCard: true,
-        accessAccountCenter: true
-      },
-      requiresPassword: true,
-      isActive: true,
-      createdAt: new Date('2024-01-15'),
-      lastAccessedAt: new Date('2024-01-20')
-    },
-    {
-      id: '2',
-      ownerId: 'user-1',
-      delegateEmail: 'manager@restaurant.com',
-      delegateName: 'Michael Chen',
-      accessLevel: 'view_edit_restricted',
-      permissions: {
-        editProfile: true,
-        viewInsights: false,
-        manageBusinessCard: false,
-        accessAccountCenter: false
-      },
-      requiresPassword: false,
-      isActive: true,
-      expiresAt: new Date('2024-06-15'),
-      createdAt: new Date('2024-01-10'),
-      lastAccessedAt: new Date('2024-01-18')
-    }
-  ];
+  // This feature has no server support yet. Nothing is shown or saved, rather than
+  // pretending a trusted contact was given access to the account.
+  readonly featureAvailable = false;
 
   constructor() {
     this.grantAccessForm = this.fb.group({
@@ -106,11 +71,8 @@ export class LegacyAccessComponent implements OnInit {
   loadLegacyAccesses(): void {
     this.isLoading.set(true);
 
-    // Mock API call
-    setTimeout(() => {
-      this.legacyAccesses.set(this.mockLegacyAccesses);
-      this.isLoading.set(false);
-    }, 1000);
+    this.legacyAccesses.set([]);
+    this.isLoading.set(false);
   }
 
   openGrantModal(): void {
@@ -128,41 +90,10 @@ export class LegacyAccessComponent implements OnInit {
   }
 
   onGrantAccess(): void {
-    if (this.grantAccessForm.valid) {
-      this.isLoading.set(true);
-      const formValue = this.grantAccessForm.value;
-
-      // Mock API call
-      setTimeout(() => {
-        const accessLevel = this.accessLevels.find(level => level.value === formValue.accessLevel);
-
-        const newAccess: LegacyAccountAccess = {
-          id: Date.now().toString(),
-          ownerId: 'user-1',
-          delegateEmail: formValue.delegateEmail,
-          delegateName: formValue.delegateName,
-          accessLevel: formValue.accessLevel,
-          permissions: accessLevel?.permissions || {
-            editProfile: false,
-            viewInsights: false,
-            manageBusinessCard: false,
-            accessAccountCenter: false
-          },
-          requiresPassword: formValue.requiresPassword,
-          isActive: true,
-          expiresAt: formValue.expirationDays ?
-            new Date(Date.now() + formValue.expirationDays * 24 * 60 * 60 * 1000) :
-            undefined,
-          createdAt: new Date()
-        };
-
-        this.legacyAccesses.update(accesses => [...accesses, newAccess]);
-        this.isLoading.set(false);
-        this.closeGrantModal();
-        this.successMessage.set(`Access granted to ${formValue.delegateName}. They will receive an email with instructions.`);
-        setTimeout(() => this.successMessage.set(null), 5000);
-      }, 1500);
-    }
+    // Not available yet: say so instead of showing a fake "access granted" message
+    this.closeGrantModal();
+    this.errorMessage.set('Legacy access is not available yet. No access has been granted. We will let you know when you can set up a trusted contact.');
+    setTimeout(() => this.errorMessage.set(null), 8000);
   }
 
   openRevokeModal(access: LegacyAccountAccess): void {

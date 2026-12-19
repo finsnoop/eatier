@@ -54,6 +54,40 @@ router.get('/:id/profile', async (req, res) => {
   }
 });
 
+// ============================================================================
+// GET/PUT /api/users/me/digital-card - the signed-in user's card customisation
+// ============================================================================
+const CARD_KEYS = { primaryColor: 'color', secondaryColor: 'color', layout: 'layout', includeQR: 'bool',
+  includeContact: 'bool', includeSpecialties: 'bool', includeBio: 'bool' };
+router.get('/me/digital-card', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT digital_card_customization FROM users WHERE id = $1', [req.user.id]);
+    res.json({ customization: rows[0]?.digital_card_customization || null });
+  } catch (error) {
+    console.error('Error loading digital card:', error.message);
+    res.status(500).json({ error: 'Failed to load your card' });
+  }
+});
+router.put('/me/digital-card', authenticateToken, async (req, res) => {
+  try {
+    const input = req.body?.customization || {};
+    const clean = {};
+    for (const [k, type] of Object.entries(CARD_KEYS)) {
+      const v = input[k];
+      if (type === 'color' && typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v)) clean[k] = v;
+      if (type === 'bool' && typeof v === 'boolean') clean[k] = v;
+      if (type === 'layout' && ['minimal', 'professional', 'creative'].includes(v)) clean[k] = v;
+    }
+    const { rows } = await pool.query(
+      'UPDATE users SET digital_card_customization = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING digital_card_customization',
+      [JSON.stringify(clean), req.user.id]);
+    res.json({ customization: rows[0]?.digital_card_customization || clean });
+  } catch (error) {
+    console.error('Error saving digital card:', error.message);
+    res.status(500).json({ error: 'Failed to save your card' });
+  }
+});
+
 // Get all users (for admin/testing purposes)
 // List users (admin only - exposes emails/phone numbers of all users)
 router.get('/', authenticateToken, requireAdmin, async (req, res) => {

@@ -108,10 +108,12 @@
             <div class="dish-card">
               <div class="dish-image">
                 <img [src]="dish.image" [alt]="dish.name" loading="lazy">
-                <div class="popularity-badge">
-                  <lucide-icon [img]="Zap" [size]="10"></lucide-icon>
-                  {{ dish.popularity }}%
-                </div>
+                @if (dish.popularity) {
+                  <div class="popularity-badge">
+                    <lucide-icon [img]="Zap" [size]="10"></lucide-icon>
+                    {{ dish.popularity }}
+                  </div>
+                }
               </div>
               <div class="dish-info">
                 <h4>{{ dish.name }}</h4>

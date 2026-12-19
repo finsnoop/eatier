@@ -460,6 +460,7 @@ app.use('/api/system-status', systemStatusRoutes); // Public system status and h
 app.use('/api/users', avatarRoutes); // Avatar upload and management
 app.use('/api/monitoring', monitoringRoutes); // System monitoring and API usage tracking
 app.use('/api/seo', seoRoutes); // SEO: dynamic sitemap.xml
+app.use('/api/feedback', require('./routes/feedback')); // Platform feedback (stored, admin-reviewable)
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

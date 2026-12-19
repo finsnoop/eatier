@@ -1,4 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
+import { HttpClient } from '@angular/common/http';
+import { exportCard, qrDataUrl } from '../../../shared/digital-card-export';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { LucideAngularModule, CreditCard, CheckCircle, Palette, RefreshCw, Smartphone, Mail, Trophy, Download, Image as ImageIcon, Phone, FileText, Share2 } from 'lucide-angular';
 
@@ -15,6 +18,7 @@ import { UserProfile } from '../../../shared/models/user-profile.model';
 })
 export class UserDigitalCardComponent implements OnInit {
   private fb = inject(FormBuilder);
+  private http = inject(HttpClient);
 
   // Lucide Icons
   readonly CreditCard = CreditCard;
@@ -102,7 +106,7 @@ export class UserDigitalCardComponent implements OnInit {
         isVerified: false,
         createdAt: new Date(),
         updatedAt: new Date(),
-        qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('https://itiyum.com/user/' + user.id)}`,
+        qrCodeUrl: '',
         businessCardCustomization: {
           primaryColor: '#415f77',
           secondaryColor: '#648299',
@@ -120,10 +124,15 @@ export class UserDigitalCardComponent implements OnInit {
       this.userProfile.set(profile);
       this.qrCodeUrl.set(profile.qrCodeUrl || '');
 
-      // Populate form with default customization
+      // Populate form with default customization, then the user's saved one
       if (profile.businessCardCustomization) {
         this.customizationForm.patchValue(profile.businessCardCustomization);
       }
+      this.http.get<{ customization: any }>(`${environment.apiUrl}/users/me/digital-card`).subscribe({
+        next: (r) => { if (r?.customization) this.customizationForm.patchValue(r.customization); },
+        error: () => {}
+      });
+      this.generateQRCode(true);
     }
   }
 
@@ -139,43 +148,45 @@ export class UserDigitalCardComponent implements OnInit {
     });
   }
 
-  generateQRCode(): void {
+  /** Public page the card's QR code opens (the old link pointed at a non-existent /chef/ URL). */
+  private profileUrl(): string {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://itiyum.com';
+    return `${origin}/profile/${this.userProfile()?.id}`;
+  }
+
+  generateQRCode(silent = false): void {
+    if (!this.userProfile()) return;
     this.isGenerating.set(true);
-
-    // Mock QR code generation
-    setTimeout(() => {
-      const profileUrl = `https://itiyum.com/chef/${this.userProfile()?.firstName?.toLowerCase()}-${this.userProfile()?.lastName?.toLowerCase()}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(profileUrl)}`;
-
-      this.qrCodeUrl.set(qrUrl);
-      this.isGenerating.set(false);
-      this.successMessage.set('QR code generated successfully!');
-      setTimeout(() => this.successMessage.set(null), 3000);
-    }, 1500);
+    qrDataUrl(this.profileUrl()).then(url => {
+      this.qrCodeUrl.set(url);
+      if (!silent) {
+        this.successMessage.set('QR code generated successfully!');
+        setTimeout(() => this.successMessage.set(null), 3000);
+      }
+    }).finally(() => this.isGenerating.set(false));
   }
 
   downloadCard(format: 'png' | 'pdf' | 'svg'): void {
+    const p = this.userProfile();
+    if (!p) return;
+    const f = this.customizationForm.value;
     this.isDownloading.set(true);
-
-    // Mock download process
-    setTimeout(() => {
-      const filename = `digital-card-${this.userProfile()?.firstName?.toLowerCase()}-${this.userProfile()?.lastName?.toLowerCase()}.${format}`;
-      console.log(`Downloading digital card as ${filename}`);
-
-      // Create mock download
-      const link = document.createElement('a');
-      link.href = '#';
-      link.download = filename;
-      link.click();
-
-      this.isDownloading.set(false);
-      this.successMessage.set(`Digital card downloaded as ${format.toUpperCase()}!`);
-      setTimeout(() => this.successMessage.set(null), 3000);
-    }, 2000);
+    exportCard({
+      title: `${p.firstName} ${p.lastName}`.trim(),
+      subtitle: f.includeSpecialties && p.specialtyDishes?.length ? p.specialtyDishes.slice(0, 3).join(' · ') : undefined,
+      lines: f.includeContact ? [p.email, p.phone].filter(Boolean) as string[] : [],
+      url: this.profileUrl(),
+      primary: f.primaryColor, secondary: f.secondaryColor, includeQr: !!f.includeQR
+    }, format, `digital-card-${p.firstName}-${p.lastName}`).then(() => {
+      this.successMessage.set(format === 'pdf' ? 'Use "Save as PDF" in the print dialog.' : `Digital card downloaded as ${format.toUpperCase()}!`);
+      setTimeout(() => this.successMessage.set(null), 4000);
+    }).catch(err => {
+      this.successMessage.set(err?.message || 'Could not export the card.');
+    }).finally(() => this.isDownloading.set(false));
   }
 
   shareCard(): void {
-    const profileUrl = `https://itiyum.com/chef/${this.userProfile()?.firstName?.toLowerCase()}-${this.userProfile()?.lastName?.toLowerCase()}`;
+    const profileUrl = this.profileUrl();
 
     if (navigator.share) {
       navigator.share({
@@ -194,21 +205,19 @@ export class UserDigitalCardComponent implements OnInit {
 
   saveCustomization(): void {
     const formValue = this.customizationForm.value;
-
-    // Mock API call to save customization
-    setTimeout(() => {
-      if (this.userProfile()) {
-        const updatedProfile = {
-          ...this.userProfile()!,
-          businessCardCustomization: formValue,
-          updatedAt: new Date()
-        };
-        this.userProfile.set(updatedProfile);
+    this.http.put<{ customization: any }>(`${environment.apiUrl}/users/me/digital-card`, { customization: formValue }).subscribe({
+      next: () => {
+        if (this.userProfile()) {
+          this.userProfile.set({ ...this.userProfile()!, businessCardCustomization: formValue, updatedAt: new Date() });
+        }
+        this.successMessage.set('Customization saved successfully!');
+        setTimeout(() => this.successMessage.set(null), 3000);
+      },
+      error: () => {
+        this.successMessage.set('Could not save your card. Please try again.');
+        setTimeout(() => this.successMessage.set(null), 4000);
       }
-
-      this.successMessage.set('Customization saved successfully!');
-      setTimeout(() => this.successMessage.set(null), 3000);
-    }, 1000);
+    });
   }
 
   getPreviewStyle(): any {

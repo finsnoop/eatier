@@ -46,6 +46,7 @@ interface NavItem {
   ]
 })
 export class LayoutComponent implements OnDestroy {
+  readonly currentYear = new Date().getFullYear();
   // Lucide Icons
   readonly Search = Search;
   readonly ShoppingCart = ShoppingCart;

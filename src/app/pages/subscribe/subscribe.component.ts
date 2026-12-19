@@ -91,7 +91,15 @@ export class SubscribeComponent implements OnInit {
     this.http.get<SubscriptionPlan[]>(`${environment.apiUrl}/subscriptions/plans`)
       .subscribe({
         next: (plans) => {
-          this.plans.set(plans);
+          // Cheapest first, and at most one "Most popular" per audience (several plans were flagged)
+          const sorted = [...plans].sort((a: any, b: any) => Number(a.monthly_price) - Number(b.monthly_price));
+          const seen = new Set<string>();
+          for (const p of sorted as any[]) {
+            const audience = p.user_type || 'all';
+            if (p.is_popular && seen.has(audience)) p.is_popular = false;
+            if (p.is_popular) seen.add(audience);
+          }
+          this.plans.set(sorted);
           this.loading.set(false);
         },
         error: (err) => {

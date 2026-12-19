@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpHeaders, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { authInterceptor } from './auth.interceptor';
 import { environment } from '../../../environments/environment';
 
@@ -57,6 +57,17 @@ describe('authInterceptor', () => {
     const req = httpMock.expectOne(`${api}/notifications`);
     expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush({});
+  });
+
+  it('a guest 401 on a public page does not refresh or redirect to login', () => {
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate');
+    let status = 0;
+    http.get(`${api}/favorites/abc`).subscribe({ error: e => (status = e.status) });
+    httpMock.expectOne(`${api}/favorites/abc`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectNone(`${api}/auth/refresh`);
+    expect(status).toBe(401);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('does not read a token from localStorage', () => {

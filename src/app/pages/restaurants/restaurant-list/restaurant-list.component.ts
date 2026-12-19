@@ -7,7 +7,7 @@ import { BannerAdComponent } from '../../../shared/components/ads/banner-ad/bann
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PublicStatsService } from '../../../core/services/public-stats.service';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FavoritesService } from '../../../services/favorites.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
@@ -52,6 +52,7 @@ export class RestaurantListComponent implements OnInit {
   private favoritesService = inject(FavoritesService);
   private authService = inject(AuthService);
   private catalog = inject(CatalogService);
+  private route = inject(ActivatedRoute);
 
   private readonly discovery = new DiscoverySearch();
   searchQuery = signal<string>('');
@@ -139,6 +140,9 @@ export class RestaurantListComponent implements OnInit {
     // Load favorites from localStorage
     this.loadFavorites();
     this.loadCatalogs();
+    // Searches started from the home page arrive as ?q=
+    const q = this.route.snapshot.queryParamMap.get('q');
+    if (q) this.searchQuery.set(q.slice(0, 100));
     this.loadRestaurants();
     this.loadStatistics();
   }

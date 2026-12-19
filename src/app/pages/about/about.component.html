@@ -25,7 +25,13 @@
       </div>
     }
     </div>
-    <div class="controls">
+    <form class="hero-search" role="search" (ngSubmit)="searchRestaurants()">
+      <label class="visually-hidden" for="hero-search-input">Search restaurants</label>
+      <input id="hero-search-input" name="q" type="search" [(ngModel)]="heroQuery"
+             placeholder="Restaurant, cuisine or city" autocomplete="off" maxlength="100" />
+      <button type="submit" class="search-submit">Search</button>
+    </form>
+    <div class="controls" aria-label="Slideshow controls">
       <button class="rotation" (click)="togglePlayback()">{{ paused() ? 'Play' : 'Pause' }}</button>
       <button (click)="prevSlide()" aria-label="Previous slide">&larr;</button>
       <button (click)="nextSlide()" aria-label="Next slide">&rarr;</button>
@@ -46,6 +52,41 @@
       </a>
     }
   </nav>
+
+  <!-- Real, bookable places right away -->
+  @if (featured().length) {
+    <section class="featured" aria-labelledby="featured-title">
+      <div class="featured-head">
+        <div>
+          <span class="tag">Popular now</span>
+          <h2 id="featured-title" class="section-title">Restaurants to try</h2>
+        </div>
+        <a routerLink="/restaurants" class="see-all">See all restaurants <span aria-hidden="true">&rarr;</span></a>
+      </div>
+      <div class="featured-grid">
+        @for (place of featured(); track place.id) {
+          <a class="place" [routerLink]="['/restaurants', place.slug || place.id]">
+            <div class="place-media" [class.empty]="!place.image">
+              @if (place.image) { <img [src]="place.image" [alt]="place.name" loading="lazy" /> }
+              @else { <lucide-icon [img]="UtensilsCrossed" [size]="34" aria-hidden="true"></lucide-icon> }
+            </div>
+            <div class="place-body">
+              <strong>{{ place.name }}</strong>
+              <span class="place-meta">{{ placeMeta(place) }}</span>
+              <span class="place-rating">
+                @if (place.reviews > 0) {
+                  <lucide-icon [img]="Star" [size]="14" aria-hidden="true"></lucide-icon>
+                  {{ place.rating | number:'1.1-1' }} <small>({{ place.reviews }})</small>
+                } @else {
+                  <small>New on Itiyum</small>
+                }
+              </span>
+            </div>
+          </a>
+        }
+      </div>
+    </section>
+  }
 
   <!-- Stats bar -->
   <section class="stats-bar" *ngIf="stats().length">
