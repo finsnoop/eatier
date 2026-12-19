@@ -11,6 +11,14 @@
       <lucide-icon [img]="PanelLeft" [size]="19" />
     </button>
     <span class="area">Itiyum for Business</span>
+    @if (venues().length > 1) {
+      <label class="venue-switch">
+        <span class="sr-only">Venue</span>
+        <select [value]="activeVenue()" (change)="switchVenue($any($event.target).value)" aria-label="Choose the venue to manage">
+          @for (v of venues(); track v.id) { <option [value]="v.id">{{ v.business_name }}</option> }
+        </select>
+      </label>
+    }
     <a class="help" routerLink="/help" aria-label="Help centre"><lucide-icon [img]="CircleHelp" [size]="18" /><span>Help centre</span></a>
     @if (currentUser()) {
       <div class="identity">
@@ -114,6 +122,30 @@
       <li><a routerLink="/dashboard/business/orders" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Orders">
           <lucide-icon [img]="ShoppingBag" [size]="20" class="nav-icon"></lucide-icon>
           <span class="nav-label">Orders</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/loyalty" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Loyalty">
+          <lucide-icon [img]="Gift" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Loyalty</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/marketing" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Email Marketing">
+          <lucide-icon [img]="Mail" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Email Marketing</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/locations" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Locations">
+          <lucide-icon [img]="MapPin" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Locations</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/brand" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Brand &amp; Social">
+          <lucide-icon [img]="Palette" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Brand &amp; Social</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/integrations" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="API &amp; Integrations">
+          <lucide-icon [img]="Plug" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">API &amp; Integrations</span>
+        </a></li>
+      <li><a routerLink="/dashboard/business/support" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Support">
+          <lucide-icon [img]="LifeBuoy" [size]="20" class="nav-icon"></lucide-icon>
+          <span class="nav-label">Support</span>
         </a></li>
       <li><a routerLink="/dashboard/business/messages" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link" (click)="closeMobileMenu()" title="Messages">
           <lucide-icon [img]="MessageSquare" [size]="20" class="nav-icon"></lucide-icon>

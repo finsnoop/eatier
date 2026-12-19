@@ -24,6 +24,16 @@ function isOwnApiRequest(url: string): boolean {
   return url === api || url.startsWith(api + '/');
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function activeBusinessId(): string | null {
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem('itiyum_active_business') : null;
+    return v && UUID.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 // Areas that require sign-in (everything else is browsable as a guest)
 const PROTECTED_PATH = /^\/(admin|business|dashboard|social|messages)(\/|$)/;
 
@@ -43,6 +53,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // drop any Authorization header that is not a real JWT so it cannot mask the cookie.
   const prepare = (r: typeof req) => {
     let out = r.clone({ withCredentials: true });
+    // Multi-location owners: tell the API which venue the dashboard is working on.
+    // The server still checks ownership; this only picks among the caller's own venues.
+    const venue = activeBusinessId();
+    if (venue && !out.headers.has('X-Business-Id')) {
+      out = out.clone({ setHeaders: { 'X-Business-Id': venue } });
+    }
     const auth = out.headers.get('Authorization');
     if (auth !== null && !/^Bearer [\w-]+\.[\w-]+\.[\w-]*$/.test(auth)) {
       out = out.clone({ headers: out.headers.delete('Authorization') });

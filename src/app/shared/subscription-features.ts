@@ -16,7 +16,8 @@ const CATALOG: { key: string; label: (p: ResolvePlan) => string }[] = [
   { key: 'analyticsAccess', label: () => 'Analytics Access' },
   { key: 'seoOptimization', label: () => 'SEO Optimization' },
   { key: 'socialMediaIntegration', label: () => 'Social Media Integration' },
-  { key: 'multiLocation', label: (p) => `Multi-location support (${p.max_locations || 1})` },
+  { key: 'multiLocation', label: (p) => (p.max_locations ?? 0) < 0 ? 'Multi-location support (unlimited locations)'
+      : `Multi-location support (up to ${p.max_locations || 1} locations)` },
   { key: 'customBranding', label: () => 'Custom Branding' },
   { key: 'emailMarketing', label: () => 'Email Marketing' },
   { key: 'prioritySupport', label: () => 'Priority support' },

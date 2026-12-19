@@ -62,6 +62,7 @@ export class SubscribeComponent implements OnInit {
   bankInstructions = signal<string | null>(null);
   bankAmount = signal<number | null>(null);
   bankSubmitted = signal(false);
+  notice = signal<string | null>(null);
 
   // User types for tabs
   readonly userTypes = [
@@ -197,6 +198,18 @@ export class SubscribeComponent implements OnInit {
 
     const handleError = (err: any) => {
       this.processingPlanId.set(null);
+      // Moving to a cheaper plan needs no payment: schedule it for the end of the paid period
+      const q = err?.error?.quote;
+      if (err?.status === 409 && q && (q.action === 'downgrade' || q.action === 'switch_free')) {
+        const when = q.effectiveAt ? new Date(q.effectiveAt).toLocaleDateString() : 'now';
+        if (confirm(`Switch to ${plan.name}? You keep your current features until ${when}.`)) {
+          this.http.post<any>(`${environment.apiUrl}/subscriptions/change`, { planId: plan.id, billingCycle: this.billingCycle() }).subscribe({
+            next: () => this.notice.set(`Your change to ${plan.name} is scheduled for ${when}.`),
+            error: (e) => this.error.set(e?.error?.error || 'Could not schedule the change')
+          });
+        }
+        return;
+      }
       this.error.set(err?.error?.error || 'Failed to process payment');
       setTimeout(() => this.error.set(null), 5000);
     };
@@ -232,6 +245,10 @@ export class SubscribeComponent implements OnInit {
       }).subscribe({
         next: (response) => {
           this.processingPlanId.set(null);
+          if (response?.activated) {
+            this.notice.set(`You are now on ${plan.name}. Your credit covered the upgrade.`);
+            return;
+          }
           if (response?.redirectUrl) {
             localStorage.setItem('zapper_session_id', response.sessionId);
             window.location.href = response.redirectUrl;
@@ -258,7 +275,7 @@ export class SubscribeComponent implements OnInit {
           this.bankDetails.set(response.bankDetails);
           this.bankReference.set(response.reference);
           this.bankInstructions.set(response.instructions);
-          this.bankAmount.set(price);
+          this.bankAmount.set(Number(response.amount ?? price));
           this.showBankDetails.set(true);
         } else {
           this.error.set(response?.error || 'Failed to create bank transfer instruction');

@@ -1,6 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
+const { activeBusinessOrder } = require('../utils/activeBusiness');
+const { requireFeature } = require('../middleware/featureGuard');
+const webhooks = require('../services/webhookDispatcher');
+const loyalty = require('../services/loyaltyService');
+const { sendMail } = require('../services/emailService');
+const { createNotification } = require('../utils/notificationHelper');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
 
 // Apply authentication to all routes
@@ -40,6 +46,7 @@ router.get('/bookings', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -122,6 +129,7 @@ router.get('/bookings/calendar', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -203,7 +211,7 @@ router.patch('/bookings/:id/status', async (req, res) => {
     const { status } = req.body;
 
     // Validate status
-    const validStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
+    const validStatuses = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
@@ -219,17 +227,30 @@ router.patch('/bookings/:id/status', async (req, res) => {
       return res.status(404).json({ error: 'Booking not found' });
     }
 
-    // Update status
+    // Update status (and the matching timestamp)
     const result = await pool.query(`
       UPDATE bookings
-      SET status = $1, updated_at = CURRENT_TIMESTAMP
+      SET status = $1::text, updated_at = CURRENT_TIMESTAMP,
+          confirmed_at = CASE WHEN $1::text = 'confirmed' THEN CURRENT_TIMESTAMP ELSE confirmed_at END,
+          cancelled_at = CASE WHEN $1::text = 'cancelled' THEN CURRENT_TIMESTAMP ELSE cancelled_at END,
+          completed_at = CASE WHEN $1::text = 'completed' THEN CURRENT_TIMESTAMP ELSE completed_at END,
+          no_show_at = CASE WHEN $1::text = 'no_show' THEN CURRENT_TIMESTAMP ELSE no_show_at END
       WHERE id = $2
       RETURNING *
     `, [status, bookingId]);
+    const updated = result.rows[0];
+    if (status === 'completed' && updated.user_id) {
+      loyalty.recordVisit({ businessId: updated.business_id, userId: updated.user_id, sourceType: 'booking', sourceId: updated.id });
+    }
+    webhooks.dispatch({
+      businessId: updated.business_id, ownerId: userId,
+      event: status === 'cancelled' ? 'booking.cancelled' : 'booking.updated',
+      payload: { booking_id: updated.id, booking_reference: updated.booking_reference, status, booking_date: updated.booking_date, booking_time: updated.booking_time }
+    });
 
     res.json({
       message: 'Booking status updated successfully',
-      booking: result.rows[0]
+      booking: updated
     });
 
   } catch (error) {
@@ -306,17 +327,28 @@ router.post('/bookings/:id/message', async (req, res) => {
 
     const booking = bookingResult.rows[0];
 
-    // TODO: Send email to customer
-    // For now, just log the message
-    console.log(`Message to ${booking.customer_email}:`, message);
-    console.log(`Booking: ${booking.booking_reference} at ${booking.business_name}`);
-
-    // Store message in database (optional - create booking_messages table if needed)
-    // For now, just return success
+    const text = String(message).trim().slice(0, 4000);
+    if (!booking.customer_email) {
+      return res.status(409).json({ error: 'This booking has no email address to reply to.' });
+    }
+    const sent = await sendMail({
+      to: booking.customer_email,
+      subject: `About your booking ${booking.booking_reference || ''} at ${booking.business_name}`.trim(),
+      text: `Hi ${booking.customer_name || 'there'},\n\n${text}\n\n— ${booking.business_name} (via Itiyum)`
+    });
+    if (booking.user_id) {
+      createNotification({
+        userId: booking.user_id, tenantId: booking.tenant_id, type: 'booking',
+        title: `Message from ${booking.business_name}`, message: text.slice(0, 240), actionUrl: '/user/bookings', resolveRoute: false
+      }).catch(() => {});
+    }
+    if (!sent.ok && !booking.user_id) {
+      return res.status(503).json({ error: 'The message could not be emailed right now. Please call the guest instead.' });
+    }
 
     res.json({
-      message: 'Message sent successfully',
-      recipient: booking.customer_email
+      message: sent.ok ? 'Message sent' : 'Message delivered as an in-app notification (email unavailable)',
+      emailed: sent.ok
     });
 
   } catch (error) {
@@ -324,54 +356,6 @@ router.post('/bookings/:id/message', async (req, res) => {
     res.status(500).json({ error: 'Failed to send message' });
   }
 });
-
-/**
- * PATCH /api/business-owner/bookings/:id/status
- * Update booking status
- */
-router.patch('/bookings/:id/status', async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const tenantId = req.user.tenant_id;
-    const bookingId = req.params.id;
-    const { status } = req.body;
-
-    const validStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: 'Invalid status' });
-    }
-
-    // Verify ownership
-    const ownerCheck = await pool.query(`
-      SELECT bk.id FROM bookings bk
-      JOIN businesses b ON bk.business_id = b.id
-      WHERE bk.id = $1 AND b.owner_id = $2 AND bk.tenant_id = $3
-    `, [bookingId, userId, tenantId]);
-
-    if (ownerCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'Booking not found' });
-    }
-
-    // Update status
-    const result = await pool.query(`
-      UPDATE bookings
-      SET status = $1, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2
-      RETURNING *
-    `, [status, bookingId]);
-
-    res.json({
-      message: 'Booking status updated successfully',
-      booking: result.rows[0]
-    });
-
-  } catch (error) {
-    console.error('Error updating booking status:', error);
-    res.status(500).json({ error: 'Failed to update booking status' });
-  }
-});
-
-
 
 // ===================================
 // REVIEWS MANAGEMENT
@@ -391,6 +375,7 @@ router.get('/reviews', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -457,7 +442,7 @@ router.get('/reviews', async (req, res) => {
  * POST /api/business-owner/reviews/:id/respond
  * Respond to a review
  */
-router.post('/reviews/:id/respond', async (req, res) => {
+router.post('/reviews/:id/respond', requireFeature('reviewManagement'), async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -471,6 +456,7 @@ router.post('/reviews/:id/respond', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -515,7 +501,7 @@ router.post('/reviews/:id/respond', async (req, res) => {
  * PUT /api/business-owner/reviews/:id/respond
  * Update a review response
  */
-router.put('/reviews/:id/respond', async (req, res) => {
+router.put('/reviews/:id/respond', requireFeature('reviewManagement'), async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -529,6 +515,7 @@ router.put('/reviews/:id/respond', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -575,6 +562,7 @@ router.delete('/reviews/:id/respond', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {

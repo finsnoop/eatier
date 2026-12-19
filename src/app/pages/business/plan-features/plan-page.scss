@@ -1,0 +1,228 @@
+// Shared look for plan-feature pages (orders, loyalty, marketing, locations, brand,
+// integrations, support, admin billing). Same palette and type as the existing
+// business pages (business-reviews): Inter, slate text, warm sand + blue accents.
+$text: #344b5d;
+$muted: #526271;
+$sand: #d7bd96;
+$sand-dark: #785632;
+$blue: #b1c6d1;
+$blue-dark: #415f77;
+$border: rgba(50, 72, 89, 0.1);
+$shadow: 0 4px 24px rgba(50, 72, 89, 0.06);
+
+:host { display: block; }
+
+.plan-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: $text;
+  background: #fffdf9;
+  min-height: 100vh;
+}
+
+.page-header {
+  margin-bottom: 1.5rem;
+  padding: 1.5rem 2rem;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid $border;
+  border-radius: 1.25rem;
+  box-shadow: $shadow;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+
+  h1 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    margin: 0 0 0.35rem;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    &::before {
+      content: '';
+      width: 5px;
+      height: 24px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, $sand, $blue);
+    }
+  }
+  p { margin: 0; color: $muted; font-size: 0.9375rem; }
+}
+
+.card {
+  background: #fff;
+  border: 1px solid $border;
+  border-radius: 1rem;
+  box-shadow: $shadow;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+
+  h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.75rem; }
+  h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.5rem; }
+  .hint { color: $muted; font-size: 0.875rem; margin: 0 0 0.75rem; }
+}
+
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+.stats {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin-bottom: 1.25rem;
+
+  .stat {
+    background: #fff;
+    border: 1px solid $border;
+    border-radius: 0.875rem;
+    padding: 1rem 1.25rem;
+    .value { font-size: 1.5rem; font-weight: 800; }
+    .label { color: $muted; font-size: 0.8125rem; margin-top: 0.15rem; }
+    &.warn .value { color: #b45309; }
+  }
+}
+
+.alert {
+  padding: 0.85rem 1.1rem;
+  border-radius: 0.875rem;
+  margin-bottom: 1rem;
+  font-size: 0.9375rem;
+  &.ok { background: #ecf3f6; border: 1px solid $blue; color: $blue-dark; }
+  &.err { background: #fbf3ea; border: 1px solid $sand; color: #805539; }
+  &.info { background: #f6f8fa; border: 1px solid $border; color: $text; }
+}
+
+.secret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  background: #f6f8fa;
+  border: 1px dashed $blue-dark;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  word-break: break-all;
+  margin: 0.5rem 0;
+}
+
+label.field {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 0.85rem;
+  span.sub { display: block; font-weight: 400; color: $muted; font-size: 0.8125rem; margin-top: 0.15rem; }
+  input, select, textarea {
+    display: block;
+    width: 100%;
+    margin-top: 0.35rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid rgba(50, 72, 89, 0.2);
+    border-radius: 0.5rem;
+    font: inherit;
+    font-weight: 400;
+    color: $text;
+    background: #fff;
+    box-sizing: border-box;
+    &:focus { outline: 2px solid $blue; outline-offset: 1px; border-color: $blue-dark; }
+  }
+  textarea { min-height: 140px; resize: vertical; }
+}
+
+.check { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; margin: 0.5rem 0; input { margin-top: 0.2rem; } }
+
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.spacer { flex: 1; }
+
+.btn-secondary, .btn-link, .btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.5rem;
+  font: 600 0.875rem/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(50, 72, 89, 0.2);
+  background: #fff;
+  color: $text;
+  text-decoration: none;
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
+}
+.btn-danger { color: #9a3412; border-color: #f1c9a5; }
+.btn-link { border: none; background: none; padding: 0.25rem; color: $blue-dark; text-decoration: underline; }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+  button {
+    padding: 0.55rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid $border;
+    background: #fff;
+    color: $text;
+    font: 600 0.875rem/1 inherit;
+    font-family: inherit;
+    cursor: pointer;
+    &.active { background: $text; color: #fff; border-color: $text; }
+  }
+}
+
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid $border; vertical-align: top; }
+  th { color: $muted; font-weight: 600; font-size: 0.8125rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #eef2f5;
+  color: $blue-dark;
+  text-transform: capitalize;
+  &.pending, &.open, &.processing, &.trial { background: #fbf3ea; color: $sand-dark; }
+  &.confirmed, &.preparing, &.in_progress, &.scheduled { background: #ecf3f6; color: $blue-dark; }
+  &.ready, &.completed, &.delivered, &.active, &.success, &.resolved, &.sent, &.priority { background: #e9f5ee; color: #276749; }
+  &.cancelled, &.failed, &.expired, &.rejected { background: #fdeceb; color: #9b2c2c; }
+}
+
+.empty { text-align: center; color: $muted; padding: 2rem 1rem; }
+
+.progress {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid $sand; }
+  span.on { background: $sand; }
+}
+
+.order-card {
+  border: 1px solid $border;
+  border-radius: 0.875rem;
+  padding: 1rem;
+  background: #fff;
+  .items { margin: 0.5rem 0; padding-left: 1.1rem; font-size: 0.9rem; }
+  .meta { color: $muted; font-size: 0.8125rem; }
+}
+
+.upgrade {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  h2 { margin-bottom: 0.5rem; }
+  p { color: $muted; max-width: 56ch; margin: 0 auto 1rem; }
+}
+
+@media (max-width: 640px) {
+  .plan-page { padding: 1rem; }
+  .page-header { padding: 1.1rem; h1 { font-size: 1.4rem; } }
+}

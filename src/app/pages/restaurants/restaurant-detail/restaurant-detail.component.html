@@ -67,10 +67,12 @@
         </div>
 
         <div class="action-buttons">
-          <button type="button" class="btn-primary" (click)="openBookingModal()">
-            <lucide-icon [img]="CalendarDays" [size]="16"></lucide-icon>
-            Book a Table
-          </button>
+          @if (canBook()) {
+            <button type="button" class="btn-primary" (click)="openBookingModal()">
+              <lucide-icon [img]="CalendarDays" [size]="16"></lucide-icon>
+              Book a Table
+            </button>
+          }
           <button type="button" class="btn-secondary" (click)="callRestaurant()">
             <lucide-icon [img]="Phone" [size]="16"></lucide-icon>
             Call
@@ -124,6 +126,58 @@
             </div>
           </div>
         }
+
+      @if (!canBook() || !canOrder() || socialLinks().length || loyalty() || capabilities()?.newsletter) {
+      <div class="venue-extras">
+        @if (!canBook()) {
+          <p class="venue-note">This restaurant is not taking online bookings right now. Call them to reserve a table.</p>
+        }
+        @if (!canOrder()) {
+          <p class="venue-note">Online ordering is not available at this restaurant right now.</p>
+        }
+        @if (socialLinks().length) {
+          <h3>Follow {{ restaurant().name }}</h3>
+          <div class="social-links">
+            @for (l of socialLinks(); track l.key) {
+              <a class="social-link" [href]="l.url" target="_blank" rel="noopener nofollow">{{ l.label }}</a>
+            }
+          </div>
+        }
+        @if (loyalty(); as lp) {
+          <div class="loyalty-box">
+            <h3>Loyalty card</h3>
+            <p>Collect {{ lp.program.visits_required }} stamps — one for every completed booking or order — and get <strong>{{ lp.program.reward_description }}</strong>.</p>
+            @if (lp.member) {
+              <div class="stamp-row" [attr.aria-label]="lp.member.progress + ' of ' + lp.program.visits_required + ' stamps'">
+                @for (d of loyaltyDots(); track $index) { <span class="stamp" [class.on]="$index < lp.member.progress"></span> }
+              </div>
+              @if (lp.member.rewards_available > 0) { <p class="reward-ready">You have {{ lp.member.rewards_available }} reward{{ lp.member.rewards_available > 1 ? 's' : '' }} ready — mention it on your next visit.</p> }
+            } @else {
+              <p class="venue-note">Sign in and book or order to start collecting stamps.</p>
+            }
+          </div>
+        }
+        @if (capabilities()?.newsletter) {
+          <div class="newsletter-box">
+            <h3>Get news from {{ restaurant().name }}</h3>
+            @if (newsletterState() === 'done') {
+              <p class="reward-ready">{{ newsletterMessage() }}</p>
+            } @else {
+              <div class="newsletter-row">
+                <input type="email" class="form-control" placeholder="you@example.com" aria-label="Email address"
+                       [value]="newsletterEmail()" (input)="newsletterEmail.set($any($event.target).value)" />
+                <button type="button" class="btn-secondary" (click)="subscribeNewsletter()" [disabled]="newsletterState() === 'sending'">Subscribe</button>
+              </div>
+              <label class="consent-check">
+                <input type="checkbox" [checked]="newsletterConsent()" (change)="newsletterConsent.set($any($event.target).checked)" />
+                <span>I agree to receive marketing emails from this restaurant. Unsubscribe at any time.</span>
+              </label>
+              @if (newsletterState() === 'error') { <p class="venue-note">{{ newsletterMessage() }}</p> }
+            }
+          </div>
+        }
+      </div>
+      }
       </div>
 
       <div class="hours-section">
@@ -195,11 +249,13 @@
                   </div>
                   <p>{{ item.description }}</p>
                   <div class="dish-actions">
+                    @if (canOrder()) {
                     <button type="button" class="add-to-cart-btn" [disabled]="item.isAdding" (click)="addToCart(item)">
                       @if (item.isAdding) { <span class="btn-spinner"></span> Adding... } @else {
                         <lucide-icon [img]="ShoppingCart" [size]="14"></lucide-icon> Add to Cart
                       }
                     </button>
+                    }
                   </div>
                 </div>
               </div>
@@ -219,9 +275,11 @@
                 </div>
                 <div class="dish-list-actions">
                   <span class="dish-price">{{ item.formattedPrice }}</span>
+                  @if (canOrder()) {
                   <button type="button" class="add-to-cart-btn" [disabled]="item.isAdding" (click)="addToCart(item)">
                     @if (item.isAdding) { Adding... } @else { <lucide-icon [img]="ShoppingCart" [size]="14"></lucide-icon> Add }
                   </button>
+                  }
                 </div>
               </div>
             }
@@ -237,9 +295,11 @@
                 <div class="dish-gallery-overlay">
                   <h3>{{ item.name }}</h3>
                   <span class="dish-price">{{ item.formattedPrice }}</span>
+                  @if (canOrder()) {
                   <button type="button" class="add-to-cart-btn-small" [disabled]="item.isAdding" (click)="addToCart(item)">
                     @if (item.isAdding) { ... } @else { <lucide-icon [img]="ShoppingCart" [size]="12"></lucide-icon> }
                   </button>
+                  }
                 </div>
               </div>
             }
@@ -268,9 +328,11 @@
                     <td class="table-item-desc">{{ item.description }}</td>
                     <td class="table-item-price">{{ item.formattedPrice }}</td>
                     <td class="table-item-action">
+                      @if (canOrder()) {
                       <button type="button" class="add-to-cart-btn-small" [disabled]="item.isAdding" (click)="addToCart(item)">
                         @if (item.isAdding) { ... } @else { <lucide-icon [img]="ShoppingCart" [size]="12"></lucide-icon> Add }
                       </button>
+                      }
                     </td>
                   </tr>
                 }
@@ -545,6 +607,11 @@
                       class="form-control"></textarea>
           </div>
 
+          <label class="consent-check">
+            <input type="checkbox" formControlName="marketingConsent" />
+            <span>Send me news and offers from {{ restaurant().name }} by email. You can unsubscribe at any time.</span>
+          </label>
+
           <div class="availability-notice">
             <lucide-icon [img]="Info" [size]="16"></lucide-icon>
             <span class="notice-text">Reservations are subject to space availability. The restaurant will confirm your booking.</span>
@@ -740,9 +807,11 @@
                   </div>
                   <p>{{ item.description }}</p>
                   <div class="dish-actions">
+                    @if (canOrder()) {
                     <button type="button" class="add-to-cart-btn" [disabled]="item.isAdding" (click)="addToCart(item)">
                       @if (item.isAdding) { Adding... } @else { <lucide-icon [img]="ShoppingCart" [size]="14"></lucide-icon> Add to Cart }
                     </button>
+                    }
                   </div>
                 </div>
               </div>
@@ -760,9 +829,11 @@
                 </div>
                 <div class="dish-list-actions">
                   <span class="dish-price">{{ item.formattedPrice }}</span>
+                  @if (canOrder()) {
                   <button type="button" class="add-to-cart-btn" [disabled]="item.isAdding" (click)="addToCart(item)">
                     @if (item.isAdding) { Adding... } @else { <lucide-icon [img]="ShoppingCart" [size]="14"></lucide-icon> Add }
                   </button>
+                  }
                 </div>
               </div>
             }
@@ -776,9 +847,11 @@
                 <div class="dish-gallery-overlay">
                   <h3>{{ item.name }}</h3>
                   <span class="dish-price">{{ item.formattedPrice }}</span>
+                  @if (canOrder()) {
                   <button type="button" class="add-to-cart-btn-small" [disabled]="item.isAdding" (click)="addToCart(item)">
                     @if (item.isAdding) { ... } @else { <lucide-icon [img]="ShoppingCart" [size]="12"></lucide-icon> }
                   </button>
+                  }
                 </div>
               </div>
             }
@@ -805,9 +878,11 @@
                     <td class="table-item-desc">{{ item.description }}</td>
                     <td class="table-item-price">{{ item.formattedPrice }}</td>
                     <td class="table-item-action">
+                      @if (canOrder()) {
                       <button type="button" class="add-to-cart-btn-small" [disabled]="item.isAdding" (click)="addToCart(item)">
                         @if (item.isAdding) { ... } @else { <lucide-icon [img]="ShoppingCart" [size]="12"></lucide-icon> Add }
                       </button>
+                      }
                     </td>
                   </tr>
                 }

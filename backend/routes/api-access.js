@@ -1,101 +1,72 @@
+/**
+ * API Access (Enterprise): manage the owner's API key.
+ * Keys are shown once on creation/rotation and stored only as SHA-256 hashes.
+ * The API itself lives at /api/v1 (routes/api-v1.js).
+ */
 const express = require('express');
 const router = express.Router();
-const pool = require('../config/database');
 const crypto = require('crypto');
+const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
 const { requireFeature } = require('../middleware/featureGuard');
 
-/**
- * GET /api/api-access/me
- * PUBLIC API endpoint - authenticate via `x-api-key` header (Enterprise API access).
- * Returns the caller's public business/profile data.
- */
-router.get('/me', async (req, res) => {
-  try {
-    const apiKey = req.headers['x-api-key'];
-    if (!apiKey) {
-      return res.status(401).json({ error: 'Missing x-api-key header' });
-    }
+const hashKey = (k) => crypto.createHash('sha256').update(k).digest('hex');
 
-    const keyResult = await pool.query(`
-      SELECT ak.user_id, ak.api_key, u.email, u.first_name, u.last_name,
-             u.tenant_id, u.account_status
-      FROM api_keys ak
-      JOIN users u ON u.id = ak.user_id
-      WHERE ak.api_key = $1
-    `, [apiKey]);
+function newKey() {
+  const key = `itiyum_live_${crypto.randomBytes(24).toString('hex')}`;
+  return { key, prefix: key.slice(0, 16), hash: hashKey(key) };
+}
 
-    if (keyResult.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid API key' });
-    }
-
-    const user = keyResult.rows[0];
-
-    // Update last_used_at (fire-and-forget)
-    pool.query('UPDATE api_keys SET last_used_at = NOW() WHERE user_id = $1', [user.user_id]).catch(() => {});
-
-    const businessResult = await pool.query(
-      'SELECT id, business_name, business_type, email, phone, city, country, average_rating FROM businesses WHERE owner_id = $1 AND account_status != \'deleted\' LIMIT 3',
-      [user.user_id]
-    );
-
-    res.json({
-      api: 'itiyum/v1',
-      user: {
-        id: user.user_id,
-        email: user.email,
-        name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'User',
-        accountStatus: user.account_status
-      },
-      businesses: businessResult.rows
-    });
-  } catch (error) {
-    console.error('API access /me error:', error);
-    res.status(500).json({ error: 'Failed to serve API response' });
-  }
-});
-
-/**
- * GET /api/api-access/key  (Enterprise feature)
- * Returns (or lazily creates) the caller's API key.
- */
+// Key status (never the key itself)
 router.get('/key', authenticateToken, requireFeature('apiAccess'), async (req, res) => {
   try {
-    const userId = req.user.userId;
-
-    const existing = await pool.query('SELECT api_key, created_at FROM api_keys WHERE user_id = $1', [userId]);
-    if (existing.rows.length > 0) {
-      return res.json({ apiKey: existing.rows[0].api_key, createdAt: existing.rows[0].created_at });
-    }
-
-    const apiKey = `itiyum_${crypto.randomBytes(24).toString('hex')}`;
-    await pool.query('INSERT INTO api_keys (user_id, api_key) VALUES ($1, $2)', [userId, apiKey]);
-
-    res.json({ apiKey, createdAt: new Date() });
+    const { rows } = await pool.query(
+      'SELECT key_prefix, created_at, last_used_at, revoked_at FROM api_keys WHERE user_id = $1', [req.user.userId]);
+    const k = rows[0];
+    res.json({
+      hasKey: !!(k && k.key_prefix && !k.revoked_at),
+      keyPrefix: k?.key_prefix || null,
+      createdAt: k?.created_at || null,
+      lastUsedAt: k?.last_used_at || null,
+      baseUrl: `${(process.env.API_BASE_URL || `${process.env.FRONTEND_URL || 'https://itiyum.com'}/api`).replace(/\/$/, '')}/v1`
+    });
   } catch (error) {
-    console.error('Error fetching API key:', error);
+    console.error('API key status error:', error.message);
+    res.status(500).json({ error: 'Failed to load API key' });
+  }
+});
+
+// Create or rotate: returns the plain key ONCE
+async function issue(req, res) {
+  try {
+    const k = newKey();
+    await pool.query(
+      `INSERT INTO api_keys (user_id, key_prefix, key_hash, created_at, last_used_at, revoked_at)
+       VALUES ($1, $2, $3, NOW(), NULL, NULL)
+       ON CONFLICT (user_id) DO UPDATE SET key_prefix = $2, key_hash = $3, created_at = NOW(), last_used_at = NULL, revoked_at = NULL`,
+      [req.user.userId, k.prefix, k.hash]);
+    res.status(201).json({ apiKey: k.key, keyPrefix: k.prefix, message: 'Copy this key now: it will not be shown again.' });
+  } catch (error) {
+    console.error('API key issue error:', error.message);
     res.status(500).json({ error: 'Failed to create API key' });
   }
-});
+}
+router.post('/key', authenticateToken, requireFeature('apiAccess'), issue);
+router.post('/key/rotate', authenticateToken, requireFeature('apiAccess'), issue);
 
-/**
- * POST /api/api-access/key/rotate  (Enterprise feature)
- * Regenerates the caller's API key.
- */
-router.post('/key/rotate', authenticateToken, requireFeature('apiAccess'), async (req, res) => {
+// Revoking is always allowed (even after a downgrade)
+router.delete('/key', authenticateToken, async (req, res) => {
   try {
-    const userId = req.user.userId;
-    const apiKey = `itiyum_${crypto.randomBytes(24).toString('hex')}`;
-    await pool.query(`
-      INSERT INTO api_keys (user_id, api_key) VALUES ($1, $2)
-      ON CONFLICT (user_id) DO UPDATE SET api_key = $2, created_at = NOW(), last_used_at = NULL
-    `, [userId, apiKey]);
-
-    res.json({ apiKey });
+    await pool.query('UPDATE api_keys SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [req.user.userId]);
+    res.json({ revoked: true });
   } catch (error) {
-    console.error('Error rotating API key:', error);
-    res.status(500).json({ error: 'Failed to rotate API key' });
+    console.error('API key revoke error:', error.message);
+    res.status(500).json({ error: 'Failed to revoke API key' });
   }
 });
 
+// Backwards-compatible probe: GET /api/api-access/me with x-api-key
+router.get('/me', (req, res) => res.redirect(307, '/api/v1/me'));
+
 module.exports = router;
+module.exports.hashKey = hashKey;

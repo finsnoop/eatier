@@ -13,6 +13,7 @@ import { FavoritesService } from '../../../services/favorites.service';
 import { HttpClient } from '@angular/common/http';
 import { InsightsService } from '../../../core/services/insights.service';
 import { environment } from '../../../../environments/environment';
+import { PlanFeaturesService } from '../../../core/services/plan-features.service';
 import { LucideAngularModule, RefreshCw, CalendarDays, Phone, MapPin, Heart, HeartOff, Share2, Globe, CheckCircle, LayoutGrid, List, Image, Table, ShoppingCart, ChevronLeft, ChevronRight, FileText, Utensils, MessageSquare, PenLine, ThumbsUp, MessageCircle, Star, Map as MapIcon, X, Info } from 'lucide-angular';
 
 interface MenuItem {
@@ -182,8 +183,21 @@ export class RestaurantDetailComponent implements OnInit {
     contactEmail: ['', [Validators.required, Validators.email]],
     specialRequests: [''],
     tablePreferences: [''],
-    occasion: ['']
+    occasion: [''],
+    marketingConsent: [false]
   });
+
+  // What this venue offers right now (depends on the owner's plan); null = not loaded yet
+  capabilities = signal<{ reservations: boolean; onlineOrdering: boolean; loyalty: boolean; socialLinks: boolean; newsletter: boolean } | null>(null);
+  canBook = computed(() => this.capabilities()?.reservations !== false);
+  canOrder = computed(() => this.capabilities()?.onlineOrdering !== false);
+  socialLinks = signal<{ key: string; label: string; url: string }[]>([]);
+  loyalty = signal<any>(null);
+  newsletterEmail = signal('');
+  newsletterConsent = signal(false);
+  newsletterState = signal<'idle' | 'sending' | 'done' | 'error'>('idle');
+  newsletterMessage = signal('');
+  private planFeatures = inject(PlanFeaturesService);
 
   // Review form
   reviewForm: FormGroup = this.fb.group({
@@ -286,6 +300,15 @@ export class RestaurantDetailComponent implements OnInit {
           features: business.facilities || [],
           isOpen
         });
+
+        const caps = (business as any).capabilities;
+        this.capabilities.set(caps ? { reservations: !!caps.reservations, onlineOrdering: !!caps.onlineOrdering, loyalty: !!caps.loyalty, socialLinks: !!caps.socialLinks, newsletter: !!caps.newsletter } : null);
+        this.socialLinks.set(this.mapSocialLinks((business as any).socialLinks || {}));
+        if (caps?.loyalty) {
+          this.planFeatures.venueLoyalty(business.id).subscribe({ next: (r) => this.loyalty.set(r.program ? r : null), error: () => this.loyalty.set(null) });
+        } else {
+          this.loyalty.set(null);
+        }
 
         // Apply SEO metadata from the real business record
         this.applySeo(business);
@@ -491,7 +514,39 @@ export class RestaurantDetailComponent implements OnInit {
   }
 
   // Add item to cart
+  private mapSocialLinks(links: Record<string, string>): { key: string; label: string; url: string }[] {
+    const labels: Record<string, string> = { website: 'Website', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', whatsapp: 'WhatsApp' };
+    return Object.entries(links || {})
+      .filter(([k, v]) => labels[k] && typeof v === 'string' && v)
+      .map(([k, v]) => ({
+        key: k,
+        label: labels[k],
+        url: k === 'whatsapp' ? `https://wa.me/${v.replace(/[^0-9]/g, '')}` : (/^https:\/\//.test(v) ? v : '')
+      }))
+      .filter((l) => !!l.url);
+  }
+
+  loyaltyDots(): number[] {
+    const n = this.loyalty()?.program?.visits_required || 0;
+    return Array.from({ length: Math.min(Math.max(n, 0), 50) });
+  }
+
+  subscribeNewsletter(): void {
+    const email = this.newsletterEmail().trim();
+    if (!email || !this.newsletterConsent()) {
+      this.newsletterState.set('error');
+      this.newsletterMessage.set('Enter your email and tick the box to agree.');
+      return;
+    }
+    this.newsletterState.set('sending');
+    this.planFeatures.subscribeNewsletter({ businessId: this.restaurantId(), email, consent: true }).subscribe({
+      next: () => { this.newsletterState.set('done'); this.newsletterMessage.set('You are subscribed. You can unsubscribe from any email.'); },
+      error: (e) => { this.newsletterState.set('error'); this.newsletterMessage.set(e?.error?.error || 'Could not subscribe right now.'); }
+    });
+  }
+
   addToCart(item: MenuItem): void {
+    if (!this.canOrder()) return;
     // Set loading state for this item
     this.menuItems.update(items =>
       items.map(i => i.id === item.id ? { ...i, isAdding: true } : i)
@@ -910,7 +965,8 @@ export class RestaurantDetailComponent implements OnInit {
       contactEmail: '',
       specialRequests: '',
       tablePreferences: '',
-      occasion: ''
+      occasion: '',
+      marketingConsent: false
     });
   }
 
@@ -975,7 +1031,8 @@ export class RestaurantDetailComponent implements OnInit {
       specialRequests: formValue.specialRequests || '',
       tablePreferences: formValue.tablePreferences || '',
       occasion: formValue.occasion || '',
-      bookingTier: 'basic' as const
+      bookingTier: 'basic' as const,
+      marketingConsent: formValue.marketingConsent === true
     };
 
     this.bookingsService.createBooking(bookingRequest).subscribe({

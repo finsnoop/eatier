@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const zapperService = require('../services/zapperService');
+const { applySuccess } = require('../services/paymentEffects');
+const billing = require('../services/subscriptionBilling');
 const { authenticateToken } = require('../middleware/auth');
 
 // Helper: webhook URL / return / cancel / origin
@@ -139,27 +141,27 @@ router.post('/initialize', authenticateToken, async (req, res) => {
     let adAmount = requested;
     let resolvedPlanId = null;
 
+    let subscriptionQuote = null;
     if (type === 'subscription') {
       if (!planId) return res.status(400).json({ error: 'planId is required for a subscription payment' });
-      const planResult = await pool.query(`
-        SELECT sp.id, sp.monthly_price, sp.yearly_price
-        FROM subscription_plans sp
-        JOIN tenants t ON sp.tenant_id = t.id
-        WHERE t.slug = 'itiyum' AND (sp.plan_code = $1 OR sp.id::text = $1)
-        LIMIT 1
-      `, [String(planId)]);
-      if (planResult.rows.length === 0) {
-        return res.status(404).json({ error: 'Plan not found' });
+      const plan = await billing.resolvePlan(planId);
+      if (!plan) return res.status(404).json({ error: 'Plan not found' });
+      // MONEY: the amount is always the server-side quote (price minus any upgrade
+      // credit); whatever the browser sent is ignored.
+      subscriptionQuote = await billing.quote(userId, plan, cycle);
+      if (['downgrade', 'switch_free', 'current'].includes(subscriptionQuote.action)) {
+        return res.status(409).json({
+          error: subscriptionQuote.action === 'current' ? 'You are already on this plan.'
+            : 'This change does not need a payment. Use the plan change option instead.',
+          quote: subscriptionQuote
+        });
       }
-      const plan = planResult.rows[0];
-      const price = parseFloat(cycle === 'yearly' ? plan.yearly_price : plan.monthly_price);
-      if (!Number.isFinite(price) || price <= 0) {
-        return res.status(400).json({ error: 'This plan does not require payment' });
+      if (subscriptionQuote.amountDue <= 0) {
+        // Upgrade fully covered by the unused value of the current period
+        await billing.activatePaidPlan({ userId, tenantId, planId: plan.id, cycle, amountPaid: 0, reference: null });
+        return res.json({ success: true, activated: true, quote: subscriptionQuote });
       }
-      if (Math.abs(price - requested) > 0.01) {
-        return res.status(409).json({ error: 'The plan price has changed. Please refresh and try again.', amount: price });
-      }
-      adAmount = price;
+      adAmount = subscriptionQuote.amountDue;
       resolvedPlanId = plan.id;
     }
 
@@ -213,7 +215,7 @@ router.post('/initialize', authenticateToken, async (req, res) => {
       user_id: userId,
       tenant_id: tenantId,
       expected_amount: adAmount,
-      ...(type === 'subscription' ? { plan_id: resolvedPlanId, billing_cycle: cycle } : {}),
+      ...(type === 'subscription' ? { plan_id: resolvedPlanId, billing_cycle: cycle, quote_action: subscriptionQuote?.action, credit: subscriptionQuote?.credit } : {}),
       ...(type === 'ad_campaign' ? { ad_campaign_id: adCampaignId } : {}),
       ...(type === 'booking' ? { booking_id: bookingId } : {})
     };
@@ -379,79 +381,5 @@ router.get('/verify', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Failed to verify payment' });
   }
 });
-
-/**
- * Activate a subscription / ad campaign / booking after a successful payment.
- */
-async function applySuccess(metadata, reference, payment) {
-  if (!metadata || !metadata.type) return;
-
-  if (metadata.type === 'subscription') {
-    const { user_id, plan_id, tenant_id, billing_cycle } = metadata;
-    const cycle = billing_cycle || 'monthly';
-    const startDate = new Date();
-    const endDate = new Date();
-    const nextBilling = new Date();
-    if (cycle === 'yearly') {
-      endDate.setFullYear(endDate.getFullYear() + 1);
-      nextBilling.setFullYear(nextBilling.getFullYear() + 1);
-    } else {
-      endDate.setMonth(endDate.getMonth() + 1);
-      nextBilling.setMonth(nextBilling.getMonth() + 1);
-    }
-    const amount = (payment.amount || 0) / 100;
-
-    const sub = await pool.query(`
-      INSERT INTO user_subscriptions (tenant_id, user_id, plan_id, status, billing_cycle, current_price, start_date, end_date, next_billing_date, payment_reference)
-      VALUES ($1, $2, $3, 'active', $4, $5, $6, $7, $8, $9)
-      ON CONFLICT (user_id) DO UPDATE SET
-        plan_id = $3, status = 'active', billing_cycle = $4, current_price = $5,
-        start_date = $6, end_date = $7, next_billing_date = $8, payment_reference = $9,
-        updated_at = NOW()
-      RETURNING id
-    `, [tenant_id, user_id, plan_id, cycle, amount, startDate, endDate, nextBilling, reference]);
-
-    await pool.query('UPDATE payment_transactions SET subscription_id = $1 WHERE reference = $2', [sub.rows[0].id, reference]);
-
-  } else if (metadata.type === 'ad_campaign') {
-    const paidAmount = Math.round(((payment.amount || 0) / 100) * 100) / 100;
-
-    // Idempotent: only fund/activate a campaign that has not been paid for yet,
-    // so duplicate webhooks cannot refill a partially spent budget.
-    const funded = await pool.query(`
-      UPDATE ad_campaigns
-      SET payment_required = false,
-          payment_completed_at = CURRENT_TIMESTAMP,
-          amount_paid = $1,
-          total_budget = $1,
-          remaining_amount = $1,
-          spent = 0,
-          status = 'active',
-          is_active = true,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2 AND payment_required = true
-      RETURNING id
-    `, [paidAmount, metadata.ad_campaign_id]);
-
-    if (funded.rows.length === 0) {
-      console.warn(`Ad campaign ${metadata.ad_campaign_id} already funded; skipping duplicate activation for ${reference}`);
-    }
-
-    await pool.query('UPDATE payment_transactions SET ad_campaign_id = $1 WHERE reference = $2', [metadata.ad_campaign_id, reference]);
-
-  } else if (metadata.type === 'guest_order' && metadata.order_id) {
-    await pool.query(`
-      UPDATE orders SET payment_status = 'paid', status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND payment_status IS DISTINCT FROM 'paid'
-    `, [metadata.order_id]);
-
-  } else if (metadata.type === 'booking') {
-    await pool.query(`
-      UPDATE bookings SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1
-    `, [metadata.booking_id]);
-    await pool.query('UPDATE payment_transactions SET booking_id = $1 WHERE reference = $2', [metadata.booking_id, reference]);
-  }
-}
 
 module.exports = router;

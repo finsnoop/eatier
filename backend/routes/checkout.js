@@ -9,6 +9,9 @@ const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM, MI
 const zapperService = require('../services/zapperService');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderConfirmation } = require('../services/emailService');
+const { businessHasFeature } = require('../services/subscriptionService');
+const webhooks = require('../services/webhookDispatcher');
+const marketing = require('../services/marketingService');
 const crypto = require('crypto');
 const { priceItemsFromMenu, PricingError, round2 } = require('../utils/orderPricing');
 
@@ -269,6 +272,10 @@ router.post('/:cartId', async (req, res) => {
       addressLabel = 'Home'
     } = req.body;
 
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cartId))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid cart' });
+    }
     if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Invalid payment method' });
@@ -296,6 +303,11 @@ router.post('/:cartId', async (req, res) => {
 
     const cart = cartResult.rows[0];
     const items = cart.items || [];
+
+    if (!(await businessHasFeature(cart.business_id, 'onlineOrdering'))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This restaurant is not taking online orders right now.', code: 'ORDERING_UNAVAILABLE' });
+    }
 
     if (items.length === 0) {
       return res.status(400).json({ error: 'Cart is empty' });
@@ -596,6 +608,11 @@ router.post('/:cartId', async (req, res) => {
     }
 
     await client.query('COMMIT');
+    webhooks.dispatch({
+      businessId: cart.business_id, event: 'order.created',
+      payload: { order_id: order.id, order_number: order.order_number, status: order.status, order_type: order.order_type,
+        total_amount: parseFloat(order.total_amount), payment_method: order.payment_method }
+    });
 
     // Send order confirmation email (async, don't wait for it)
     const userResult = await client.query(
@@ -605,6 +622,10 @@ router.post('/:cartId', async (req, res) => {
     
     if (userResult.rows.length > 0) {
       const user = userResult.rows[0];
+      if (req.body.marketingConsent === true) {
+        marketing.recordConsent({ businessId: cart.business_id, email: user.email,
+          name: `${user.first_name || ''} ${user.last_name || ''}`.trim(), userId, source: 'order' });
+      }
       // Send email asynchronously (don't block the response)
       sendOrderConfirmation(order, user, cart.business_name).catch(err => {
         console.error('Failed to send order confirmation email:', err);
@@ -663,6 +684,7 @@ router.post('/:cartId', async (req, res) => {
     }
     res.status(statusCode).json({ error: errorMessage });
   } finally {
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });

@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Settings, Bell, ClipboardList, Shield, User, Calendar, Eye, Download, PauseCircle, Trash2, PlayCircle, Key, Smartphone, Mail, MessageSquare, RefreshCw, X, AlertTriangle, CheckCircle, LogIn, LogOut, FileText, CreditCard, Image, Edit, Terminal, EyeOff, Star, Check, ChevronRight } from 'lucide-angular';
 import { environment } from '../../../../environments/environment';
 import { resolvePlanFeatures } from '../../../shared/subscription-features';
+import { Entitlements, PlanFeaturesService, apiError } from '../../../core/services/plan-features.service';
 
 export interface PlanOption {
   id: string;
@@ -179,11 +180,11 @@ export class UserAccountsCenterComponent implements OnInit {
     this.http.get<any[]>(`${this.apiUrl}/subscriptions/plans?userType=${type}`).subscribe({
       next: (plans) => {
         this.plans.set((plans || []).map(p => ({
-          id: p.plan_code || p.id,
+          id: p.id,
           name: p.name,
           price: parseFloat(p.monthly_price) || 0,
           yearlyPrice: parseFloat(p.yearly_price) || 0,
-          features: this.parseFeatures(p.features),
+          features: resolvePlanFeatures(p.features, { advertising_credits: p.advertising_credits, max_menu_items: p.max_menu_items, max_locations: p.max_locations }),
           isPopular: !!p.is_popular
         })));
       },
@@ -207,21 +208,61 @@ export class UserAccountsCenterComponent implements OnInit {
     this.paymentProvider.set(provider);
   }
 
+  private planService = inject(PlanFeaturesService);
+  entitlements = signal<Entitlements | null>(null);
+  planQuote = signal<any | null>(null);
+  planNotice = signal<string | null>(null);
+
+  loadEntitlements(): void {
+    this.planService.me().subscribe({ next: (r) => this.entitlements.set(r.entitlements), error: () => {} });
+  }
+
+  isCurrentPlan(plan: PlanOption): boolean {
+    const e = this.entitlements();
+    return !!e && e.status === 'active' && e.plan_id === plan.id;
+  }
+
+  cancelScheduledChange(): void {
+    this.planService.cancelChange().subscribe({
+      next: () => { this.planNotice.set('Scheduled change cancelled.'); this.loadEntitlements(); },
+      error: (e) => this.errorMessage.set(apiError(e))
+    });
+  }
+
+  /** Upgrades: pay the quoted amount (credit applied). Downgrades: scheduled for the end of the paid period. */
   openUpgrade(plan: PlanOption): void {
-    this.selectedPlan.set(plan);
-    this.showUpgradeModal.set(true);
+    this.planService.quote(plan.id, this.billingCycle()).subscribe({
+      next: (res) => {
+        const q = res.quote || res;
+        if (q.action === 'current') { this.planNotice.set(`You are already on ${plan.name}.`); return; }
+        if (q.action === 'downgrade' || q.action === 'switch_free') {
+          const when = q.effectiveAt ? new Date(q.effectiveAt).toLocaleDateString() : 'now';
+          if (!confirm(`Switch to ${plan.name}? You keep your current features until ${when}.`)) return;
+          this.planService.scheduleChange(plan.id, this.billingCycle()).subscribe({
+            next: (r) => { this.planNotice.set(r?.scheduled === false ? `You are now on ${plan.name}.` : `Your change to ${plan.name} is scheduled for ${when}.`); this.loadEntitlements(); },
+            error: (e) => this.errorMessage.set(apiError(e, 'Could not change your plan'))
+          });
+          return;
+        }
+        this.planQuote.set(q);
+        this.selectedPlan.set(plan);
+        this.showUpgradeModal.set(true);
+      },
+      error: (e) => this.errorMessage.set(apiError(e, 'Could not price this plan'))
+    });
   }
 
   closeUpgradeModal(): void {
     this.showUpgradeModal.set(false);
     this.selectedPlan.set(null);
+    this.planQuote.set(null);
   }
 
   confirmUpgrade(): void {
     const plan = this.selectedPlan();
     if (!plan) return;
     this.isProcessing.set(true);
-    const amount = this.getPlanPrice(plan);
+    const amount = this.planQuote() ? Number(this.planQuote().amountDue) : this.getPlanPrice(plan);
 
     if (this.paymentProvider() === 'zapper') {
       this.http.post<any>(`${this.apiUrl}/payments/zapper/initialize`, {
@@ -229,6 +270,7 @@ export class UserAccountsCenterComponent implements OnInit {
       }).subscribe({
         next: (r) => {
           this.isProcessing.set(false);
+          if (r?.activated) { this.closeUpgradeModal(); this.planNotice.set(`You are now on ${plan.name}.`); this.loadEntitlements(); return; }
           if (r?.redirectUrl) { localStorage.setItem('zapper_session_id', r.sessionId); window.location.href = r.redirectUrl; }
           else this.errorMessage.set(r?.error || 'Failed to create Zapper session');
         },
@@ -242,7 +284,7 @@ export class UserAccountsCenterComponent implements OnInit {
           this.isProcessing.set(false);
           if (r?.success) {
             this.bankDetails.set(r.bankDetails); this.bankReference.set(r.reference);
-            this.bankAmount.set(amount); this.bankInstructions.set(r.instructions);
+            this.bankAmount.set(Number(r.amount ?? amount)); this.bankInstructions.set(r.instructions);
             this.showUpgradeModal.set(false); this.showBankDetails.set(true);
           } else this.errorMessage.set(r?.error || 'Failed to create bank transfer instruction');
         },
@@ -258,6 +300,7 @@ export class UserAccountsCenterComponent implements OnInit {
     this.loadAccountFacts();
     this.loadAccountData();
     this.loadSubscriptionPlans();
+    this.loadEntitlements();
   }
 
   loadAccountData(): void {

@@ -100,6 +100,7 @@ export interface CheckoutRequest {
   saveAddress?: boolean;
   addressLabel?: string;
   guestInfo?: GuestInfo; // For guest checkout
+  marketingConsent?: boolean; // explicit opt-in to the restaurant's emails (POPIA)
 }
 
 @Injectable({
@@ -646,6 +647,7 @@ export class CartService {
       deliveryInstructions: request.deliveryInstructions,
       paymentMethod: request.paymentMethod || 'cash',
       guestInfo: request.guestInfo,
+      marketingConsent: request.marketingConsent === true,
       subtotal: cart.subtotal,
       taxAmount: cart.taxAmount,
       deliveryFee: cart.deliveryFee,

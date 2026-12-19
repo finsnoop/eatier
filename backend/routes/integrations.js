@@ -13,6 +13,7 @@ const express = require('express');
 const { encryptJson, decryptJson, isEncrypted } = require('../utils/secretBox');
 const router = express.Router();
 const pool = require('../config/database');
+const { activeBusinessOrder } = require('../utils/activeBusiness');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
 const googleMyBusinessService = require('../services/integrations/google-my-business.service');
 
@@ -84,6 +85,7 @@ router.get('/google/callback', async (req, res) => {
     // Get business ID for this user
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -132,6 +134,7 @@ router.post('/google/sync', requireBusinessOwner, async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -243,6 +246,7 @@ router.get('/status', requireBusinessOwner, async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -304,6 +308,7 @@ router.delete('/:type/disconnect', requireBusinessOwner, async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {

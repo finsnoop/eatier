@@ -568,6 +568,7 @@ export class AuthService {
     // Also remove compatibility keys
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user_id');
+    localStorage.removeItem('itiyum_active_business'); // selected venue belongs to this session's owner
     localStorage.removeItem('user_email');
   }
 

@@ -371,6 +371,11 @@ router.post('/', authenticateToken, async (req, res) => {
       }).catch(err => console.error('Notification creation error:', err));
     }
 
+    require('../services/webhookDispatcher').dispatch({
+      businessId, event: 'review.created',
+      payload: { review_id: r.id, rating: r.rating, title: r.title, content: r.content || r.comment, created_at: r.created_at }
+    });
+
     // Return in the format expected by the frontend
     res.status(201).json({
       id: r.id,

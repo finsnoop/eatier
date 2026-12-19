@@ -2,9 +2,10 @@ import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown } from 'lucide-angular';
+import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown, Gift, Mail, MapPin, Palette, Plug, LifeBuoy } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { Location, PlanFeaturesService } from '../../../core/services/plan-features.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -17,6 +18,7 @@ export class DashboardComponent implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private notificationService = inject(NotificationService);
+  private planService = inject(PlanFeaturesService);
 
   // Icons
   readonly BarChart3 = BarChart3;
@@ -33,6 +35,16 @@ export class DashboardComponent implements OnInit {
   readonly LogOut = LogOut;
   readonly Bell = Bell;
   readonly Crown = Crown;
+  readonly Gift = Gift;
+  readonly Mail = Mail;
+  readonly MapPin = MapPin;
+  readonly Palette = Palette;
+  readonly Plug = Plug;
+  readonly LifeBuoy = LifeBuoy;
+
+  // Multi-location: venues owned by this login and the one being managed
+  venues = signal<Location[]>([]);
+  activeVenue = signal<string>('');
 
   // State
   mobileMenuOpen = signal(false);
@@ -49,6 +61,25 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     // Load notifications when component initializes
     this.notificationService.loadNotifications();
+    this.planService.locations().subscribe({
+      next: (r) => {
+        const list = r.locations || [];
+        this.venues.set(list);
+        const stored = this.planService.activeBusinessId();
+        const current = list.find((l) => l.id === stored)?.id || list[0]?.id || '';
+        // A stale selection (venue removed / other account) falls back to the first venue
+        if (stored && current !== stored) this.planService.setActiveBusiness(current || null);
+        this.activeVenue.set(current);
+      },
+      error: () => {}
+    });
+  }
+
+  switchVenue(id: string): void {
+    if (!id || id === this.activeVenue()) return;
+    this.planService.setActiveBusiness(id);
+    // Full reload so every page and cached service loads the newly selected venue
+    window.location.reload();
   }
 
   toggleMobileMenu(): void {

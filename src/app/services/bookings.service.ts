@@ -336,7 +336,8 @@ export class BookingsService {
       contactEmail: bookingRequest.contactEmail,
       tablePreferences: bookingRequest.tablePreferences,
       occasion: bookingRequest.occasion,
-      bookingTier: bookingRequest.bookingTier || 'basic'
+      bookingTier: bookingRequest.bookingTier || 'basic',
+      marketingConsent: (bookingRequest as any).marketingConsent === true
     };
 
     console.log('📦 Creating booking with userId:', userId); // Debug log

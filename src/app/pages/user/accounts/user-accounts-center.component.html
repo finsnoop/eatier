@@ -22,6 +22,13 @@
       <div class="upgrade-head">
         <h2>Your Subscription</h2>
         <p>Upgrade to a higher tier to unlock more features. Payments are processed securely via Zapper, or pay by bank transfer.</p>
+        @if (entitlements(); as e) {
+          <p><strong>Current plan:</strong> {{ e.plan_name }}@if (e.status === 'active' && e.end_date) { · paid until {{ e.end_date | date:'d MMM yyyy' }} }</p>
+          @if (e.pending_change; as c) {
+            <p>Changes to {{ c.plan_name }} on {{ c.effective_at | date:'d MMM yyyy' }}. <button type="button" class="link-btn" (click)="cancelScheduledChange()">Keep my current plan</button></p>
+          }
+        }
+        @if (planNotice()) { <p role="status"><strong>{{ planNotice() }}</strong></p> }
         <div class="upgrade-billing">
           <button type="button" [class.active]="billingCycle() === 'monthly'" (click)="setBillingCycle('monthly')">Monthly</button>
           <button type="button" [class.active]="billingCycle() === 'yearly'" (click)="setBillingCycle('yearly')">Yearly</button>
@@ -36,10 +43,14 @@
             <ul>
               @for (f of plan.features; track f) { <li>{{ f }}</li> }
             </ul>
-            <button type="button" class="upgrade-btn" (click)="openUpgrade(plan)">
-              Upgrade
-              <lucide-icon [img]="ChevronRight" [size]="15"></lucide-icon>
-            </button>
+            @if (isCurrentPlan(plan)) {
+              <button type="button" class="upgrade-btn" disabled>Current plan</button>
+            } @else {
+              <button type="button" class="upgrade-btn" (click)="openUpgrade(plan)">
+                Choose {{ plan.name }}
+                <lucide-icon [img]="ChevronRight" [size]="15"></lucide-icon>
+              </button>
+            }
           </div>
         }
       </div>
@@ -544,6 +555,8 @@
       <button type="button" class="modal-close" (click)="closeUpgradeModal()">&times;</button>
       <h2>Upgrade to {{ selectedPlan()!.name }}</h2>
       <p class="upgrade-total">R{{ getPlanPrice(selectedPlan()!) }}/{{ billingCycle() === 'yearly' ? 'year' : 'month' }}</p>
+      @if (planQuote()?.credit > 0) { <p>Credit for unused time on your current plan: −R{{ planQuote()?.credit | number:'1.2-2' }}</p> }
+      @if (planQuote()) { <p><strong>Due today: R{{ planQuote()?.amountDue | number:'1.2-2' }}</strong></p> }
 
       <div class="payment-gateway-selector">
         <button type="button" class="gateway-option" [class.active]="paymentProvider() === 'zapper'" (click)="setPaymentProvider('zapper')">Zapper</button>

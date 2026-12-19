@@ -79,6 +79,7 @@ export class CheckoutComponent implements OnInit {
   deliveryInstructions = signal('');
   paymentMethod = signal(this.authService.isAuthenticated() ? 'cash' : 'ewallet');
   saveAddress = signal(false);
+  marketingConsent = signal(false);
   deliveryFeeInfo = signal<{ fee: number; distance: number; duration: string } | null>(null);
 
   // Guest information
@@ -297,6 +298,7 @@ export class CheckoutComponent implements OnInit {
       deliveryInstructions: this.deliveryInstructions(),
       paymentMethod: this.paymentMethod(),
       saveAddress: this.saveAddress(),
+      marketingConsent: this.marketingConsent(),
       guestInfo: {
         name: `${this.guestFirstName()} ${this.guestLastName()}`.trim(),
         email: this.guestEmail(),

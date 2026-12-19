@@ -395,9 +395,11 @@ app.use('/api/ads', adsRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api/booking-availability', bookingAvailabilityRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
+app.use('/api/admin/billing', require('./routes/admin-billing')); // plans, subscriptions, payments, support oversight
 app.use('/api/admin', require('./routes/admin-management')); // must precede adminRoutes (specific paths first)
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/business-owner', require('./routes/business-plan-features')); // locations, orders, loyalty, brand, marketing
 app.use('/api/business-owner', businessOwnerRoutes);
 app.use('/api/business-owner', businessOwnerExtendedRoutes);
 app.use('/api/integrations', integrationsRoutes);
@@ -461,6 +463,13 @@ app.use('/api/users', avatarRoutes); // Avatar upload and management
 app.use('/api/monitoring', monitoringRoutes); // System monitoring and API usage tracking
 app.use('/api/seo', seoRoutes); // SEO: dynamic sitemap.xml
 app.use('/api/feedback', require('./routes/feedback')); // Platform feedback (stored, admin-reviewable)
+{
+  const { loyaltyRouter, marketingRouter, supportRouter } = require('./routes/plan-public');
+  app.use('/api/loyalty', loyaltyRouter); // Loyalty stamp cards (diners)
+  app.use('/api/marketing', marketingRouter); // Newsletter opt-in / unsubscribe
+  app.use('/api/support', supportRouter); // Support tickets (priority on Professional+)
+}
+app.use('/api/v1', require('./routes/api-v1')); // Enterprise public API (x-api-key)
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -542,6 +551,21 @@ if (!process.env.VERCEL) {
 
     // Run migrations after server starts
     await runMigrationsOnStartup();
+
+    // Subscription lifecycle: apply scheduled downgrades at period end, expire lapsed
+    // plans, send renewal reminders. Advisory-locked, so safe with several instances.
+    const runSubscriptionLifecycle = async () => {
+      try {
+        const summary = await require('./services/subscriptionBilling').runLifecycle();
+        if (summary && (summary.applied || summary.expired || summary.reminded)) {
+          console.log('🧾 Subscription lifecycle:', JSON.stringify(summary));
+        }
+      } catch (error) {
+        console.error('⚠️  Subscription lifecycle failed:', error.message);
+      }
+    };
+    runSubscriptionLifecycle();
+    setInterval(runSubscriptionLifecycle, 10 * 60 * 1000).unref();
 
     // Schedule periodic materialized view refresh (every 15 minutes)
     const refreshMaterializedViews = async () => {

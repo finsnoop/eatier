@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken, requireRole } = require('../middleware/auth');
+const { authenticateToken, requireRole, isAdmin } = require('../middleware/auth');
+const { getUserPlanLimits, hasFeature } = require('../services/subscriptionService');
 
 // Apply authentication to all routes
 router.use(authenticateToken);
@@ -22,10 +23,10 @@ router.get('/analytics/:businessId', requireRole(['Business Owner', 'Itiyum Admi
 
     // Verify business ownership or admin access
     const businessCheck = await pool.query(
-      `SELECT id, tenant_id, owner_id, business_name 
-       FROM businesses 
-       WHERE id = $1 AND tenant_id = $2`,
-      [businessId, tenantId]
+      `SELECT id, tenant_id, owner_id, business_name
+       FROM businesses
+       WHERE id = $1`,
+      [businessId]
     );
 
     if (businessCheck.rows.length === 0) {
@@ -35,8 +36,19 @@ router.get('/analytics/:businessId', requireRole(['Business Owner', 'Itiyum Admi
     const business = businessCheck.rows[0];
 
     // Check ownership (unless admin)
-    if (!userRoles.includes('Itiyum Admin') && business.owner_id !== userId) {
-      return res.status(403).json({ error: 'Access denied. You do not own this business.' });
+    const admin = isAdmin(req) || userRoles.includes('Itiyum Admin');
+    if (!admin && business.owner_id !== userId) {
+      return res.status(404).json({ error: 'Business not found' });
+    }
+    // Advanced analytics (trends, growth, peak hours, top items) is a Professional feature
+    if (!admin) {
+      const limits = await getUserPlanLimits(userId);
+      if (!hasFeature(limits.features, 'advancedAnalytics')) {
+        return res.status(403).json({
+          error: `Your current plan (${limits.plan_name}) does not include advanced analytics. Please upgrade to unlock it.`,
+          requiredFeature: 'advancedAnalytics', plan: limits.plan_name
+        });
+      }
     }
 
     // Calculate date range based on period
@@ -92,6 +104,8 @@ router.get('/analytics/:businessId', requireRole(['Business Owner', 'Itiyum Admi
 
 // ===================================
 // HELPER FUNCTIONS
+// Orders/reviews live in the diner's tenant: the business is verified as owned above,
+// so helpers scope by business_id only ($2 is kept for signature compatibility).
 // ===================================
 
 function calculateDateRange(period, isPrevious = false) {
@@ -145,7 +159,7 @@ async function getOrderMetrics(businessId, tenantId, startDate, endDate) {
        COALESCE(AVG(total_amount) FILTER (WHERE status = 'completed'), 0) as average_order_value
      FROM orders
      WHERE business_id = $1 
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3 
        AND created_at <= $4`,
     [businessId, tenantId, startDate, endDate + ' 23:59:59']
@@ -168,7 +182,7 @@ async function getCustomerMetrics(businessId, tenantId, startDate, endDate) {
     `SELECT COUNT(DISTINCT COALESCE(user_id::text, guest_email)) as total_customers
      FROM orders
      WHERE business_id = $1
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3
        AND created_at <= $4
        AND status = 'completed'`,
@@ -184,7 +198,7 @@ async function getCustomerMetrics(businessId, tenantId, startDate, endDate) {
          COUNT(*) as order_count
        FROM orders
        WHERE business_id = $1
-         AND tenant_id = $2
+         AND ($2::uuid IS NULL OR TRUE)
          AND status = 'completed'
        GROUP BY COALESCE(user_id::text, guest_email)
      )
@@ -196,7 +210,7 @@ async function getCustomerMetrics(businessId, tenantId, startDate, endDate) {
        SELECT DISTINCT COALESCE(user_id::text, guest_email)
        FROM orders
        WHERE business_id = $1
-         AND tenant_id = $2
+         AND ($2::uuid IS NULL OR TRUE)
          AND created_at >= $3
          AND created_at <= $4
          AND status = 'completed'
@@ -209,7 +223,7 @@ async function getCustomerMetrics(businessId, tenantId, startDate, endDate) {
     `SELECT COALESCE(AVG(total_amount), 0) as average_order_value
      FROM orders
      WHERE business_id = $1
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3
        AND created_at <= $4
        AND status = 'completed'`,
@@ -239,7 +253,7 @@ async function getRevenueTrend(businessId, tenantId, startDate, endDate, days) {
        COALESCE(SUM(total_amount), 0) as revenue
      FROM orders
      WHERE business_id = $1
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3
        AND created_at <= $4
        AND status = 'completed'
@@ -286,7 +300,7 @@ async function getTopMenuItems(businessId, tenantId, startDate, endDate) {
      JOIN orders o ON oi.order_id = o.id
      JOIN menu_items m ON oi.menu_item_id = m.id
      WHERE o.business_id = $1
-       AND o.tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND o.created_at >= $3
        AND o.created_at <= $4
        AND o.status = 'completed'
@@ -312,7 +326,7 @@ async function getPeakHours(businessId, tenantId, startDate, endDate) {
        COUNT(*) as orders
      FROM orders
      WHERE business_id = $1
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3
        AND created_at <= $4
        AND status = 'completed'
@@ -335,7 +349,7 @@ async function getOrdersByType(businessId, tenantId, startDate, endDate) {
        COUNT(*) as count
      FROM orders
      WHERE business_id = $1
-       AND tenant_id = $2
+       AND ($2::uuid IS NULL OR TRUE)
        AND created_at >= $3
        AND created_at <= $4
        AND status = 'completed'

@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
+const { activeBusinessOrder } = require('../utils/activeBusiness');
+const { requireFeature } = require('../middleware/featureGuard');
 const { setBusinessCuisines } = require('../utils/businessCuisines');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
 
@@ -108,6 +110,7 @@ router.get('/my-business', async (req, res) => {
       JOIN users u ON b.owner_id = u.id
       LEFT JOIN business_subscriptions bs ON bs.business_id = b.id
       WHERE b.owner_id = $1 AND b.tenant_id = $2
+      ${activeBusinessOrder(req, 'b')}
       LIMIT 1
     `, [userId, tenantId]);
 
@@ -205,6 +208,7 @@ router.put('/my-business', async (req, res) => {
     // Verify business ownership
     const ownerCheck = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (ownerCheck.rows.length === 0) {
@@ -288,6 +292,7 @@ router.get('/hours', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -328,6 +333,7 @@ router.put('/hours', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -381,6 +387,7 @@ router.get('/photos', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -421,6 +428,7 @@ router.post('/photos', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -510,6 +518,7 @@ router.get('/menu', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -550,6 +559,7 @@ router.post('/menu', async (req, res) => {
     // Get business ID
     const businessResult = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessResult.rows.length === 0) {
@@ -722,7 +732,7 @@ router.get('/reviews', async (req, res) => {
 
     // First get the business ID for this owner
     const businessResult = await pool.query(
-      'SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2 LIMIT 1',
+      `SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2 ${activeBusinessOrder(req)} LIMIT 1`,
       [userId, tenantId]
     );
 
@@ -791,7 +801,7 @@ router.get('/reviews', async (req, res) => {
  * POST /api/business-owner/reviews/:reviewId/response
  * Respond to a review
  */
-router.post('/reviews/:reviewId/response', async (req, res) => {
+router.post('/reviews/:reviewId/response', requireFeature('reviewManagement'), async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -804,7 +814,7 @@ router.post('/reviews/:reviewId/response', async (req, res) => {
 
     // First get the business ID for this owner
     const businessResult = await pool.query(
-      'SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2 LIMIT 1',
+      `SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2 ${activeBusinessOrder(req)} LIMIT 1`,
       [userId, tenantId]
     );
 
@@ -861,6 +871,7 @@ router.get('/digital-card-customization', async (req, res) => {
       SELECT id, digital_card_customization
       FROM businesses
       WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)}
       LIMIT 1
     `, [userId, tenantId]);
 
@@ -884,7 +895,7 @@ router.get('/digital-card-customization', async (req, res) => {
  * PUT /api/business-owner/digital-card-customization
  * Update digital card customization settings
  */
-router.put('/digital-card-customization', async (req, res) => {
+router.put('/digital-card-customization', requireFeature('customBranding'), async (req, res) => {
   try {
     const userId = req.user.id;
     const tenantId = req.user.tenant_id;
@@ -911,6 +922,7 @@ router.put('/digital-card-customization', async (req, res) => {
     // Get business ID
     const businessCheck = await pool.query(`
       SELECT id FROM businesses WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)} LIMIT 1
     `, [userId, tenantId]);
 
     if (businessCheck.rows.length === 0) {
@@ -1450,9 +1462,10 @@ router.get('/account-overview', async (req, res) => {
 
     // Get business data
     const businessResult = await pool.query(`
-      SELECT id, name, email, phone, logo_url
+      SELECT id, business_name AS name, email, phone, logo_url
       FROM businesses
       WHERE owner_id = $1 AND tenant_id = $2
+      ${activeBusinessOrder(req)}
       LIMIT 1
     `, [userId, tenantId]);
 

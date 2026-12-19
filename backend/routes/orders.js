@@ -8,6 +8,14 @@ const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { priceItemsFromMenu, PricingError, VAT_RATE, round2, UUID_RE } = require('../utils/orderPricing');
 const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM } = require('../services/distanceCalculator');
+const { businessHasFeature } = require('../services/subscriptionService');
+const webhooks = require('../services/webhookDispatcher');
+const marketing = require('../services/marketingService');
+
+const ORDERING_UNAVAILABLE = {
+  error: 'This restaurant is not taking online orders right now.',
+  code: 'ORDERING_UNAVAILABLE'
+};
 
 const guestOrderLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
@@ -240,6 +248,10 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!['delivery', 'pickup', 'dine_in', 'takeaway'].includes(orderType)) {
       return res.status(400).json({ error: 'Invalid order type' });
     }
+    if (!(await businessHasFeature(businessId, 'onlineOrdering'))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json(ORDERING_UNAVAILABLE);
+    }
 
     // MONEY: prices come from the menu, never from the request
     const { lines: orderItems, subtotal } = await priceItemsFromMenu(client, businessId, items);
@@ -347,6 +359,14 @@ router.post('/', authenticateToken, async (req, res) => {
     );
 
     await client.query('COMMIT');
+    webhooks.dispatch({
+      businessId, event: 'order.created',
+      payload: { order_id: order.id, order_number: order.order_number, status: order.status, order_type: orderType,
+        items: orderItems, total_amount: parseFloat(order.total_amount), customer: 'member' }
+    });
+    if (req.body.marketingConsent === true && req.user.email) {
+      marketing.recordConsent({ businessId, email: req.user.email, userId, source: 'order' });
+    }
 
     res.status(201).json({
       message: 'Order created successfully',
@@ -365,6 +385,8 @@ router.post('/', authenticateToken, async (req, res) => {
     console.error('Error creating order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {
+    // An early return inside the transaction must not hand an open transaction back to the pool
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });
@@ -464,6 +486,10 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
     }
     if (!['delivery', 'pickup', 'dine_in', 'takeaway'].includes(orderType)) {
       return res.status(400).json({ error: 'Invalid order type' });
+    }
+    if (!(await businessHasFeature(businessId, 'onlineOrdering'))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json(ORDERING_UNAVAILABLE);
     }
     if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
       return res.status(400).json({ error: 'Invalid payment method' });
@@ -613,6 +639,14 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
     }
 
     await client.query('COMMIT');
+    webhooks.dispatch({
+      businessId, event: 'order.created',
+      payload: { order_id: order.id, order_number: order.order_number, status: order.status, order_type: order.order_type,
+        total_amount: parseFloat(order.total_amount), customer: { name: guestInfo.name, email: guestInfo.email, phone: guestInfo.phone } }
+    });
+    if (req.body.marketingConsent === true) {
+      marketing.recordConsent({ businessId, email: guestInfo.email, name: guestInfo.name, source: 'order' });
+    }
 
     const response = {
       message: 'Order created successfully',
@@ -640,6 +674,8 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
     console.error('Error creating guest order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {
+    // An early return inside the transaction must not hand an open transaction back to the pool
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });

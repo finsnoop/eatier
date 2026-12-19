@@ -3,6 +3,7 @@ const express = require('express');
 const pool = require('../config/database');
 const router = express.Router();
 const { setBusinessCuisines, refreshPriceClassification } = require('../utils/businessCuisines');
+const { getBusinessCapabilities } = require('../services/subscriptionService');
 
 // Get all businesses
 router.get('/', optionalAuth, async (req, res) => {
@@ -313,9 +314,16 @@ const result = await pool.query(query, [businessId]);
       return photoUrl;
     });
 
+    // What this venue offers diners right now depends on its owner's plan
+    const capabilities = await getBusinessCapabilities(business.id);
+
     res.json({
       business: {
         id: business.id,
+        capabilities,
+        socialLinks: capabilities.socialLinks ? (business.social_links || {}) : {},
+        brandColor: capabilities.branding ? business.brand_color : null,
+        brandLogoUrl: capabilities.branding ? business.brand_logo_url : null,
         ownerId: business.owner_id,
         ownerName: business.owner_name,
         ownerEmail: isAdmin(req) ? business.owner_email : undefined,

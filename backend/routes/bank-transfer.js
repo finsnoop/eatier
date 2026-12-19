@@ -36,16 +36,42 @@ router.post('/initialize', authenticateToken, async (req, res) => {
     const userId = req.user.userId;
     const tenantId = req.user.tenant_id;
 
-    if (!type || !amountZAR || amountZAR <= 0 || ![ 'subscription', 'ad_campaign', 'booking' ].includes(type)) {
-      return res.status(400).json({ error: 'type and a positive amountZAR are required' });
+    if (!type || ![ 'subscription', 'ad_campaign', 'booking' ].includes(type)) {
+      return res.status(400).json({ error: 'A valid payment type is required' });
     }
+    // MONEY: the amount owed is computed here; the browser's figure is never trusted
+    let amountDue;
+    const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+    if (type === 'subscription') {
+      const billing = require('../services/subscriptionBilling');
+      const plan = planId && await billing.resolvePlan(planId);
+      if (!plan) return res.status(404).json({ error: 'Plan not found' });
+      const q = await billing.quote(userId, plan, cycle);
+      if (['downgrade', 'switch_free', 'current'].includes(q.action) || q.amountDue <= 0) {
+        return res.status(409).json({ error: 'This change does not need a bank payment.', quote: q });
+      }
+      amountDue = q.amountDue;
+      req.body.planId = plan.id;
+    } else if (type === 'ad_campaign') {
+      const { rows } = await pool.query(
+        'SELECT total_budget FROM ad_campaigns WHERE id::text = $1 AND user_id = $2 AND payment_required = true', [String(adCampaignId || ''), userId]);
+      if (!rows.length) return res.status(404).json({ error: 'Ad campaign not found or already paid' });
+      amountDue = parseFloat(rows[0].total_budget);
+    } else {
+      const { rows } = await pool.query(
+        'SELECT COALESCE(NULLIF(total_amount, 0), tier_price) AS amount FROM bookings WHERE id::text = $1 AND user_id = $2', [String(bookingId || ''), userId]);
+      if (!rows.length) return res.status(404).json({ error: 'Booking not found' });
+      amountDue = parseFloat(rows[0].amount);
+    }
+    if (!Number.isFinite(amountDue) || amountDue <= 0) return res.status(400).json({ error: 'Nothing to pay' });
 
     const metadata = {
       type,
       method: 'bank_transfer',
       user_id: userId,
       tenant_id: tenantId,
-      ...(planId ? { plan_id: planId, billing_cycle: billingCycle || 'monthly' } : {}),
+      expected_amount: amountDue,
+      ...(type === 'subscription' ? { plan_id: req.body.planId, billing_cycle: cycle } : {}),
       ...(adCampaignId ? { ad_campaign_id: adCampaignId } : {}),
       ...(bookingId ? { booking_id: bookingId } : {})
     };
@@ -59,15 +85,15 @@ router.post('/initialize', authenticateToken, async (req, res) => {
       VALUES ($1, $2, $3, $4, $5, 'ZAR', 'pending', $6)
       ON CONFLICT (reference) DO UPDATE
       SET amount = EXCLUDED.amount, metadata = EXCLUDED.metadata, updated_at = CURRENT_TIMESTAMP
-    `, [tenantId, userId, reference, req.user.email, amountZAR, metadata]);
+    `, [tenantId, userId, reference, req.user.email, amountDue, metadata]);
 
     res.json({
       success: true,
       provider: 'bank_transfer',
       reference,
-      amount: amountZAR,
+      amount: amountDue,
       bankDetails: BANK_DETAILS,
-      instructions: `Please transfer R${amountZAR} to the account below using "${reference}" as the payment reference, and we'll activate your ${type} once it reflects. Allow up to 24 working hours.`
+      instructions: `Please transfer R${amountDue.toFixed(2)} to the account below using "${reference}" as the payment reference, and we'll activate your ${type} once it reflects. Allow up to 24 working hours.`
     });
   } catch (error) {
     console.error('Bank transfer init error:', error);

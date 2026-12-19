@@ -60,6 +60,13 @@
     </div>
   }
 
+  @if (notice()) {
+    <div class="error-banner" role="status" style="background:#ecf3f6;border-color:#b1c6d1;color:#415f77">
+      <lucide-icon [img]="Check" [size]="18"></lucide-icon>
+      <span>{{ notice() }}</span>
+    </div>
+  }
+
   <!-- Bank transfer pending confirmation -->
   @if (bankSubmitted()) {
     <div class="bank-pending-banner">

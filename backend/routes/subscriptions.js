@@ -39,6 +39,70 @@ router.get('/plans', async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Plan lifecycle for the signed-in user
+// ---------------------------------------------------------------------------
+const billing = require('../services/subscriptionBilling');
+const { getUserPlanLimits } = require('../services/subscriptionService');
+
+// GET /api/subscriptions/me - current entitlements (active / trial / expired), limits, pending change
+router.get('/me', authenticateToken, async (req, res) => {
+  try {
+    const ent = await getUserPlanLimits(req.user.id);
+    const locations = await pool.query('SELECT COUNT(*)::int AS n FROM businesses WHERE owner_id = $1 AND COALESCE(account_status, \'active\') <> \'deleted\'', [req.user.id]);
+    res.json({ entitlements: ent, usage: { locations: locations.rows[0].n } });
+  } catch (error) {
+    console.error('Error loading entitlements:', error.message);
+    res.status(500).json({ error: 'Failed to load your plan' });
+  }
+});
+
+// GET /api/subscriptions/quote?planId=&billingCycle= - what a change would cost and when it applies
+router.get('/quote', authenticateToken, async (req, res) => {
+  try {
+    const plan = await billing.resolvePlan(req.query.planId);
+    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+    const q = await billing.quote(req.user.id, plan, req.query.billingCycle === 'yearly' ? 'yearly' : 'monthly');
+    res.json({ plan: { id: plan.id, name: plan.name, plan_code: plan.plan_code }, quote: q });
+  } catch (error) {
+    console.error('Error quoting plan change:', error.message);
+    res.status(500).json({ error: 'Failed to price this change' });
+  }
+});
+
+// POST /api/subscriptions/change { planId, billingCycle } - downgrades / free plans (no payment)
+router.post('/change', authenticateToken, async (req, res) => {
+  try {
+    const plan = await billing.resolvePlan(req.body?.planId);
+    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+    const result = await billing.scheduleChange({
+      userId: req.user.id, tenantId: req.user.tenant_id, plan,
+      cycle: req.body?.billingCycle === 'yearly' ? 'yearly' : 'monthly'
+    });
+    res.json({
+      message: result.scheduled
+        ? `Your plan will change to ${plan.name} on ${new Date(result.effectiveAt).toDateString()}. You keep your current features until then.`
+        : `You are now on ${plan.name}.`,
+      ...result
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, quote: error.quote });
+    console.error('Error changing plan:', error.message);
+    res.status(500).json({ error: 'Failed to change plan' });
+  }
+});
+
+// DELETE /api/subscriptions/change - keep the current plan (cancel a scheduled downgrade)
+router.delete('/change', authenticateToken, async (req, res) => {
+  try {
+    const cancelled = await billing.cancelPendingChange(req.user.id);
+    res.json({ cancelled });
+  } catch (error) {
+    console.error('Error cancelling plan change:', error.message);
+    res.status(500).json({ error: 'Failed to cancel the change' });
+  }
+});
+
 // Get single plan by ID
 router.get('/plans/:planId', async (req, res) => {
   try {
@@ -123,24 +187,22 @@ router.post('/subscribe', authenticateToken, async (req, res) => {
     const cycle = billingCycle || 'monthly';
     const amount = cycle === 'yearly' ? plan.yearly_price : plan.monthly_price;
 
-    // Free plans - activate immediately
-    if (amount === 0 || amount === '0.00') {
-      const endDate = new Date();
-      endDate.setFullYear(endDate.getFullYear() + 100); // "Forever" for free plans
-
-      await pool.query(`
-        INSERT INTO user_subscriptions (tenant_id, user_id, plan_id, status, billing_cycle, current_price, start_date, end_date, next_billing_date)
-        VALUES ($1, $2, $3, 'active', $4, 0, NOW(), $5, NULL)
-        ON CONFLICT (user_id) DO UPDATE SET
-          plan_id = $3, status = 'active', billing_cycle = $4, current_price = 0,
-          start_date = NOW(), end_date = $5, next_billing_date = NULL, updated_at = NOW()
-      `, [plan.tenant_id, userId, planId, cycle, endDate]);
-
-      return res.json({
-        success: true,
-        message: 'Free plan activated successfully',
-        subscription: { status: 'active', plan_name: plan.name }
-      });
+    // Free plans: switch now, or at the end of a running paid period
+    if (amount === 0 || amount === '0.00' || Number(amount) === 0) {
+      try {
+        const result = await billing.scheduleChange({ userId, tenantId: plan.tenant_id, plan, cycle });
+        return res.json({
+          success: true,
+          scheduled: result.scheduled,
+          message: result.scheduled
+            ? `Your plan will change to ${plan.name} at the end of your current period.`
+            : 'Free plan activated successfully',
+          subscription: { status: 'active', plan_name: plan.name }
+        });
+      } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        throw err;
+      }
     }
 
     // Paid plans are collected through Zapper (POST /api/payments/zapper/initialize)

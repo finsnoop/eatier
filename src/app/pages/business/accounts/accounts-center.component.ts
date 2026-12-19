@@ -8,6 +8,8 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { resolvePlanFeatures } from '../../../shared/subscription-features';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Entitlements, PlanFeaturesService, apiError } from '../../../core/services/plan-features.service';
 
 export interface SubscriptionPlan {
   id: string;
@@ -32,7 +34,7 @@ export interface PaymentMethod {
 @Component({
   selector: 'app-accounts-center',
   standalone: true,
-  imports: [RequestIssueComponent, CommonModule, FormsModule],
+  imports: [RequestIssueComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './accounts-center.component.html',
   styleUrls: ['./accounts-center.component.scss']
 })
@@ -40,6 +42,12 @@ export class AccountsCenterComponent implements OnInit {
   private businessOwnerService = inject(BusinessOwnerService);
   private http = inject(HttpClient);
   private authService = inject(AuthService);
+  private planService = inject(PlanFeaturesService);
+  private route = inject(ActivatedRoute);
+
+  // Live entitlements from the subscription engine (same source the API enforces)
+  entitlements = signal<Entitlements | null>(null);
+  planQuote = signal<any | null>(null);
 
   // State management
   business = signal<Business | null>(null);
@@ -153,6 +161,8 @@ export class AccountsCenterComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (tab && ['overview', 'billing', 'notifications', 'activity', 'security'].includes(tab)) this.activeSection.set(tab);
     this.loadAccountData();
     this.loadPlanFeatures();
   }
@@ -162,16 +172,28 @@ export class AccountsCenterComponent implements OnInit {
   // ===================================
 
   loadPlanFeatures(): void {
-    const userId = (this.authService.currentUser()?.id ?? null);
-    if (!userId) return;
-    this.http.get<any>(`${environment.apiUrl}/subscriptions/user/${userId}`).subscribe({
+    this.planService.me().subscribe({
       next: (res) => {
-        if (res?.subscription) {
-          this.planFeatures.set(res.subscription.features || {});
-        }
+        this.entitlements.set(res.entitlements);
+        this.planFeatures.set(res.entitlements?.features || {});
       },
       error: () => {}
     });
+  }
+
+  cancelScheduledChange(): void {
+    this.planService.cancelChange().subscribe({
+      next: () => { this.successMessage.set('Scheduled change cancelled. You stay on your current plan.'); this.loadPlanFeatures(); },
+      error: (e) => this.errorMessage.set(apiError(e, 'Could not cancel the scheduled change'))
+    });
+  }
+
+  planStatusLabel(): string {
+    const e = this.entitlements();
+    if (!e) return 'Loading';
+    if (e.status === 'trial') return 'Trial';
+    if (e.status === 'active') return 'Active';
+    return e.status === 'none' ? 'No plan' : 'Paused';
   }
 
   hasFeature(key: string): boolean {
@@ -271,12 +293,12 @@ export class AccountsCenterComponent implements OnInit {
       .subscribe({
         next: (plans: any[]) => {
           this.subscriptionPlans = (plans || []).map(p => ({
-            id: p.plan_code || p.id,
+            id: p.id,
             name: p.name,
             price: parseFloat(p.monthly_price) || 0,
             yearlyPrice: parseFloat(p.yearly_price) || 0,
             billingCycle: 'monthly',
-            features: this.parseFeatures(p.features),
+            features: resolvePlanFeatures(p.features, { advertising_credits: 0, max_menu_items: p.max_menu_items, max_locations: p.max_locations }),
             isPopular: !!p.is_popular
           }));
         },
@@ -548,11 +570,40 @@ export class AccountsCenterComponent implements OnInit {
     return plan.price;
   }
 
+  /**
+   * Ask the server what this change means right now: upgrades are charged (minus the
+   * unused value of the current period) and switch on straight after payment;
+   * downgrades are scheduled for the end of the paid period.
+   */
   selectPlan(plan: SubscriptionPlan): void {
-    console.log('Plan selected:', plan);
-    this.selectedPlan.set(plan);
-    this.showPaymentModal.set(true);
-    console.log('Payment modal should be visible:', this.showPaymentModal());
+    this.errorMessage.set(null);
+    this.planService.quote(plan.id, this.billingCycle()).subscribe({
+      next: (res) => {
+        const q = res.quote || res;
+        if (q.action === 'current') {
+          this.successMessage.set(`You are already on ${plan.name}.`);
+          return;
+        }
+        if (q.action === 'downgrade' || q.action === 'switch_free') {
+          const when = q.effectiveAt ? new Date(q.effectiveAt).toLocaleDateString() : 'now';
+          if (!confirm(`Switch to ${plan.name}? Your current features stay on until ${when}, then your plan changes to ${plan.name}.`)) return;
+          this.planService.scheduleChange(plan.id, this.billingCycle()).subscribe({
+            next: () => { this.successMessage.set(`Your change to ${plan.name} is scheduled for ${when}.`); this.loadPlanFeatures(); },
+            error: (e) => this.errorMessage.set(apiError(e, 'Could not schedule the change'))
+          });
+          return;
+        }
+        this.planQuote.set(q);
+        this.selectedPlan.set(plan);
+        this.showPaymentModal.set(true);
+      },
+      error: (e) => this.errorMessage.set(apiError(e, 'Could not price this plan. Please try again.'))
+    });
+  }
+
+  amountDue(): number {
+    const q = this.planQuote();
+    return q ? Number(q.amountDue) : (this.selectedPlan() ? this.getPlanPrice(this.selectedPlan()!) : 0);
   }
 
   openPaymentModal(): void {
@@ -578,6 +629,7 @@ export class AccountsCenterComponent implements OnInit {
   closePaymentModal(): void {
     this.showPaymentModal.set(false);
     this.selectedPlan.set(null);
+    this.planQuote.set(null);
   }
 
   onPaymentTypeChange(): void {
@@ -639,6 +691,13 @@ export class AccountsCenterComponent implements OnInit {
         }).subscribe({
           next: (response) => {
             this.isProcessingPayment.set(false);
+            if (response?.activated) {
+              // Upgrade fully covered by the credit from the current period
+              this.closePaymentModal();
+              this.successMessage.set(`You are now on ${this.selectedPlan()?.name || 'your new plan'}.`);
+              this.loadPlanFeatures();
+              return;
+            }
             if (response?.redirectUrl) {
               localStorage.setItem('zapper_session_id', response.sessionId);
               window.location.href = response.redirectUrl;
@@ -669,7 +728,7 @@ export class AccountsCenterComponent implements OnInit {
           if (response?.success) {
             this.bankDetails.set(response.bankDetails);
             this.bankReference.set(response.reference);
-            this.bankAmount.set(bankAmount);
+            this.bankAmount.set(Number(response.amount ?? bankAmount));
             this.bankInstructions.set(response.instructions);
             this.showPaymentModal.set(false);
             this.showBankDetails.set(true);
@@ -725,8 +784,8 @@ export class AccountsCenterComponent implements OnInit {
   }
 
   isCurrentPlan(planId: string): boolean {
-    const sub = this.subscription();
-    return sub?.plan === planId && sub?.status === 'active';
+    const e = this.entitlements();
+    return !!e && e.status === 'active' && e.plan_id === planId;
   }
 
   getSubscriptionStatusClass(): string {
@@ -741,9 +800,9 @@ export class AccountsCenterComponent implements OnInit {
   }
 
   getTrialDaysRemaining(): number | null {
-    const sub = this.subscription();
-    if (sub?.status === 'trial' && sub?.trialDaysLeft !== undefined) {
-      return sub.trialDaysLeft;
+    const e = this.entitlements();
+    if (e?.status === 'trial' && e.trial_ends_at) {
+      return Math.max(0, Math.ceil((new Date(e.trial_ends_at).getTime() - Date.now()) / 86400000));
     }
     return null;
   }

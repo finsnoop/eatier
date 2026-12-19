@@ -43,7 +43,14 @@ function routes(file, query) {
     express: { Router: () => router },
     '../config/database': { query },
     '../middleware/auth': auth,
-    '../utils/businessCuisines': {}
+    '../utils/businessCuisines': {},
+    // Plan features: real pure helper, inert stubs for side effects
+    '../utils/activeBusiness': require('../utils/activeBusiness'),
+    '../middleware/featureGuard': { requireFeature: () => (req, res, next) => next() },
+    '../services/webhookDispatcher': { dispatch() {} },
+    '../services/loyaltyService': { recordVisit() {} },
+    '../services/emailService': { sendMail: async () => ({ ok: true }) },
+    '../utils/notificationHelper': { createNotification: async () => {} }
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../routes/' + file), 'utf8'), {
     require: name => imports[name], module: {}, console

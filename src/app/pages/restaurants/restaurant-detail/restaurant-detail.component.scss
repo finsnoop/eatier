@@ -1782,3 +1782,34 @@ $radius-xl: 20px;
   .detailed-ratings { grid-template-columns: 1fr; }
   .modal-actions { flex-direction: column-reverse; }
 }
+
+// Plan-dependent extras: booking/ordering availability, social links, loyalty card, newsletter
+.venue-extras {
+  margin-top: 1rem;
+  h3 { margin: 1rem 0 0.5rem; font-size: 1.05rem; line-height: 1.3; }
+  .social-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .social-link {
+    display: inline-flex; padding: 0.35rem 0.8rem; border: 1px solid rgba(50, 72, 89, 0.2);
+    border-radius: 999px; font-size: 0.85rem; color: inherit; text-decoration: none;
+    &:hover { border-color: currentColor; }
+  }
+  .venue-note { color: #526271; font-size: 0.9rem; margin: 0.35rem 0; }
+  .loyalty-box, .newsletter-box { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgba(50, 72, 89, 0.1); }
+  .stamp-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 0.5rem 0; }
+  .stamp { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d7bd96; }
+  .stamp.on { background: #d7bd96; }
+  .reward-ready { color: #276749; font-weight: 600; font-size: 0.9rem; }
+  .newsletter-row {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    input { flex: 1; min-width: 200px; padding: 0.6rem 0.8rem; border: 1px solid rgba(50, 72, 89, 0.2); border-radius: 0.6rem; font: inherit; }
+  }
+}
+.consent-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.875rem;
+  color: #526271;
+  margin: 0.5rem 0 0.75rem;
+  input { margin-top: 0.2rem; }
+}

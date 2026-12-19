@@ -3,6 +3,10 @@ const pool = require('../config/database');
 const { sendBookingConfirmation } = require('../services/emailService');
 const { authenticateToken, optionalAuth, requireOwnedBusiness, requireBusinessOwner } = require('../middleware/auth');
 const { notifyBookingConfirmed } = require('../utils/notificationHelper');
+const { businessHasFeature } = require('../services/subscriptionService');
+const webhooks = require('../services/webhookDispatcher');
+const loyalty = require('../services/loyaltyService');
+const marketing = require('../services/marketingService');
 const router = express.Router();
 
 // Get all bookings for a user (unified: restaurant + specialist bookings)
@@ -339,6 +343,14 @@ router.post('/', optionalAuth, bookingCreateLimiter, async (req, res) => {
     const inputError = validateBookingInput(req.body);
     if (inputError) return res.status(400).json({ error: inputError });
 
+    // Reservation System is a plan feature: venues without it stay listed but do not take online bookings
+    if (!(await businessHasFeature(businessId, 'reservationSystem'))) {
+      return res.status(403).json({
+        error: 'This restaurant is not taking online bookings right now. Please contact them directly.',
+        code: 'BOOKINGS_UNAVAILABLE'
+      });
+    }
+
     // Serialise bookings for the same restaurant slot so two requests cannot both pass
     // the availability check and overbook it.
     await client.query('BEGIN');
@@ -469,6 +481,18 @@ router.post('/', optionalAuth, bookingCreateLimiter, async (req, res) => {
       }).catch(err => console.error('Notification creation error:', err));
     }
 
+    if (req.body.marketingConsent === true) {
+      marketing.recordConsent({ businessId, email: contactEmail, name: contactName, userId: validUserId, source: 'booking' });
+    }
+    webhooks.dispatch({
+      businessId, event: 'booking.created',
+      payload: {
+        booking_id: booking.id, booking_reference: booking.booking_reference, booking_date: bookingDate, booking_time: bookingTime,
+        party_size: booking.party_size, status: booking.status, contact_name: contactName, contact_email: contactEmail,
+        contact_phone: contactPhone, special_requests: booking.special_requests, occasion: booking.occasion
+      }
+    });
+
     res.status(201).json(booking);
 
   } catch (error) {
@@ -492,7 +516,7 @@ router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
 
     let query = `
       UPDATE bookings
-      SET status = $1, updated_at = CURRENT_TIMESTAMP
+      SET status = $1::text, updated_at = CURRENT_TIMESTAMP
     `;
 
     const params = [status];
@@ -504,6 +528,8 @@ router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
       params.push(cancellationReason);
     } else if (status === 'no_show') {
       query += `, no_show_at = CURRENT_TIMESTAMP`;
+    } else if (status === 'completed') {
+      query += `, completed_at = CURRENT_TIMESTAMP`;
     }
 
     const booking = params.push(bookingId);
@@ -511,7 +537,7 @@ router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
     const tenant = params.push(req.user.tenant_id);
     const manager = params.push(req.user.roles.includes('Business Owner'));
     query += ` WHERE id = $${booking} AND (
-      (user_id = $${actor} AND $1 = 'cancelled') OR
+      (user_id = $${actor} AND $1::text = 'cancelled') OR
       ($${manager} AND business_id IN (SELECT id FROM businesses WHERE owner_id = $${actor} AND tenant_id = $${tenant}))
     ) RETURNING *`;
 
@@ -520,8 +546,18 @@ router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Booking not found' });
     }
+    const updated = result.rows[0];
+    if (status === 'completed' && updated.user_id && updated.business_id) {
+      loyalty.recordVisit({ businessId: updated.business_id, userId: updated.user_id, sourceType: 'booking', sourceId: updated.id });
+    }
+    if (updated.business_id) {
+      webhooks.dispatch({
+        businessId: updated.business_id, event: status === 'cancelled' ? 'booking.cancelled' : 'booking.updated',
+        payload: { booking_id: updated.id, booking_reference: updated.booking_reference, status, booking_date: updated.booking_date, booking_time: updated.booking_time }
+      });
+    }
 
-    res.json(result.rows[0]);
+    res.json(updated);
 
   } catch (error) {
     console.error('Error updating booking status:', error);

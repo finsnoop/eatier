@@ -1,7 +1,7 @@
 import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
-import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle, Crown } from 'lucide-angular';
+import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, Users, Store, Calendar, FileText, Megaphone, TrendingUp, ClipboardList, Settings, Camera, Wallet, User, Heart, Star, Package, PartyPopper, CreditCard, Target, ChefHat, LogOut, MessageCircle, Crown, Gift, LifeBuoy } from 'lucide-angular';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -31,6 +31,8 @@ export class UserDashboardComponent {
   readonly Store = Store;
   readonly Calendar = Calendar;
   readonly FileText = FileText;
+  readonly Gift = Gift;
+  readonly LifeBuoy = LifeBuoy;
   readonly Megaphone = Megaphone;
   readonly TrendingUp = TrendingUp;
   readonly ClipboardList = ClipboardList;
@@ -78,6 +80,7 @@ export class UserDashboardComponent {
           { path: 'users', label: 'Users', icon: this.Users },
           { path: 'businesses', label: 'Businesses', icon: this.Store },
           { path: 'bookings', label: 'Bookings', icon: this.Calendar },
+          { path: 'billing', label: 'Plans & Billing', icon: this.CreditCard },
           { path: 'blog', label: 'Blog', icon: this.FileText },
           { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'social', label: 'Social', icon: this.Users },
@@ -102,6 +105,7 @@ export class UserDashboardComponent {
           { path: 'insights', label: 'Insights', icon: this.TrendingUp },
           { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
           { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'support', label: 'Support', icon: this.LifeBuoy },
           { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
 
@@ -120,6 +124,8 @@ export class UserDashboardComponent {
           { path: 'specialist-bookings', label: 'Chef Bookings', icon: this.ChefHat },
           { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
           { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'loyalty', label: 'Loyalty cards', icon: this.Gift },
+          { path: 'support', label: 'Support', icon: this.LifeBuoy },
           { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
 
@@ -142,6 +148,8 @@ export class UserDashboardComponent {
           { path: 'insights', label: 'Insights', icon: this.TrendingUp },
           { path: 'digital-card', label: 'Digital card', icon: this.CreditCard },
           { path: 'legacy-access', label: 'Legacy access', icon: this.Users },
+          { path: 'loyalty', label: 'Loyalty cards', icon: this.Gift },
+          { path: 'support', label: 'Support', icon: this.LifeBuoy },
           { path: 'accounts', label: 'Accounts', icon: this.Settings }
         ];
     }

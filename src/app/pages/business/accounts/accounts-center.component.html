@@ -112,32 +112,46 @@
     <div class="section-content">
       <h2>Billing & Subscription</h2>
 
-      <!-- Current Subscription Status -->
+      <!-- Current Subscription Status (live entitlements: what the platform actually grants) -->
       <div class="current-subscription-card">
         <div class="subscription-header">
           <h3>Current Plan</h3>
-          <span class="subscription-badge" [class]="getSubscriptionStatusClass()">
-            {{ subscription()?.status ? (subscription()?.status | titlecase) : 'Free' }}
+          <span class="subscription-badge" [class.status-active]="entitlements()?.status === 'active'" [class.status-trial]="entitlements()?.status === 'trial'">
+            {{ planStatusLabel() }}
           </span>
         </div>
 
-        @if (subscription()?.status === 'trial') {
+        @if (entitlements()?.status === 'trial') {
           <div class="trial-notice">
             <span class="trial-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
             <div class="trial-info">
-              <strong>Trial Period</strong>
-              <p>{{ getTrialDaysRemaining() }} days remaining. Upgrade now to continue enjoying all features.</p>
+              <strong>Free trial</strong>
+              <p>{{ getTrialDaysRemaining() }} days left with Starter features. Choose a plan to keep bookings and review replies switched on.</p>
+            </div>
+          </div>
+        }
+        @if (entitlements()?.status === 'expired' || entitlements()?.status === 'none') {
+          <div class="trial-notice">
+            <div class="trial-info">
+              <strong>Your paid features are paused</strong>
+              <p>Your restaurant is still listed with its menu and reviews, but online bookings, online orders and review replies are switched off until you choose a plan.</p>
             </div>
           </div>
         }
 
         <div class="current-plan-details">
-          <div class="current-plan-name">{{ subscription()?.plan ? (subscription()?.plan | titlecase) : 'Free' }} Plan</div>
-          @if (subscription()?.status === 'active' && subscription()?.price) {
-            <div class="current-plan-price">R{{ subscription()?.price }}/{{ subscription()?.billingCycle }}</div>
+          <div class="current-plan-name">{{ entitlements()?.plan_name || 'No plan' }}</div>
+          @if (entitlements()?.status === 'active' && entitlements()?.end_date) {
+            <div class="current-plan-price">Paid until {{ entitlements()?.end_date | date:'d MMM yyyy' }}</div>
           }
-          @if (!subscription() || subscription()?.plan === 'free') {
-            <div class="current-plan-price free">R0/month</div>
+          @if (entitlements()?.pending_change; as change) {
+            <div class="trial-notice">
+              <div class="trial-info">
+                <strong>Change scheduled</strong>
+                <p>Your plan changes to {{ change.plan_name }} on {{ change.effective_at | date:'d MMM yyyy' }}.</p>
+                <button type="button" class="cancel-link" (click)="cancelScheduledChange()">Keep my current plan</button>
+              </div>
+            </div>
           }
           <button type="button" class="cancel-link" (click)="openCancelSupport()">Need to cancel? Contact support</button>
         </div>
@@ -181,8 +195,8 @@
             <button type="button" class="plan-btn" [class.current-btn]="isCurrentPlan(plan.id)" [disabled]="isCurrentPlan(plan.id)" (click)="selectPlan(plan)">
               @if (isCurrentPlan(plan.id)) {
                 Current Plan
-              } @else if (subscription()?.status === 'trial') {
-                Upgrade Now
+              } @else if (entitlements()?.status !== 'active') {
+                Choose {{ plan.name }}
               } @else {
                 Switch to {{ plan.name }}
               }
@@ -196,61 +210,11 @@
         <div class="integration-panel">
           <h3>API &amp; Integrations</h3>
           <p class="api-sub">Connect Itiyum to your own systems. Included with Enterprise.</p>
-
-          @if (!hasFeature('apiAccess') && !hasFeature('customIntegrations')) {
+          @if (hasFeature('apiAccess') || hasFeature('customIntegrations')) {
+            <a routerLink="/business/integrations" class="btn-primary">Manage API keys &amp; webhooks</a>
+          } @else {
             <div class="api-locked">
-              <p>API access and custom integrations are an <strong>Enterprise</strong> feature.</p>
-              <a routerLink="/pricing" class="btn-primary">Upgrade to Enterprise</a>
-            </div>
-          }
-
-          @if (hasFeature('apiAccess')) {
-            <div class="integration-card">
-              <div class="int-head">
-                <h4>API Access</h4>
-                <button type="button" class="btn-mini" (click)="loadApiKey()" [disabled]="apiKeyLoading()">Get API key</button>
-              </div>
-              @if (apiKey()) {
-                <div class="api-key-row">
-                  <code class="api-key">{{ apiKey() }}</code>
-                  <button type="button" class="btn-mini" (click)="copyApiKey()">Copy</button>
-                </div>
-                <p class="api-hint">Use it as <code>x-api-key</code> at <code>{{ '/api/api-access/me' }}</code> to read your data.</p>
-              } @else if (apiKeyLoading()) {
-                <p class="api-hint">Loading…</p>
-              } @else {
-                <p class="api-hint">Generate a key to start reading your data via the Itiyum API.</p>
-              }
-            </div>
-          }
-
-          @if (hasFeature('customIntegrations')) {
-            <div class="integration-card">
-              <div class="int-head"><h4>Webhooks</h4></div>
-              <div class="wh-form">
-                <input type="url" class="form-input" placeholder="https://your-app.com/hook" [(ngModel)]="webhookUrl" (input)="webhookMessage.set(null)" />
-                <div class="wh-events">
-                  <label class="wh-ev" *ngFor="let ev of ['booking.created','booking.updated','review.created','order.created']; track ev">
-                    <input type="checkbox" [checked]="webhookEvents().includes(ev)" (change)="toggleWebhookEvent(ev)" /> {{ ev }}
-                  </label>
-                </div>
-                <button type="button" class="btn-primary" (click)="addWebhook()">Add webhook</button>
-              </div>
-              @if (webhookMessage()) { <p class="api-hint">{{ webhookMessage() }}</p> }
-              <button type="button" class="btn-mini" (click)="loadWebhooks()" [disabled]="webhookLoading()">Refresh</button>
-              @if (webhooks().length) {
-                <ul class="wh-list">
-                  @for (wh of webhooks(); track wh.id) {
-                    <li>
-                      <span class="wh-url">{{ wh.url }}</span>
-                      <button type="button" class="btn-mini" (click)="testWebhook(wh.id)">Test</button>
-                      <button type="button" class="btn-mini danger" (click)="removeWebhook(wh.id)">Delete</button>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="api-hint">No webhooks yet.</p>
-              }
+              <p>API access and custom integrations (signed webhooks for bookings, orders and reviews) are an <strong>Enterprise</strong> feature.</p>
             </div>
           }
         </div>
@@ -587,6 +551,10 @@
         <div class="selected-plan-summary">
           <div class="plan-summary-name">{{ selectedPlan()?.name }} Plan</div>
           <div class="plan-summary-price">R{{ getPlanPrice(selectedPlan()!) }}/{{ billingCycle() === 'yearly' ? 'year' : 'month' }} incl. VAT</div>
+          @if (planQuote()?.credit > 0) {
+            <div class="plan-summary-price">Credit for unused time on your current plan: −R{{ planQuote()?.credit | number:'1.2-2' }}</div>
+          }
+          <div class="plan-summary-price"><strong>Due today: R{{ amountDue() | number:'1.2-2' }}</strong> · switches on as soon as payment is confirmed</div>
         </div>
       }
 

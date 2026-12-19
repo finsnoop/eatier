@@ -845,7 +845,24 @@ async function sendOrderConfirmation(order, user, businessName) {
   }
 }
 
+/**
+ * Generic send used by marketing campaigns and support replies.
+ * Returns { ok, messageId } or { ok:false, error } — never throws.
+ */
+let sharedTransporter = null;
+async function sendMail({ to, subject, html, text, from, replyTo, headers }) {
+  if (!isEmailConfigured()) return { ok: false, error: 'Email is not configured' };
+  try {
+    sharedTransporter = sharedTransporter || createTransporter();
+    const info = await sharedTransporter.sendMail({ from: from || MAIL_FROM, to, subject, html, text, replyTo, headers });
+    return { ok: true, messageId: info.messageId };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
 module.exports = {
+  sendMail,
   sendBookingConfirmation,
   sendWelcomeEmail,
   sendPaymentConfirmation,

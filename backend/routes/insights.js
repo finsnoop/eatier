@@ -730,25 +730,37 @@ function generateMockUserInsights(fromDate, toDate) {
 }
 
 // Export insights data as PDF (requires authentication)
-router.post('/export/:type/:id', authenticateToken, async (req, res) => {
+/**
+ * POST /api/insights/export/business/:id  (Advanced analytics)
+ * Daily CSV of bookings, orders, revenue and reviews for an owned venue.
+ */
+router.post('/export/:type/:id', authenticateToken, requireFeature('advancedAnalytics'), async (req, res) => {
   try {
-    const { type, id } = req.params; // 'business' or 'user'
-    const { period, startDate, endDate, format = 'pdf' } = req.body;
-
-    // In a real implementation, you would generate a PDF here
-    // For now, we'll just return a success message
-
-    res.json({
-      message: `${type} insights export initiated`,
-      exportId: `export_${Date.now()}`,
-      format,
-      period,
-      estimatedCompletionTime: '2-3 minutes',
-      downloadUrl: `/api/insights/download/export_${Date.now()}.${format}`
-    });
-
+    const { type, id } = req.params;
+    if (type !== 'business' || !/^[0-9a-f-]{36}$/i.test(id)) {
+      return res.status(400).json({ error: 'Only business exports are supported' });
+    }
+    const owned = await pool.query('SELECT business_name FROM businesses WHERE id = $1 AND owner_id = $2', [id, req.user.userId]);
+    if (!owned.rows[0]) return res.status(404).json({ error: 'Business not found' });
+    const days = { '7days': 7, '30days': 30, '90days': 90, '12months': 365 }[req.body?.period] || 30;
+    const { rows } = await pool.query(`
+      WITH d AS (SELECT generate_series(CURRENT_DATE - ($2::int - 1), CURRENT_DATE, interval '1 day')::date AS day)
+      SELECT to_char(d.day, 'YYYY-MM-DD') AS day_label,
+        (SELECT COUNT(*) FROM bookings b WHERE b.business_id = $1 AND b.created_at::date = d.day)::int AS bookings,
+        (SELECT COUNT(*) FROM bookings b WHERE b.business_id = $1 AND b.booking_date = d.day AND b.status = 'completed')::int AS completed_visits,
+        (SELECT COUNT(*) FROM orders o WHERE o.business_id = $1 AND o.created_at::date = d.day)::int AS orders,
+        (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o WHERE o.business_id = $1 AND o.created_at::date = d.day AND o.status <> 'cancelled')::numeric(12,2) AS order_revenue,
+        (SELECT COUNT(*) FROM reviews r WHERE r.business_id = $1 AND r.created_at::date = d.day)::int AS reviews,
+        (SELECT ROUND(AVG(r.rating)::numeric, 2) FROM reviews r WHERE r.business_id = $1 AND r.created_at::date = d.day) AS avg_rating
+      FROM d ORDER BY d.day`, [id, days]);
+    const header = 'date,bookings,completed_visits,orders,order_revenue_zar,reviews,avg_rating';
+    const lines = rows.map((r) => [r.day_label, r.bookings, r.completed_visits, r.orders, r.order_revenue, r.reviews, r.avg_rating ?? ''].join(','));
+    const safeName = owned.rows[0].business_name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 40) || 'business';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-insights-${days}d.csv"`);
+    res.send([header, ...lines].join('\n'));
   } catch (error) {
-    console.error('Error exporting insights:', error);
+    console.error('Error exporting insights:', error.message);
     res.status(500).json({ error: 'Failed to export insights' });
   }
 });

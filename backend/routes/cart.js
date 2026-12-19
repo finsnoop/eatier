@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
+const { businessHasFeature } = require('../services/subscriptionService');
 
 // Apply authentication to all routes
 router.use(authenticateToken);
@@ -165,6 +166,10 @@ router.post('/items', async (req, res) => {
     if (menuItem.business_id !== businessId) {
       return res.status(400).json({ error: 'Menu item does not belong to this business' });
     }
+    if (!(await businessHasFeature(businessId, 'onlineOrdering'))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This restaurant is not taking online orders right now.', code: 'ORDERING_UNAVAILABLE' });
+    }
 
     // Get or create active cart for this business
     let cartResult = await client.query(`
@@ -250,6 +255,7 @@ router.post('/items', async (req, res) => {
     console.error('Error adding item to cart:', error);
     res.status(500).json({ error: 'Failed to add item to cart' });
   } finally {
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });
@@ -348,6 +354,7 @@ router.put('/items/:itemId', async (req, res) => {
       code: error.code
     });
   } finally {
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });
@@ -412,6 +419,7 @@ router.delete('/items/:itemId', async (req, res) => {
     console.error('Error removing cart item:', error);
     res.status(500).json({ error: 'Failed to remove cart item' });
   } finally {
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });
@@ -564,6 +572,7 @@ router.post('/:cartId/promo', async (req, res) => {
     console.error('Error applying promo code:', error);
     res.status(500).json({ error: 'Failed to apply promo code' });
   } finally {
+    await client.query('ROLLBACK').catch(() => {});
     client.release();
   }
 });
