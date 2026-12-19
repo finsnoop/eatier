@@ -407,7 +407,7 @@ router.get('/reviews', async (req, res) => {
         u.email as customer_email
       FROM reviews r
       JOIN users u ON r.user_id = u.id
-      WHERE r.business_id = $1 AND r.tenant_id = $2 AND r.status = 'published'
+      WHERE r.business_id = $1 AND $2::uuid IS NOT NULL AND r.status = 'published'
     `;
 
     const params = [businessId, tenantId];
@@ -425,7 +425,7 @@ router.get('/reviews', async (req, res) => {
     // Get total count
     let countQuery = `
       SELECT COUNT(*) FROM reviews
-      WHERE business_id = $1 AND tenant_id = $2 AND status = 'published'
+      WHERE business_id = $1 AND $2::uuid IS NOT NULL AND status = 'published'
     `;
     const countParams = [businessId, tenantId];
 
@@ -482,7 +482,7 @@ router.post('/reviews/:id/respond', async (req, res) => {
     // Verify review belongs to this business
     const reviewCheck = await pool.query(`
       SELECT id FROM reviews
-      WHERE id = $1 AND business_id = $2 AND tenant_id = $3
+      WHERE id = $1 AND business_id = $2 AND $3::uuid IS NOT NULL
     `, [reviewId, businessId, tenantId]);
 
     if (reviewCheck.rows.length === 0) {
@@ -496,7 +496,7 @@ router.post('/reviews/:id/respond', async (req, res) => {
         response_from_owner = $1,
         response_date = NOW(),
         updated_at = NOW()
-      WHERE id = $2 AND business_id = $3 AND tenant_id = $4
+      WHERE id = $2 AND business_id = $3 AND $4::uuid IS NOT NULL
       RETURNING *
     `, [response_text, reviewId, businessId, tenantId]);
 
@@ -543,7 +543,7 @@ router.put('/reviews/:id/respond', async (req, res) => {
       SET
         response_from_owner = $1,
         updated_at = NOW()
-      WHERE id = $2 AND business_id = $3 AND tenant_id = $4
+      WHERE id = $2 AND business_id = $3 AND $4::uuid IS NOT NULL
       RETURNING *
     `, [response_text, reviewId, businessId, tenantId]);
 
@@ -590,7 +590,7 @@ router.delete('/reviews/:id/respond', async (req, res) => {
         response_from_owner = NULL,
         response_date = NULL,
         updated_at = NOW()
-      WHERE id = $1 AND business_id = $2 AND tenant_id = $3
+      WHERE id = $1 AND business_id = $2 AND $3::uuid IS NOT NULL
       RETURNING *
     `, [reviewId, businessId, tenantId]);
 

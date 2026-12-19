@@ -1,4 +1,5 @@
 import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shared/request-issue';
+import { AuthService } from '../../../core/services/auth.service';
 import { AccountFreezeOptions } from '../../../shared/models/business-profile.model';
 import { AccountActivity, Business, BusinessOwnerService, BusinessSubscription, NotificationSettings } from '../../../core/services/business-owner.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -38,6 +39,7 @@ export interface PaymentMethod {
 export class AccountsCenterComponent implements OnInit {
   private businessOwnerService = inject(BusinessOwnerService);
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
 
   // State management
   business = signal<Business | null>(null);
@@ -160,7 +162,7 @@ export class AccountsCenterComponent implements OnInit {
   // ===================================
 
   loadPlanFeatures(): void {
-    const userId = localStorage.getItem('user_id');
+    const userId = (this.authService.currentUser()?.id ?? null);
     if (!userId) return;
     this.http.get<any>(`${environment.apiUrl}/subscriptions/user/${userId}`).subscribe({
       next: (res) => {
@@ -178,7 +180,7 @@ export class AccountsCenterComponent implements OnInit {
 
   loadApiKey(): void {
     this.apiKeyLoading.set(true);
-    const userId = localStorage.getItem('user_id');
+    const userId = (this.authService.currentUser()?.id ?? null);
     if (!userId) return;
     this.http.get<any>(`${environment.apiUrl}/api-access/key`).subscribe({
       next: (res) => { this.apiKey.set(res.apiKey || null); this.apiKeyLoading.set(false); },
@@ -599,7 +601,7 @@ export class AccountsCenterComponent implements OnInit {
     if (this.selectedPlan()) {
       this.isProcessingPayment.set(true);
 
-      let userId = localStorage.getItem('user_id');
+      let userId = (this.authService.currentUser()?.id ?? null);
       const userEmail = localStorage.getItem('user_email') || this.business()?.email;
 
       if (!userId && this.business()?.owner_id) {

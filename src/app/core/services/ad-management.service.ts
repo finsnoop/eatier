@@ -473,7 +473,7 @@ export class AdManagementService {
 
   async addPaymentMethod(paymentMethod: Omit<PaymentMethod, 'id'>): Promise<PaymentMethod> {
     try {
-      const userId = localStorage.getItem('user_id') || 'temp-user';
+      const userId = (this.authService.currentUser()?.id ?? null) || 'temp-user';
       const payload = {
         userId,
         type: paymentMethod.type,

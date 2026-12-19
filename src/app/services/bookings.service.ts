@@ -170,6 +170,11 @@ export class BookingsService {
 
   loadUserBookings(): void {
     this.loadIssue.set(null);
+    // Guests have no booking history; don't call a sign-in-only endpoint for them
+    if (!this.authService.currentUser()) {
+      this.bookingsSubject.next([]);
+      return;
+    }
     const userId = this.getCurrentUserId();
     this.pending.set(true);
     this.isLoadingSubject.next(true);

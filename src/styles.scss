@@ -28,6 +28,50 @@
   box-sizing: border-box;
 }
 
+// ===================================
+// ICON SIZING SAFETY NET
+// Inline SVG icons without width/height fill their container, which made icons
+// render enormous on admin and other pages. Give them text-relative defaults;
+// component styles (more specific) still override.
+// ===================================
+svg.icon,
+.icon > svg,
+.section-icon > svg,
+.alert-icon > svg,
+.error-icon > svg,
+.empty-icon > svg,
+.stat-icon > svg,
+.metric-icon > svg,
+.card-icon > svg,
+.btn > svg:not([width]),
+button > svg:not([width]) {
+  width: 1.25em;
+  height: 1.25em;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.icon-wrapper > svg:not([width]) {
+  width: 24px;
+  height: 24px;
+}
+
+// Badges and pills must never break mid-word ("ACTI / VE") in narrow table columns
+:is(.status-badge, .role-badge, .verified-badge, .verification-badge, .featured-badge, .price-badge,
+    .tier-badge, .filter-badge, .badge, .pill, .chip, .status-pill, .status-chip) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+// Data tables: keep cells readable and let wide tables scroll instead of squashing text
+table :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+:is(.table-container, .table-wrapper, .table-responsive, .data-table-container) {
+  overflow-x: auto;
+}
+
 *::before,
 *::after {
   box-sizing: border-box;

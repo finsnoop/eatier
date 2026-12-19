@@ -514,7 +514,7 @@ router.post('/track/session-end', async (req, res) => {
     // Update the session with duration (silent fail if session doesn't exist)
     await pool.query(`
       UPDATE page_view_events
-      SET session_duration = $1
+      SET session_duration = LEAST(GREATEST($1::int, 0), 14400)
       WHERE business_id = $2 AND session_id = $3
     `, [duration || 0, businessId, sessionId]).catch(err => {
       console.warn('Could not update session duration:', err.message);
@@ -557,8 +557,10 @@ router.post('/track/session-end', async (req, res) => {
     const visitors = currentStats.rows[0]?.unique_visitors || 1;
 
     // Calculate new averages (simple moving average)
-    const newAvgDuration = Math.round((currentAvgDuration * (visitors - 1) + (duration || 0)) / visitors);
-    const newBounceRate = ((currentBounceRate * (visitors - 1) + (isBounce ? 100 : 0)) / visitors).toFixed(2);
+    // Client-supplied: clamp to sane ranges (a stale tab reported hours as ms and overflowed the column)
+    const safeDuration = Math.min(4 * 3600, Math.max(0, Math.round(Number(duration) || 0)));
+    const newAvgDuration = Math.min(4 * 3600, Math.round((Number(currentAvgDuration) * (visitors - 1) + safeDuration) / visitors));
+    const newBounceRate = Math.min(100, Math.max(0, (Math.min(100, currentBounceRate) * (visitors - 1) + (isBounce ? 100 : 0)) / visitors)).toFixed(2);
 
     await pool.query(`
       UPDATE business_analytics_daily

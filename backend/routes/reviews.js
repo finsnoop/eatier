@@ -162,6 +162,36 @@ router.post('/business/:businessId/vote', authenticateToken, async (req, res) =>
 });
 
 /**
+ * POST /api/reviews/:reviewId/vote  { isHelpful }
+ * Helpful/not-helpful vote by review id (the per-business route needs the business id).
+ */
+router.post('/:reviewId/vote', authenticateToken, async (req, res) => {
+  try {
+    const { reviewId } = req.params;
+    if (!/^[0-9a-f-]{36}$/i.test(reviewId) || typeof req.body?.isHelpful !== 'boolean') {
+      return res.status(400).json({ error: 'Review ID and vote type are required' });
+    }
+    const exists = await pool.query("SELECT id FROM reviews WHERE id = $1 AND status = 'published'", [reviewId]);
+    if (!exists.rows.length) return res.status(404).json({ error: 'Review not found' });
+    await pool.query(`
+      INSERT INTO review_votes (review_id, user_id, is_helpful) VALUES ($1, $2, $3)
+      ON CONFLICT (review_id, user_id) DO UPDATE SET is_helpful = EXCLUDED.is_helpful
+    `, [reviewId, req.user.id, req.body.isHelpful]);
+    const counts = await pool.query(`
+      UPDATE reviews r SET
+        helpful_count = v.helpful, not_helpful_count = v.not_helpful
+      FROM (SELECT COUNT(*) FILTER (WHERE is_helpful) AS helpful, COUNT(*) FILTER (WHERE NOT is_helpful) AS not_helpful
+            FROM review_votes WHERE review_id = $1) v
+      WHERE r.id = $1
+      RETURNING r.helpful_count, r.not_helpful_count`, [reviewId]);
+    res.json({ message: 'Vote recorded', helpfulCount: Number(counts.rows[0].helpful_count), notHelpfulCount: Number(counts.rows[0].not_helpful_count) });
+  } catch (error) {
+    console.error('Error recording vote:', error.message);
+    res.status(500).json({ error: 'Failed to record vote' });
+  }
+});
+
+/**
  * GET /api/reviews/user/:userId
  * Get all reviews by a specific user (for user dashboard)
  */

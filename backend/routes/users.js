@@ -18,7 +18,7 @@ router.get('/:id/profile', async (req, res) => {
         u.profile_photo AS avatar_url,
         (SELECT r.name FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = u.id ORDER BY r.name LIMIT 1) AS role,
         u.bio,
-        u.location,
+        NULLIF(CONCAT_WS(', ', u.city, u.country), '') AS location,
         u.profile_visibility,
         u.show_location,
         (SELECT COUNT(*) FROM user_follows WHERE following_id = u.id) as follower_count,

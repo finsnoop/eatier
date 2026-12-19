@@ -139,9 +139,9 @@ router.post('/', authenticateToken, requireBusinessOwner, async (req, res) => {
       return res.status(400).json({ error: 'Invalid category' });
     }
 
-    // Validate description length (15 characters max, no emojis)
-    if (description.length > 15) {
-      return res.status(400).json({ error: 'Description must be 15 characters or less' });
+    // Validate description length (500 characters max, matching the menu editor; no emojis)
+    if (description.length > 500) {
+      return res.status(400).json({ error: 'Description must be 500 characters or less' });
     }
 
     // Check for emojis in description
@@ -240,8 +240,8 @@ router.put('/:menuId', authenticateToken, requireBusinessOwner, async (req, res)
       values.push(category);
     }
     if (description !== undefined) {
-      if (description.length > 15) {
-        return res.status(400).json({ error: 'Description must be 15 characters or less' });
+      if (description.length > 500) {
+        return res.status(400).json({ error: 'Description must be 500 characters or less' });
       }
       const emojiRegex = /[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u;
       if (emojiRegex.test(description)) {

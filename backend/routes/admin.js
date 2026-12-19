@@ -800,7 +800,8 @@ router.delete('/businesses/:id', requireAdmin, async (req, res) => {
 
     // All-or-nothing: a failure part-way used to leave a half-deleted business
     await client.query('DELETE FROM bookings WHERE business_id = $1', [id]);
-    await client.query('DELETE FROM business_locations WHERE business_id = $1', [id]);
+    const hasLocations = await client.query("SELECT to_regclass('public.business_locations') AS t");
+    if (hasLocations.rows[0].t) await client.query('DELETE FROM business_locations WHERE business_id = $1', [id]);
     await client.query('DELETE FROM business_subscriptions WHERE business_id = $1', [id]);
     await client.query('DELETE FROM businesses WHERE id = $1', [id]);
     await client.query('COMMIT');
@@ -829,22 +830,19 @@ router.get('/bookings', requireAdmin, async (req, res) => {
 
     let query = `
       SELECT
-        bk.id,
-        bk.booking_reference,
-        bk.booking_date,
-        bk.booking_time,
-        bk.party_size,
-        bk.status,
-        bk.special_requests,
-        bk.created_at,
-        b.name as business_name,
-        b.id as business_id,
-        u.first_name || ' ' || u.last_name as customer_name,
-        u.email as customer_email,
-        u.phone as customer_phone
+        bk.*,
+        b.business_name,
+        b.email as business_email,
+        b.phone as business_phone,
+        COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), bk.contact_name, 'Guest') as customer_name,
+        COALESCE(u.email, bk.contact_email) as customer_email,
+        COALESCE(u.phone, bk.contact_phone) as customer_phone,
+        COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), bk.contact_name, 'Guest') as user_name,
+        COALESCE(u.email, bk.contact_email) as user_email,
+        COALESCE(u.phone, bk.contact_phone) as user_phone
       FROM bookings bk
-      JOIN businesses b ON bk.business_id = b.id
-      JOIN users u ON bk.user_id = u.id
+      LEFT JOIN businesses b ON bk.business_id = b.id
+      LEFT JOIN users u ON bk.user_id = u.id
       WHERE 1=1
     `;
 
@@ -855,6 +853,21 @@ router.get('/bookings', requireAdmin, async (req, res) => {
       params.push(status);
       query += ` AND bk.status = $${paramIndex}`;
       paramIndex++;
+    }
+    const { search, business_id: businessId, date_from: dateFrom, date_to: dateTo } = req.query;
+    if (search) {
+      params.push(`%${String(search).slice(0, 100)}%`);
+      query += ` AND (bk.booking_reference ILIKE $${paramIndex} OR b.business_name ILIKE $${paramIndex} OR bk.contact_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
+      paramIndex++;
+    }
+    if (businessId && /^[0-9a-f-]{36}$/i.test(String(businessId))) {
+      params.push(businessId); query += ` AND bk.business_id = $${paramIndex}`; paramIndex++;
+    }
+    if (dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(String(dateFrom))) {
+      params.push(dateFrom); query += ` AND bk.booking_date >= $${paramIndex}`; paramIndex++;
+    }
+    if (dateTo && /^\d{4}-\d{2}-\d{2}$/.test(String(dateTo))) {
+      params.push(dateTo); query += ` AND bk.booking_date <= $${paramIndex}`; paramIndex++;
     }
 
     query += ` ORDER BY bk.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
@@ -895,8 +908,35 @@ router.get('/bookings', requireAdmin, async (req, res) => {
 // ===================================
 router.get('/activity', requireAdmin, async (req, res) => {
   try {
-    res.json({ activities: [] });
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const { rows } = await pool.query(`
+      SELECT * FROM (
+        SELECT 'u-' || u.id AS id, 'user_registration' AS action_type,
+               'New account: ' || COALESCE(u.first_name, '') || ' ' || LEFT(COALESCE(u.last_name, ''), 1) AS description,
+               jsonb_build_object('user', TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) AS metadata, u.created_at
+          FROM users u WHERE u.account_status <> 'deleted'
+        UNION ALL
+        SELECT 'b-' || b.id, 'business_registration', 'New business: ' || b.business_name,
+               jsonb_build_object('user', b.business_name), b.created_at
+          FROM businesses b
+        UNION ALL
+        SELECT 'k-' || bk.id, 'booking', 'Booking at ' || COALESCE(bz.business_name, 'a restaurant') || ' for ' || bk.party_size,
+               jsonb_build_object('user', COALESCE(bk.contact_name, 'Guest'), 'amount', bk.total_amount), bk.created_at
+          FROM bookings bk LEFT JOIN businesses bz ON bz.id = bk.business_id
+        UNION ALL
+        SELECT 'r-' || r.id, 'review', r.rating || '-star review of ' || COALESCE(bz.business_name, 'a restaurant'),
+               jsonb_build_object('user', COALESCE(ru.first_name, 'A diner')), r.created_at
+          FROM reviews r LEFT JOIN businesses bz ON bz.id = r.business_id LEFT JOIN users ru ON ru.id = r.user_id
+        UNION ALL
+        SELECT 'p-' || pt.id, 'payment', 'Payment received (' || pt.currency || ')',
+               jsonb_build_object('user', COALESCE(pt.email, 'Customer'), 'amount', pt.amount), COALESCE(pt.paid_at, pt.created_at)
+          FROM payment_transactions pt WHERE pt.status = 'success'
+      ) a
+      ORDER BY created_at DESC NULLS LAST
+      LIMIT $1`, [limit]);
+    res.json(rows.map(r => ({ ...r, metadata: { ...r.metadata, amount: r.metadata?.amount != null ? Number(r.metadata.amount) : undefined } })));
   } catch (error) {
+    console.error('Error fetching activity:', error.message);
     res.status(500).json({ error: 'Failed to fetch activity' });
   }
 });
@@ -909,17 +949,23 @@ router.get('/top-performers', requireAdmin, async (req, res) => {
     const result = await pool.query(`
       SELECT
         b.id,
-        b.name,
-        b.average_rating as rating,
-        b.total_bookings as bookings,
-        b.total_reviews as reviews
+        b.business_name AS name,
+        COALESCE(b.average_rating, 0) AS rating,
+        (SELECT COUNT(*) FROM bookings bk WHERE bk.business_id = b.id)::int AS bookings,
+        (SELECT COUNT(*) FROM bookings bk WHERE bk.business_id = b.id)::int AS total_bookings,
+        COALESCE((SELECT SUM(o.total_amount) FROM orders o WHERE o.business_id = b.id AND o.payment_status = 'paid'
+                  AND o.created_at > NOW() - INTERVAL '30 days'), 0) AS total_revenue,
+        NULLIF(CONCAT_WS(', ', b.city, b.country), '') AS location,
+        COALESCE(b.total_reviews, 0) AS reviews
       FROM businesses b
-      ORDER BY b.average_rating DESC, b.total_bookings DESC
-      LIMIT 10
-    `);
+      WHERE COALESCE(b.account_status, 'active') <> 'deleted'
+      ORDER BY COALESCE(b.average_rating, 0) DESC, bookings DESC
+      LIMIT $1
+    `, [Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10))]);
 
-    res.json({ performers: result.rows });
+    res.json(result.rows.map(r => ({ ...r, rating: Number(r.rating), total_revenue: Number(r.total_revenue) })));
   } catch (error) {
+    console.error('Error fetching top performers:', error.message);
     res.status(500).json({ error: 'Failed to fetch top performers' });
   }
 });
@@ -929,8 +975,21 @@ router.get('/top-performers', requireAdmin, async (req, res) => {
 // ===================================
 router.get('/alerts', requireAdmin, async (req, res) => {
   try {
-    res.json({ alerts: [] });
+    const { rows: [c] } = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND created_at < NOW() - INTERVAL '24 hours')::int AS stale_bookings,
+        (SELECT COUNT(*) FROM businesses WHERE COALESCE(is_verified, false) = false AND COALESCE(account_status, 'active') = 'active')::int AS unverified,
+        (SELECT COUNT(*) FROM payment_transactions WHERE status = 'failed' AND created_at > NOW() - INTERVAL '24 hours')::int AS failed_payments,
+        (SELECT COUNT(*) FROM ad_campaigns WHERE payment_required AND status IN ('draft', 'pending_payment') AND created_at < NOW() - INTERVAL '3 days')::int AS unpaid_ads`);
+    const now = new Date().toISOString();
+    const alerts = [];
+    if (c.failed_payments) alerts.push({ id: 'failed-payments', type: 'error', title: 'Failed payments', message: `${c.failed_payments} payment(s) failed in the last 24 hours.`, createdAt: now, isRead: false });
+    if (c.stale_bookings) alerts.push({ id: 'stale-bookings', type: 'warning', title: 'Unconfirmed bookings', message: `${c.stale_bookings} booking(s) have waited more than 24 hours for confirmation.`, createdAt: now, isRead: false });
+    if (c.unverified) alerts.push({ id: 'unverified-businesses', type: 'info', title: 'Businesses awaiting verification', message: `${c.unverified} business(es) are not verified yet.`, createdAt: now, isRead: false });
+    if (c.unpaid_ads) alerts.push({ id: 'unpaid-ads', type: 'info', title: 'Unpaid ad campaigns', message: `${c.unpaid_ads} campaign(s) have been waiting for payment for over 3 days.`, createdAt: now, isRead: false });
+    res.json(alerts);
   } catch (error) {
+    console.error('Error fetching alerts:', error.message);
     res.status(500).json({ error: 'Failed to fetch alerts' });
   }
 });
@@ -938,51 +997,7 @@ router.get('/alerts', requireAdmin, async (req, res) => {
 // ===================================
 // ADS
 // ===================================
-router.get('/ads', requireAdmin, async (req, res) => {
-  try {
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (page - 1) * limit;
-
-    const result = await pool.query(`
-      SELECT
-        ac.id,
-        ac.title,
-        ac.description,
-        ac.type,
-        ac.status,
-        ac.total_budget,
-        ac.spent_amount,
-        ac.impressions,
-        ac.clicks,
-        ac.click_through_rate,
-        ac.start_date,
-        ac.end_date,
-        ac.created_at,
-        u.first_name || ' ' || u.last_name as advertiser_name,
-        u.email as advertiser_email
-      FROM ad_campaigns ac
-      JOIN users u ON ac.user_id = u.id
-      ORDER BY ac.created_at DESC
-      LIMIT $1 OFFSET $2
-    `, [limit, offset]);
-
-    const countResult = await pool.query(`SELECT COUNT(*) FROM ad_campaigns`);
-    const total = parseInt(countResult.rows[0].count);
-
-    res.json({
-      ads: result.rows,
-      total,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(total / parseInt(limit))
-      }
-    });
-  } catch (error) {
-    console.error('Error fetching ads:', error);
-    res.status(500).json({ error: 'Failed to fetch ads' });
-  }
-});
+// GET /ads now lives in routes/admin-management.js (fixed columns, filters, stats).
 
 // ===================================
 // ANALYTICS - COMPREHENSIVE PLATFORM ANALYTICS
@@ -1005,8 +1020,8 @@ router.get('/analytics', requireAdmin, async (req, res) => {
       SELECT
         -- User metrics
         (SELECT COUNT(*) FROM users) as total_users,
-        (SELECT COUNT(DISTINCT ur.user_id) FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE r.slug = 'business_owner') as business_owners,
-        (SELECT COUNT(DISTINCT ur.user_id) FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE r.slug = 'food_enthusiast') as food_enthusiasts,
+        (SELECT COUNT(DISTINCT ur.user_id) FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE lower(replace(r.name, ' ', '_')) = 'business_owner') as business_owners,
+        (SELECT COUNT(DISTINCT ur.user_id) FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE lower(replace(r.name, ' ', '_')) = 'food_enthusiast') as food_enthusiasts,
         (SELECT COUNT(*) FROM users WHERE created_at >= CURRENT_DATE - INTERVAL '30 days') as new_users_30d,
         (SELECT COUNT(*) FROM users WHERE created_at >= CURRENT_DATE - INTERVAL '7 days') as new_users_7d,
 
@@ -1051,8 +1066,8 @@ router.get('/analytics', requireAdmin, async (req, res) => {
         TO_CHAR(DATE_TRUNC('month', u.created_at), 'YYYY-MM') as month,
         TO_CHAR(DATE_TRUNC('month', u.created_at), 'Mon YYYY') as month_label,
         COUNT(DISTINCT u.id) as users,
-        COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'business_owner') as business_owners,
-        COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'food_enthusiast') as food_enthusiasts
+        COUNT(DISTINCT u.id) FILTER (WHERE lower(replace(r.name, ' ', '_')) = 'business_owner') as business_owners,
+        COUNT(DISTINCT u.id) FILTER (WHERE lower(replace(r.name, ' ', '_')) = 'food_enthusiast') as food_enthusiasts
       FROM users u
       LEFT JOIN user_roles ur ON u.id = ur.user_id
       LEFT JOIN roles r ON ur.role_id = r.id
@@ -1147,16 +1162,15 @@ router.get('/analytics', requireAdmin, async (req, res) => {
     const topBusinesses = await pool.query(`
       SELECT
         b.id,
-        b.name,
-        bl.city,
+        b.business_name AS name,
+        b.city,
         COUNT(bk.id) as total_bookings,
         COUNT(bk.id) FILTER (WHERE bk.status = 'completed') as completed_bookings,
-        COUNT(bk.id) FILTER (WHERE bk.status = 'completed') * 5.00 as commission_earned,
+        COALESCE(SUM(bk.total_amount) FILTER (WHERE bk.status = 'completed'), 0) as commission_earned,
         COALESCE(b.average_rating, 0) as avg_rating
       FROM businesses b
-      LEFT JOIN business_locations bl ON b.id = bl.business_id AND bl.is_primary = true
       LEFT JOIN bookings bk ON b.id = bk.business_id
-      GROUP BY b.id, b.name, bl.city, b.average_rating
+      GROUP BY b.id, b.business_name, b.city, b.average_rating
       HAVING COUNT(bk.id) > 0
       ORDER BY total_bookings DESC
       LIMIT 10
@@ -1199,8 +1213,8 @@ router.get('/analytics', requireAdmin, async (req, res) => {
       SELECT
         COALESCE(bl.country, 'Unknown') as country,
         COUNT(DISTINCT b.owner_id) as user_count
-      FROM business_locations bl
-      INNER JOIN businesses b ON bl.business_id = b.id
+      FROM businesses bl
+      INNER JOIN businesses b ON b.id = bl.id
       WHERE bl.country IS NOT NULL AND bl.country != ''
       GROUP BY bl.country
       ORDER BY user_count DESC
@@ -1270,20 +1284,18 @@ router.get('/geographical-distribution', requireAdmin, async (req, res) => {
         bl.city,
         bl.state,
         bl.country,
-        bl.latitude,
-        bl.longitude,
-        COUNT(DISTINCT bl.business_id) as business_count,
+        AVG(bl.latitude) AS latitude,
+        AVG(bl.longitude) AS longitude,
+        COUNT(DISTINCT bl.id) as business_count,
         COUNT(DISTINCT u.id) as user_count,
         COUNT(DISTINCT bk.id) as booking_count,
-        COALESCE(SUM(CASE WHEN bk.status = 'completed' THEN 5.00 ELSE 0 END), 0) as revenue
-      FROM business_locations bl
-      LEFT JOIN businesses b ON bl.business_id = b.id
+        COALESCE(SUM(CASE WHEN bk.status = 'completed' THEN COALESCE(bk.total_amount, 0) ELSE 0 END), 0) as revenue
+      FROM businesses bl
+      LEFT JOIN businesses b ON b.id = bl.id
       LEFT JOIN users u ON b.owner_id = u.id
       LEFT JOIN bookings bk ON b.id = bk.business_id
-      WHERE bl.latitude IS NOT NULL
-        AND bl.longitude IS NOT NULL
-        AND bl.city IS NOT NULL
-      GROUP BY bl.city, bl.state, bl.country, bl.latitude, bl.longitude
+      WHERE bl.city IS NOT NULL AND COALESCE(bl.account_status, 'active') <> 'deleted'
+      GROUP BY bl.city, bl.state, bl.country
       ORDER BY business_count DESC, booking_count DESC
     `);
 
@@ -1304,17 +1316,17 @@ router.get('/geographical-distribution', requireAdmin, async (req, res) => {
     // Get regional aggregation
     const regionalStats = await pool.query(`
       SELECT
-        bl.state as region_name,
-        COUNT(DISTINCT bl.business_id) as business_count,
+        COALESCE(bl.state, bl.city) as region_name,
+        COUNT(DISTINCT bl.id) as business_count,
         COUNT(DISTINCT u.id) as user_count,
         COUNT(DISTINCT bk.id) as booking_count,
-        COALESCE(SUM(CASE WHEN bk.status = 'completed' THEN 5.00 ELSE 0 END), 0) as revenue
-      FROM business_locations bl
-      LEFT JOIN businesses b ON bl.business_id = b.id
+        COALESCE(SUM(CASE WHEN bk.status = 'completed' THEN COALESCE(bk.total_amount, 0) ELSE 0 END), 0) as revenue
+      FROM businesses bl
+      LEFT JOIN businesses b ON b.id = bl.id
       LEFT JOIN users u ON b.owner_id = u.id
       LEFT JOIN bookings bk ON b.id = bk.business_id
-      WHERE bl.state IS NOT NULL
-      GROUP BY bl.state
+      WHERE COALESCE(bl.state, bl.city) IS NOT NULL
+      GROUP BY COALESCE(bl.state, bl.city)
       ORDER BY business_count DESC
       LIMIT 10
     `);
@@ -1374,10 +1386,10 @@ router.get('/analytics/ai-insights', requireAdmin, async (req, res) => {
       generatedAt: new Date().toISOString()
     });
   } catch (error) {
-    console.error('Error generating AI insights:', error);
-    res.status(500).json({
-      error: 'Failed to generate AI insights'
-    });
+    console.error('Error generating AI insights:', error.message);
+    // Optional feature: the dashboard shows an empty state instead of an error
+    res.json({ insights: [], forecast: [], forecastTrend: 'stable', forecastGrowthRate: 0, anomalies: [],
+      unavailable: true, message: 'AI insights are not available right now.', generatedAt: new Date().toISOString() });
   }
 });
 

@@ -4,7 +4,11 @@ const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
 
 // Apply authentication to all routes
-router.use(authenticateToken);
+// Only this router's own paths require sign-in. A blanket router.use(authenticateToken)
+// also intercepted every other /api/users/* request (it is mounted first), which made
+// public profiles (/api/users/:id/profile) demand a login.
+router.use((req, res, next) =>
+  (/^\/[^/]+\/(stats|activity|favorites|recommendations)(\/|$)/.test(req.path) ? authenticateToken(req, res, next) : next()));
 
 // ===================================
 // USER STATISTICS
@@ -34,8 +38,8 @@ router.get('/:userId/stats', async (req, res) => {
     // Get restaurant booking count (include guest bookings made with user's email)
     const restaurantBookingsResult = await pool.query(`
       SELECT COUNT(*) as count FROM bookings
-      WHERE (user_id = $1 AND tenant_id = $2)
-         OR (user_id IS NULL AND LOWER(contact_email) = LOWER($3))
+      -- Bookings live in the restaurant's tenant, not the diner's: ownership is the boundary
+      WHERE (user_id = $1 OR (user_id IS NULL AND LOWER(contact_email) = LOWER($3))) AND $2::uuid IS NOT NULL
     `, [userId, tenantId, userEmail]);
 
     // Get specialist/chef booking count
@@ -136,7 +140,7 @@ router.get('/:userId/activity', async (req, res) => {
         bk.created_at
       FROM bookings bk
       JOIN businesses b ON bk.business_id = b.id
-      WHERE (bk.user_id = $1 AND bk.tenant_id = $2)
+      WHERE (bk.user_id = $1 AND $2::uuid IS NOT NULL)
          OR (bk.user_id IS NULL AND LOWER(bk.contact_email) = LOWER($4))
       ORDER BY bk.created_at DESC
       LIMIT $3

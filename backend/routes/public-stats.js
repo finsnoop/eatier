@@ -48,5 +48,16 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/public/location
+ * Visitor's country, resolved locally from the request IP (geoip-lite). Replaces
+ * browser calls to third-party geolocation services, which shared every visitor's
+ * IP address with an outside company.
+ */
+router.get('/location', (req, res) => {
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.json({ country_code: req.userCurrency?.country || null });
+});
+
 module.exports = router;
 

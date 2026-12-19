@@ -24,6 +24,12 @@ export function requestIssue(error: any, subject: string): RequestIssue {
     title: 'Sign in again', message: 'Your session has expired. Sign in to continue.',
     action: 'Sign in', link: '/login'
   };
+  // Plan limit (feature not in the current subscription): offer the upgrade, not "permission denied"
+  if (status === 403 && body?.requiredFeature) return {
+    title: 'Upgrade to unlock ' + subject,
+    message: `Your ${body.plan ? body.plan + ' ' : ''}plan does not include ${subject}. Upgrade your plan to get access.`,
+    action: 'View plans', link: '../accounts'
+  };
   if (status === 403) return {
     title: 'Access restricted', message: 'This account does not have permission to view ' + subject + '.',
     action: 'Visit the help centre', link: '/help'

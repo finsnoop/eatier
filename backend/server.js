@@ -395,6 +395,7 @@ app.use('/api/ads', adsRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api/booking-availability', bookingAvailabilityRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
+app.use('/api/admin', require('./routes/admin-management')); // must precede adminRoutes (specific paths first)
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/business-owner', businessOwnerRoutes);

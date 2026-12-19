@@ -741,7 +741,7 @@ router.get('/reviews', async (req, res) => {
         u.profile_photo as customer_avatar
       FROM reviews r
       JOIN users u ON r.user_id = u.id
-      WHERE r.business_id = $1 AND r.tenant_id = $2
+      WHERE r.business_id = $1 AND $2::uuid IS NOT NULL
     `;
     const params = [businessId, tenantId];
 
@@ -759,7 +759,7 @@ router.get('/reviews', async (req, res) => {
     // Get total count for pagination
     let countQuery = `
       SELECT COUNT(*) FROM reviews r JOIN users u ON r.user_id = u.id
-      WHERE r.business_id = $1 AND r.tenant_id = $2
+      WHERE r.business_id = $1 AND $2::uuid IS NOT NULL
     `;
     const countParams = [businessId, tenantId];
 

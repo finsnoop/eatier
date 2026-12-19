@@ -24,6 +24,9 @@ function isOwnApiRequest(url: string): boolean {
   return url === api || url.startsWith(api + '/');
 }
 
+// Areas that require sign-in (everything else is browsable as a guest)
+const PROTECTED_PATH = /^\/(admin|business|dashboard|social|messages)(\/|$)/;
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
@@ -50,46 +53,27 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      // List of public endpoints that should NOT trigger auth redirects
-      const publicEndpoints = [
-        '/auth/login',
-        '/auth/register',
-        '/auth/refresh',
-        '/businesses',  // Public business discovery
-        '/specialists',  // Public specialist discovery
-        '/public/specialists',  // Public specialist discovery (alternative endpoint)
-        '/blog',  // Public blog
-        '/ads-public',  // Public ads
-        '/public',  // Other public endpoints
-        '/reviews/business',  // Public reviews for businesses
-        '/menus/business',  // Public menus for businesses
-        '/insights/track'  // Public analytics tracking (pageview, contact, share, etc.)
-      ];
+      const isAuthCall = /\/auth\/(login|register|refresh|logout|forgot-password|reset-password)/.test(req.url);
 
-      // Check if this is a public endpoint
-      const isPublicEndpoint = publicEndpoints.some(endpoint => req.url.includes(endpoint));
-
-      // If we get a 401 error and it's not a public endpoint
-      if (error.status === 401 && !isPublicEndpoint) {
-        // Try to refresh the token
-        return authService.refreshToken().pipe(
-          // The refresh call rotated the cookies; retry with them
-          switchMap(() => next(prepare(req))),
-          catchError((refreshError) => {
-            // If refresh fails, logout and redirect to login
-            // Save current URL for redirect after login
-            const currentUrl = window.location.pathname + window.location.search;
-            localStorage.setItem('itiyum_redirect_url', currentUrl);
-            
-            authService.logout();
-            router.navigate(['/login']);
-            return throwError(() => refreshError);
-          })
-        );
+      // A 401 for a visitor who is not signed in is normal on public pages (favourites,
+      // "can I review" checks...). Hand it to the caller; never force a login page.
+      if (error.status !== 401 || isAuthCall || !authService.isAuthenticated()) {
+        return throwError(() => error);
       }
 
-      return throwError(() => error);
+      // Signed in but the access cookie expired: refresh once and retry
+      return authService.refreshToken().pipe(
+        switchMap(() => next(prepare(req))),
+        catchError((refreshError) => {
+          // Session really ended. Only pages that require sign-in send the user to the
+          // login page; public pages simply continue as a guest.
+          if (typeof window !== 'undefined' && PROTECTED_PATH.test(window.location.pathname)) {
+            localStorage.setItem('itiyum_redirect_url', window.location.pathname + window.location.search);
+            router.navigate(['/login']);
+          }
+          return throwError(() => refreshError);
+        })
+      );
     })
   );
 };
-

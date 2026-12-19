@@ -13,8 +13,13 @@ async function getOrCreateWallet(client, userId, tenantId) {
   );
 
   if (result.rows.length === 0) {
+    // Two requests can arrive together on a first visit; let the loser read the winner's row
+    await client.query(
+      `INSERT INTO user_wallets (user_id, tenant_id) VALUES ($1, $2) ON CONFLICT (user_id, tenant_id) DO NOTHING`,
+      [userId, tenantId]
+    );
     result = await client.query(
-      `INSERT INTO user_wallets (user_id, tenant_id) VALUES ($1, $2) RETURNING *`,
+      `SELECT * FROM user_wallets WHERE user_id = $1 AND tenant_id = $2`,
       [userId, tenantId]
     );
   }

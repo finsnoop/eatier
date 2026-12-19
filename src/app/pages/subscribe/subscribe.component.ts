@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { AuthService } from '../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -32,6 +33,7 @@ interface SubscriptionPlan {
 })
 export class SubscribeComponent implements OnInit {
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private router = inject(Router);
 
   // Lucide Icons
@@ -172,7 +174,7 @@ export class SubscribeComponent implements OnInit {
   }
 
   subscribeToPlan(plan: SubscriptionPlan): void {
-    const userId = localStorage.getItem('user_id');
+    const userId = (this.authService.currentUser()?.id ?? null);
     const userEmail = localStorage.getItem('user_email');
 
     if (!userId || !userEmail) {

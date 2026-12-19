@@ -488,7 +488,7 @@
           </button>
         }
         @if (currentStep() < totalSteps()) {
-          <button type="button" class="btn btn-primary" [disabled]="!canProceedToNext()" (click)="nextStep()" style="margin-left: auto;">
+          <button type="button" class="btn btn-primary" [attr.aria-disabled]="!canProceedToNext()" (click)="nextStep()" style="margin-left: auto;">
             Next
             <lucide-icon [img]="ChevronRight" [size]="16"></lucide-icon>
           </button>
@@ -505,7 +505,7 @@
           </button>
         }
       </div>
-      @if (!canProceedToNext() && (stepValidation()[currentStep()].errors.length || 0) > 0) {
+      @if (showStepErrors() && !canProceedToNext() && (stepValidation()[currentStep()].errors.length || 0) > 0) {
         <div class="validation-box">
           <h4>Please fix the following issues:</h4>
           <ul>

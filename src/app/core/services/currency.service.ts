@@ -86,15 +86,9 @@ export class CurrencyService {
    * Detect user's location based on IP address
    */
   detectUserLocation(): void {
-    // Try to get location from IP using a free geolocation API
-    this.http.get<any>('https://ipapi.co/json/').pipe(
-      catchError(() => {
-        // Fallback: try another service
-        return this.http.get<any>('https://api.country.is/').pipe(
-          map(data => ({ country_code: data.country })),
-          catchError(() => of(null))
-        );
-      })
+    // Resolved by our own API from the request IP; no third party sees the visitor
+    this.http.get<{ country_code: string | null }>(`${this.apiUrl}/public/location`).pipe(
+      catchError(() => of(null))
     ).subscribe(locationData => {
       if (locationData && locationData.country_code) {
         this.setUserLocationByCountryCode(locationData.country_code);

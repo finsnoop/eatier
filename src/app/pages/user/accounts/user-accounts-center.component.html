@@ -127,17 +127,17 @@
             </div>
             <div class="card-content">
               <h3>Member since</h3>
-              <p>January 2024</p>
+              <p>{{ memberSince() ? (memberSince() | date:'MMMM y') : '—' }}</p>
             </div>
           </div>
 
           <div class="overview-card">
             <div class="card-icon-wrap orange">
-              <lucide-icon [img]="Eye" [size]="24"></lucide-icon>
+              <lucide-icon [img]="Calendar" [size]="24"></lucide-icon>
             </div>
             <div class="card-content">
-              <h3>Profile views</h3>
-              <p>1,234 this month</p>
+              <h3>Total bookings</h3>
+              <p>{{ totalBookings() ?? '—' }}</p>
             </div>
           </div>
         </div>

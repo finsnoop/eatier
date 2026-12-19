@@ -696,14 +696,23 @@ export class AdCreationComponent implements OnInit {
   }
 
   // Navigation methods
+  // Validation messages appear only after the user tries to continue, not on arrival
+  readonly showStepErrors = signal(false);
+
   nextStep(): void {
-    if (this.canProceedToNext() && this.currentStep() < this.totalSteps()) {
+    if (!this.canProceedToNext()) {
+      this.showStepErrors.set(true);
+      return;
+    }
+    if (this.currentStep() < this.totalSteps()) {
+      this.showStepErrors.set(false);
       this.currentStep.update(step => step + 1);
     }
   }
 
   previousStep(): void {
     if (this.currentStep() > 1) {
+      this.showStepErrors.set(false);
       this.currentStep.update(step => step - 1);
     }
   }

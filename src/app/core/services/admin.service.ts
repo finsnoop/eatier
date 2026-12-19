@@ -2,6 +2,10 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+
+// Endpoints have returned both bare arrays and { key: [...] } wrappers; accept either.
+const listOf = (key: string) => map((r: any): any[] => (Array.isArray(r) ? r : (r && Array.isArray(r[key]) ? r[key] : [])));
 import { environment } from '../../../environments/environment';
 
 export interface AdminStatistics {
@@ -152,29 +156,29 @@ export class AdminService {
    * Get recent activity
    */
   getActivity(limit: number = 10): Observable<ActivityLog[]> {
-    return this.http.get<ActivityLog[]>(`${this.apiUrl}/activity`, {
+    return this.http.get<any>(`${this.apiUrl}/activity`, {
       headers: this.getHeaders(),
       params: { limit: limit.toString() }
-    });
+    }).pipe(listOf('activities'));
   }
 
   /**
    * Get top performers
    */
   getTopPerformers(limit: number = 5): Observable<TopPerformer[]> {
-    return this.http.get<TopPerformer[]>(`${this.apiUrl}/top-performers`, {
+    return this.http.get<any>(`${this.apiUrl}/top-performers`, {
       headers: this.getHeaders(),
       params: { limit: limit.toString() }
-    });
+    }).pipe(listOf('performers'));
   }
 
   /**
    * Get system alerts
    */
   getAlerts(): Observable<SystemAlert[]> {
-    return this.http.get<SystemAlert[]>(`${this.apiUrl}/alerts`, {
+    return this.http.get<any>(`${this.apiUrl}/alerts`, {
       headers: this.getHeaders()
-    });
+    }).pipe(listOf('alerts'));
   }
 
   /**

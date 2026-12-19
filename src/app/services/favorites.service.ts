@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { AuthService } from '../core/services/auth.service';
 import { Observable, BehaviorSubject, of } from 'rxjs';
 import { map, catchError, tap } from 'rxjs/operators';
 import { ApiService } from '../core/services/api.service';
@@ -62,6 +63,7 @@ export interface FavoritesStats {
 })
 export class FavoritesService {
   private apiService = inject(ApiService);
+  private authService = inject(AuthService);
 
   // State management
   private favoritesSubject = new BehaviorSubject<FavoriteItem[]>([]);
@@ -89,7 +91,7 @@ export class FavoritesService {
   }
 
   private loadUserFavorites(): void {
-    const userId = localStorage.getItem('user_id');
+    const userId = (this.authService.currentUser()?.id ?? null);
     if (!userId) {
       this.favoritesSubject.next([]);
       return;
@@ -112,7 +114,7 @@ export class FavoritesService {
   }
 
   private loadUserCollections(): void {
-    const userId = localStorage.getItem('user_id');
+    const userId = (this.authService.currentUser()?.id ?? null);
     if (!userId) {
       this.collectionsSubject.next([]);
       return;
@@ -199,7 +201,7 @@ export class FavoritesService {
   }
 
   addToFavorites(restaurantId: string, notes?: string, tags?: string[]): Observable<FavoriteItem> {
-    const userId = localStorage.getItem('user_id') || 'temp-user';
+    const userId = (this.authService.currentUser()?.id ?? null) || 'temp-user';
 
     const payload = {
       userId,
@@ -271,7 +273,7 @@ export class FavoritesService {
   }
 
   createCollection(collection: Omit<FavoriteCollection, 'id' | 'createdAt' | 'updatedAt'>): Observable<FavoriteCollection> {
-    const userId = localStorage.getItem('user_id') || 'temp-user';
+    const userId = (this.authService.currentUser()?.id ?? null) || 'temp-user';
 
     const payload = {
       userId,

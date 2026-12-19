@@ -1,4 +1,5 @@
 import { AccountFreezeRequest, UserAccountActivity, UserNotificationSettings } from '../../../shared/models/user-profile.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -89,6 +90,23 @@ export class UserAccountsCenterComponent implements OnInit {
   accountActivity = signal<UserAccountActivity[]>([]);
   notificationSettings = signal<UserNotificationSettings | null>(null);
   accountStatus = signal<'active' | 'frozen' | 'pending_deletion'>('active');
+  // Real account facts (previously hardcoded as "January 2024" / "1,234 profile views")
+  memberSince = signal<Date | null>(null);
+  totalBookings = signal<number | null>(null);
+  private session = inject(AuthService);
+
+  private loadAccountFacts(): void {
+    const id = this.session.currentUser()?.id;
+    if (!id) return;
+    this.http.get<any>(`${this.apiUrl}/users/${id}`).subscribe({
+      next: (u) => { if (u?.createdAt) this.memberSince.set(new Date(u.createdAt)); },
+      error: () => {}
+    });
+    this.http.get<any>(`${this.apiUrl}/users/${id}/stats`).subscribe({
+      next: (st) => this.totalBookings.set(Number(st?.totalBookings ?? st?.stats?.totalBookings ?? 0)),
+      error: () => {}
+    });
+  }
 
   readonly freezeDurations = [
     { value: '1_week', label: '1 week', description: 'Account will be reactivated automatically after 1 week' },
@@ -237,6 +255,7 @@ export class UserAccountsCenterComponent implements OnInit {
   copyBankReference(): void { if (this.bankReference()) navigator.clipboard?.writeText(this.bankReference()!); }
 
   ngOnInit(): void {
+    this.loadAccountFacts();
     this.loadAccountData();
     this.loadSubscriptionPlans();
   }
