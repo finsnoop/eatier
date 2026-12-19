@@ -67,22 +67,20 @@ async function buildBaseSchema(client) {
 
 function runMigrations() {
   console.log('🔄 Running migrations...');
-  let out;
-  try {
-    out = execFileSync(process.execPath, [path.join(SCRIPTS, 'db-migrate.js'), 'run'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: process.env,
-      timeout: 10 * 60 * 1000
-    });
-  } catch (err) {
-    out = `${err.stdout || ''}\n${err.stderr || ''}`;
-    console.log(out.split('\n').filter(l => /Summary|Applied:|Skipped:|Failed:|❌/.test(l)).join('\n'));
-    throw new Error('migration runner exited with an error');
-  }
+  const { spawnSync } = require('child_process');
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'db-migrate.js'), 'run'], {
+    encoding: 'utf8',
+    env: process.env,
+    timeout: 10 * 60 * 1000
+  });
+  const out = `${r.stdout || ''}\n${r.stderr || ''}`;
+  // Show the summary and, on failure, exactly which migration failed and why
+  console.log(out.split('\n')
+    .filter(l => /Summary|Applied:|Skipped:|Failed:|❌|Error:|Detail:|Hint:/.test(l))
+    .join('\n'));
   const failed = /Failed:\s*([1-9]\d*)/.exec(out);
-  console.log(out.split('\n').filter(l => /Summary|Applied:|Skipped:|Failed:|❌/.test(l)).join('\n'));
   if (failed) throw new Error(`${failed[1]} migration(s) failed`);
+  if (r.status !== 0) throw new Error('migration runner exited with an error');
 }
 
 function initialPassword() {
@@ -116,9 +114,11 @@ async function ensureInitialAdmin(client) {
   const role = await client.query(
     "SELECT id, name FROM roles WHERE lower(regexp_replace(trim(name), '[[:space:]_-]+', '_', 'g')) = 'itiyum_admin' ORDER BY name LIMIT 1");
   if (!role.rows.length) {
-    const names = await client.query('SELECT name FROM roles ORDER BY name');
-    console.warn(`⚠️  Itiyum Admin role not found; skipping admin bootstrap. Roles present: ${names.rows.map(r => r.name).join(', ') || '(none)'}`);
-    return;
+    // Without this role nobody can reach the admin dashboard; create it.
+    const created = await client.query(
+      "INSERT INTO roles (name, description) VALUES ('Itiyum Admin', 'Platform administrator') RETURNING id, name");
+    role.rows.push(created.rows[0]);
+    console.log('🔐 Created missing "Itiyum Admin" role');
   }
 
   const admins = await client.query(`
