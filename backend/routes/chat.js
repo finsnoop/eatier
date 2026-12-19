@@ -101,16 +101,12 @@ router.post('/public', publicDaily, perMinute, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error in public chat endpoint:', error);
+    console.error('Error in public chat endpoint:', error.message);
 
-    if (String(error?.message || '').includes('OpenAI')) {
-      return res.status(503).json({
-        error: 'AI service is temporarily unavailable. Please try again later.'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to process your message. Please try again.'
+    // The AI provider failed (bad/expired key, quota, outage): tell the user plainly
+    res.status(503).json({
+      code: 'AI_UNAVAILABLE',
+      error: 'The AI assistant is temporarily unavailable. Please try again later, or visit the Help Centre.'
     });
   }
 });
@@ -170,16 +166,12 @@ router.post('/', authenticateToken, rateLimiter, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error in chat endpoint:', error);
+    console.error('Error in chat endpoint:', error.message);
 
-    if (String(error?.message || '').includes('OpenAI')) {
-      return res.status(503).json({
-        error: 'AI service is temporarily unavailable. Please try again later.'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to process your message. Please try again.'
+    // The AI provider failed (bad/expired key, quota, outage): tell the user plainly
+    res.status(503).json({
+      code: 'AI_UNAVAILABLE',
+      error: 'The AI assistant is temporarily unavailable. Please try again later, or visit the Help Centre.'
     });
   }
 });

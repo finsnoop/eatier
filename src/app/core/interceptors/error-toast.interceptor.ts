@@ -12,9 +12,11 @@ export const errorToastInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       const isRead = req.method === 'GET' || req.method === 'HEAD';
       const is401 = error && error.status === 401; // handled by the auth interceptor
+      // The chat window reports its own failures; a page-level popup would be confusing
+      const isChat = /\/chat(\/|$|\?)/.test(req.url);
 
       // Only surface errors that matter to the user (mutations + server errors).
-      if (!isRead && !is401 && error) {
+      if (!isRead && !is401 && !isChat && error) {
         const message = friendlyError(error);
         toast.show(message, error.status >= 500 ? 'error' : 'info');
       }

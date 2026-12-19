@@ -252,10 +252,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       // Add AI response to chat
       this.addMessage(response.response, true);
 
-    } catch (error) {
-      console.error('Error sending message:', error);
+    } catch (error: any) {
+      console.error('Error sending message:', error?.status);
       this.addMessage(
-        'Sorry, I encountered an error. Please try again later.',
+        error?.error?.error || 'Sorry, I encountered an error. Please try again later.',
         true
       );
     } finally {
