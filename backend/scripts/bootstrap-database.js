@@ -67,11 +67,19 @@ async function buildBaseSchema(client) {
 
 function runMigrations() {
   console.log('🔄 Running migrations...');
-  const out = execFileSync(process.execPath, [path.join(SCRIPTS, 'db-migrate.js'), 'run'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: process.env
-  });
+  let out;
+  try {
+    out = execFileSync(process.execPath, [path.join(SCRIPTS, 'db-migrate.js'), 'run'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
+      timeout: 10 * 60 * 1000
+    });
+  } catch (err) {
+    out = `${err.stdout || ''}\n${err.stderr || ''}`;
+    console.log(out.split('\n').filter(l => /Summary|Applied:|Skipped:|Failed:|❌/.test(l)).join('\n'));
+    throw new Error('migration runner exited with an error');
+  }
   const failed = /Failed:\s*([1-9]\d*)/.exec(out);
   console.log(out.split('\n').filter(l => /Summary|Applied:|Skipped:|Failed:|❌/.test(l)).join('\n'));
   if (failed) throw new Error(`${failed[1]} migration(s) failed`);
@@ -164,7 +172,17 @@ async function bootstrap({ skipMigrations = false } = {}) {
     } else {
       console.log('✅ Base schema present');
     }
-    if (!skipMigrations) runMigrations();
+    if (!skipMigrations) {
+      try {
+        runMigrations();
+      } catch (err) {
+        // Never crash-loop the API over a migration: the deploy recreates containers
+        // before health checks, so a fatal error here would take the site down.
+        // BOOTSTRAP_STRICT=true restores fail-fast behaviour (e.g. for CI).
+        if (process.env.BOOTSTRAP_STRICT === 'true') throw err;
+        console.error(`❌ MIGRATIONS INCOMPLETE: ${err.message}. Starting anyway; run \`npm run migrate\` and check the output.`);
+      }
+    }
     await ensureInitialAdmin(client);
     try {
       await client.query('REFRESH MATERIALIZED VIEW admin_statistics');

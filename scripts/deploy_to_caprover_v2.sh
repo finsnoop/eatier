@@ -41,6 +41,14 @@ server {
     client_max_body_size 50m;
     root /usr/share/nginx/html;
     index index.html index.htm;
+    server_tokens off;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' wss: https://maps.googleapis.com https://ipapi.co https://api.country.is; frame-src 'self' https://www.google.com https://*.zapper.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://*.zapper.com" always;
     location / { try_files \$uri \$uri/ /index.html; }
     location = /sitemap.xml {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT}/api/seo/sitemap.xml;
@@ -48,6 +56,18 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 60s;
         proxy_connect_timeout 30s;
+    }
+    # WebSockets (the app connects to /api/socket.io/); must precede the /api/ block
+    location ^~ /api/socket.io/ {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 3600;
     }
     location ^~ /api/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
@@ -81,6 +101,8 @@ server {
         expires 6M;
         access_log off;
         add_header Cache-Control "public";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
     gzip on;
     gzip_vary on;
