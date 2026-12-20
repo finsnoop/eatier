@@ -560,19 +560,14 @@ router.delete('/:userId', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Account deletion must be confirmed' });
     }
     
-    const result = await pool.query(`
-      UPDATE users 
-      SET 
-        account_status = 'deleted',
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND account_status != 'deleted'
-      RETURNING id
-    `, [userId]);
-    
-    if (result.rows.length === 0) {
+    // Erases the personal data, revokes every session and keeps anonymised business records.
+    const deleted = await require('../services/accountDeletion').deleteAccount(userId);
+
+    if (!deleted) {
       return res.status(404).json({ error: 'User not found or already deleted' });
     }
-    
+    if (reqUser.userId === userId) require('../utils/authTokens').clearAuthCookies(res);
+
     res.json({
       message: 'Account deleted successfully'
     });

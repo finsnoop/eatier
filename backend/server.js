@@ -470,6 +470,7 @@ app.use('/api/feedback', require('./routes/feedback')); // Platform feedback (st
   app.use('/api/support', supportRouter); // Support tickets (priority on Professional+)
 }
 app.use('/api/v1', require('./routes/api-v1')); // Enterprise public API (x-api-key)
+app.use('/api/devices', require('./routes/devices')); // Push tokens of the iOS / Android apps
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -566,6 +567,9 @@ if (!process.env.VERCEL) {
     };
     runSubscriptionLifecycle();
     setInterval(runSubscriptionLifecycle, 10 * 60 * 1000).unref();
+
+    // Push notifications to the iOS / Android apps (no-op without FCM / APNs credentials).
+    try { require('./services/pushService').start(); } catch (error) { console.error('⚠️  Push worker failed to start:', error.message); }
 
     // Schedule periodic materialized view refresh (every 15 minutes)
     const refreshMaterializedViews = async () => {
