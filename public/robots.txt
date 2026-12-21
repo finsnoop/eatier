@@ -9,6 +9,8 @@ Disallow: /checkout
 Disallow: /order-confirmation
 Disallow: /payment
 Disallow: /booking
+Disallow: /track
+Disallow: /driver
 Disallow: /messages
 Disallow: /social
 Disallow: /login

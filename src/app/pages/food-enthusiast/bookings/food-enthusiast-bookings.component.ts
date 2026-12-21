@@ -388,8 +388,8 @@ export class FoodEnthusiastBookingsComponent implements OnInit {
 
       this.isLoading.set(true);
       this.bookingsService.createBooking(bookingRequest).subscribe({
-        next: (booking) => {
-          console.log('Booking created successfully:', booking);
+        next: (booking: any) => {
+          if (booking?.deposit?.paymentUrl) { window.location.href = booking.deposit.paymentUrl; return; }
           this.loadBookings();
           this.loadStats();
           this.closeNewBookingModal();

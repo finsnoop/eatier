@@ -69,6 +69,27 @@ async function afterCreate(booking, { email, userId, returnTo = 'web' }) {
   return { deposit: { amount, paymentUrl: started.checkoutUrl, reference: started.intent.reference } };
 }
 
+/** Start (again) the deposit payment of a booking that still needs it, e.g. after a failed card payment. */
+async function payDeposit(reference, { returnTo = 'web' } = {}) {
+  const { rows } = await pool.query(`
+    SELECT b.*, COALESCE(u.email, b.contact_email) AS email FROM bookings b LEFT JOIN users u ON u.id = b.user_id
+    WHERE b.booking_reference = $1`, [reference]);
+  const booking = rows[0];
+  if (!booking) throw Object.assign(new Error('Booking not found'), { status: 404 });
+  if (booking.deposit_status !== 'required' || !(parseFloat(booking.deposit_amount) > 0) || ['cancelled', 'completed', 'no_show'].includes(booking.status)) {
+    throw Object.assign(new Error('This booking has no deposit to pay'), { status: 409 });
+  }
+  const method = (await orchestrator.methodsFor(booking.business_id)).find((m) => m.online);
+  if (!method) throw Object.assign(new Error('The restaurant cannot take card payments right now. Please contact them.'), { status: 409 });
+  const started = await orchestrator.start({
+    purpose: 'booking_deposit', purposeId: booking.id, businessId: booking.business_id, userId: booking.user_id, email: booking.email,
+    amount: parseFloat(booking.deposit_amount), provider: method.id, platformFee: 0, returnTo,
+    webReturnPath: `/booking/${booking.booking_reference}`, metadata: { booking_reference: booking.booking_reference }
+  });
+  await pool.query('UPDATE bookings SET deposit_intent_id = $2 WHERE id = $1', [booking.id, started.intent.id]);
+  return { amount: parseFloat(booking.deposit_amount), paymentUrl: started.checkoutUrl, reference: started.intent.reference };
+}
+
 /** Fees and deposit handling when a booking's status changes. Idempotent. */
 async function onStatus(bookingId, status, { byDiner = false } = {}) {
   const { rows } = await pool.query(`
@@ -126,4 +147,4 @@ orchestrator.onPurpose('booking_deposit', {
   }
 });
 
-module.exports = { checkLimit, depositFor, afterCreate, onStatus, hasPremiumReservations };
+module.exports = { checkLimit, depositFor, afterCreate, onStatus, hasPremiumReservations, payDeposit };

@@ -41,8 +41,9 @@ const h = (fn) => async (req, res) => {
 
 // ------------------------------------------------------------------ promotions
 router.get('/promotions/products', h(async (req, res, b) => {
-  const [products, credits] = await Promise.all([ads.products(), ads.creditsAvailable(b.id)]);
-  res.json({ products, creditsAvailable: credits });
+  const [products, credits, biz] = await Promise.all([ads.products(), ads.creditsAvailable(b.id),
+    pool.query('SELECT city FROM businesses WHERE id = $1', [b.id])]);
+  res.json({ products, creditsAvailable: credits, business: { id: b.id, name: b.business_name, city: biz.rows[0]?.city || null } });
 }));
 
 router.post('/promotions/quote', h(async (req, res, b) => {

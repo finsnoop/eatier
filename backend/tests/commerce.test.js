@@ -336,7 +336,9 @@ async function main() {
     check('invoice = R16.25 commission + R49 Starter renewal', inv1 && inv1.total === 65.25 && inv1.status === 'issued', inv1);
     r = await owner.req('GET', `/business-owner/billing/invoices/${inv1.id}`);
     check('invoice lines grouped by kind', r.json.lines?.some((l) => l.kind === 'commission' && l.count === 3) && r.json.lines?.some((l) => l.kind === 'subscription'), r.json.lines);
+    await admin.req('PUT', '/admin/finance/settings', { bank_details: 'Test Bank, Itiyum (Pty) Ltd, 62000000000, branch 250655' });
     r = await owner.req('GET', `/business-owner/billing/invoices/${inv1.id}/html`);
+    check('unpaid invoice shows Itiyum\'s bank details and the reference for EFT', /62000000000/.test(r.json) && new RegExp(`Reference: <b>${inv1.invoice_number}`).test(r.json), String(r.json).slice(-400));
     check('printable invoice (no VAT until registered)', r.status === 200 && /<h1>Invoice<\/h1>/.test(r.json) && /ITY-\d{4}-\d{6}/.test(r.json) && !/Tax invoice/.test(r.json), String(r.json).slice(0, 200));
     r = await diner.req('GET', `/business-owner/billing/invoices/${inv1.id}`);
     check('diners cannot see merchant invoices', r.status === 403, r.status);
@@ -448,6 +450,15 @@ async function main() {
     r = await payDeposit({ partySize: 4 });
     const depInit = paystack.initialized[r.json.deposit?.reference];
     check('group of 4: R200 deposit paid straight to the restaurant (no Itiyum fee)', r.json.deposit?.amount === 200 && depInit?.subaccount === sub2 && !depInit?.transaction_charge, { dep: r.json.deposit, depInit });
+    // An unpaid deposit: public status (no personal details) and paying again from the booking page
+    const unpaid = await diner.req('POST', '/bookings', bookingBody({ partySize: 6, bookingDate: dayAhead(12) }));
+    const unpaidRef = unpaid.json.booking_reference;
+    let pub = await new Client().req('GET', `/bookings/reference/${unpaidRef}/deposit`);
+    check('guests can see a booking\'s deposit status without personal details', pub.status === 200 && pub.json.booking?.deposit_status === 'required'
+      && pub.json.booking?.deposit_amount === 300 && !('contact_email' in (pub.json.booking || {})) && !('contact_phone' in (pub.json.booking || {})), pub.json);
+    pub = await new Client().req('POST', `/bookings/reference/${unpaidRef}/deposit`, {});
+    check('an unpaid deposit can be paid again from the booking page', pub.status === 201 && /checkout\.paystack\.test/.test(pub.json.paymentUrl || '') && pub.json.amount === 300, pub.json);
+    await diner.req('PATCH', `/bookings/${unpaid.json.id}/status`, { status: 'cancelled' });
     let bk = await one('SELECT status, deposit_status FROM bookings WHERE id = $1', [r.json.id]);
     check('paid deposit confirms the booking', bk.deposit_status === 'paid' && bk.status === 'confirmed', bk);
     const refundsBefore = paystack.refunds.length;

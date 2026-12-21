@@ -9,12 +9,13 @@ export function lockedFrom(err: any): Locked | null {
   return err?.status === 403 && b?.requiredFeature ? { feature: b.requiredFeature, plan: b.plan || 'current' } : null;
 }
 
+// Plan tiers (Free → Starter → Pro → Business → Enterprise), migration 073.
 const NEEDED_PLAN: Record<string, string> = {
-  reviewManagement: 'Starter', reservationSystem: 'Starter',
-  loyaltyProgram: 'Basic', onlineOrdering: 'Basic', analyticsAccess: 'Basic', socialMediaIntegration: 'Basic',
-  multiLocation: 'Professional', customBranding: 'Professional', emailMarketing: 'Professional',
-  prioritySupport: 'Professional', advancedAnalytics: 'Professional',
-  apiAccess: 'Enterprise', customIntegrations: 'Enterprise'
+  deliveryOrders: 'Starter', customerManagement: 'Starter', analyticsAccess: 'Starter',
+  loyaltyProgram: 'Pro', socialMediaIntegration: 'Pro', advancedAnalytics: 'Pro', customBranding: 'Pro',
+  brandedOrderingSite: 'Pro', aiInsights: 'Pro',
+  multiLocation: 'Business', emailMarketing: 'Business', prioritySupport: 'Business', premiumReservations: 'Business', apiAccess: 'Business',
+  customIntegrations: 'Enterprise', whiteLabel: 'Enterprise'
 };
 
 @Component({

@@ -32,6 +32,7 @@ export interface Restaurant {
 
 export interface Booking {
   id: string;
+  deposit?: { amount: number; paymentUrl: string; reference: string } | null;
   bookingReference: string;
   restaurantId: string;
   restaurant: Restaurant;
@@ -343,7 +344,8 @@ export class BookingsService {
     console.log('📦 Creating booking with userId:', userId); // Debug log
 
     return this.apiService.post<any>('bookings', payload).pipe(
-      map(response => this.transformBooking(response)),
+      // deposit: { amount, paymentUrl, reference } when the restaurant asks for one
+      map(response => ({ ...this.transformBooking(response), deposit: response?.deposit || null } as Booking)),
       tap(booking => {
         // Update local state
         const currentBookings = this.bookingsSubject.value;

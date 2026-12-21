@@ -7,12 +7,37 @@
   </header>
 
   <main class="content">
+    @if (deposit(); as d) {
+      @if (d.deposit_amount) {
+        <div class="confirmation-card" style="margin-bottom:1rem" role="status">
+          <div class="status-banner" [class]="d.deposit_status === 'paid' ? 'status-confirmed' : (d.deposit_status === 'required' ? 'status-pending' : 'status-completed')">
+            <span class="status-text">{{ depositLabel(d.deposit_status) }} · R{{ d.deposit_amount | number:'1.2-2' }}</span>
+          </div>
+          <div style="padding:1rem 1.25rem">
+            <p><strong>{{ d.business_name }}</strong> · {{ d.booking_date | date:'EEE d MMM' }} at {{ d.booking_time }} · {{ d.party_size }} guests</p>
+            @if (d.deposit_status === 'required') {
+              @if (returned() === 'success') { <p>Confirming your payment…</p> }
+              @else {
+                <p>{{ returned() === 'failed' ? 'The payment did not go through.' : 'This restaurant asks for a deposit to hold your table.' }}
+                  The deposit is paid to the restaurant.</p>
+                <button type="button" class="btn-primary" (click)="payDeposit()" [disabled]="paying()">{{ paying() ? 'Opening payment…' : 'Pay deposit' }}</button>
+                @if (payError()) { <p role="alert" style="color:#9b2c2c">{{ payError() }}</p> }
+              }
+            }
+            @if (d.deposit_status === 'paid') {
+              <p>Your table is confirmed. Cancel at least {{ d.refund_window_hours ?? 24 }} hours before for a full refund; later cancellations and no-shows keep the deposit.</p>
+            }
+            @if (d.policy_text) { <p style="font-size:.875rem;color:#5F6B75">{{ d.policy_text }}</p> }
+          </div>
+        </div>
+      }
+    }
     @if (loading()) {
       <div class="loading-state">
         <div class="spinner"></div>
         <p>Loading booking details...</p>
       </div>
-    } @else if (error()) {
+    } @else if (error() && !deposit()) {
       <div class="error-state">
 
         <h2>Booking Not Found</h2>

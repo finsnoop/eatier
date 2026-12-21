@@ -2,7 +2,7 @@ import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown, Gift, Mail, MapPin, Palette, Plug, LifeBuoy } from 'lucide-angular';
+import { Menu, X, PanelLeft, CircleHelp, MessageSquare, ShoppingBag, LucideAngularModule, BarChart3, Globe, UtensilsCrossed, Calendar, Star, Store, CreditCard, TrendingUp, Megaphone, Users, Settings, LogOut, Bell, Crown, Gift, Mail, MapPin, Palette, Plug, LifeBuoy, Truck, PartyPopper, Rocket, Wallet, Receipt } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { Location, PlanFeaturesService } from '../../../core/services/plan-features.service';
@@ -41,6 +41,11 @@ export class DashboardComponent implements OnInit {
   readonly Palette = Palette;
   readonly Plug = Plug;
   readonly LifeBuoy = LifeBuoy;
+  readonly Truck = Truck;
+  readonly PartyPopper = PartyPopper;
+  readonly Rocket = Rocket;
+  readonly Wallet = Wallet;
+  readonly Receipt = Receipt;
 
   // Multi-location: venues owned by this login and the one being managed
   venues = signal<Location[]>([]);

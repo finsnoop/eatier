@@ -10,6 +10,7 @@ const DEFAULTS = {
   vat_number: '',
   legal_name: 'Itiyum',
   legal_address: '',
+  bank_details: '',
   invoice_day: '1',
   payment_terms_days: '7',
   overdue_restrict_days: '30',

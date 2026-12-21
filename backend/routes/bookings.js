@@ -165,6 +165,36 @@ router.get('/reference/:reference', authenticateToken, async (req, res) => {
   }
 });
 
+// Deposit status for the payment return page (guests included): no personal details.
+router.get('/reference/:reference/deposit', async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT b.status, b.party_size, to_char(b.booking_date, 'YYYY-MM-DD') AS booking_date, to_char(b.booking_time, 'HH24:MI') AS booking_time,
+             b.deposit_amount, b.deposit_status, bus.business_name, ds.refund_window_hours, ds.policy_text
+      FROM bookings b JOIN businesses bus ON bus.id = b.business_id
+      LEFT JOIN booking_deposit_settings ds ON ds.business_id = b.business_id
+      WHERE b.booking_reference = $1`, [String(req.params.reference).slice(0, 40)]);
+    if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
+    res.set('Cache-Control', 'no-store');
+    const r = rows[0];
+    res.json({ booking: { ...r, deposit_amount: r.deposit_amount == null ? null : parseFloat(r.deposit_amount) } });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch booking' });
+  }
+});
+
+// Pay (again) a booking's deposit, e.g. after a failed card payment.
+const depositPayLimiter = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+router.post('/reference/:reference/deposit', depositPayLimiter, async (req, res) => {
+  try {
+    res.status(201).json(await bookingFees.payDeposit(String(req.params.reference).slice(0, 40), { returnTo: req.body?.returnTo === 'app' ? 'app' : 'web' }));
+  } catch (e) {
+    if (e.status && e.status < 500) return res.status(e.status).json({ error: e.message });
+    console.error('Deposit payment failed to start:', e.message);
+    res.status(503).json({ error: 'Card payment is not available right now.' });
+  }
+});
+
 // Get bookings by email (for guests without accounts)
 router.get('/email/:email', authenticateToken, async (req, res) => {
   try {

@@ -37,13 +37,23 @@ export class BookingConfirmationComponent implements OnInit {
   private http = inject(HttpClient);
 
   booking = signal<Booking | null>(null);
+  // Public deposit view: also works for guests who are not signed in
+  deposit = signal<any>(null);
+  paying = signal(false);
+  payError = signal<string | null>(null);
+  returned = signal<string | null>(null);
+  private reference = '';
+  private polls = 0;
   loading = signal(true);
   error = signal<string | null>(null);
   currentYear = new Date().getFullYear();
 
   ngOnInit(): void {
     const reference = this.route.snapshot.paramMap.get('reference');
+    this.returned.set(this.route.snapshot.queryParamMap.get('status'));
     if (reference) {
+      this.reference = reference;
+      this.loadDeposit();
       this.loadBooking(reference);
     } else {
       this.error.set('No booking reference provided');
@@ -58,12 +68,37 @@ export class BookingConfirmationComponent implements OnInit {
           this.booking.set(response.booking);
           this.loading.set(false);
         },
-        error: (err) => {
-          console.error('Error loading booking:', err);
-          this.error.set('Booking not found. Please check your booking reference.');
+        error: () => {
+          // Guests are not signed in: the deposit view below still shows what matters
+          if (!this.deposit()) this.error.set('Sign in to see this booking, or check the reference in your email.');
           this.loading.set(false);
         }
       });
+  }
+
+  loadDeposit(): void {
+    this.http.get<any>(`${environment.apiUrl}/bookings/reference/${encodeURIComponent(this.reference)}/deposit`).subscribe({
+      next: (r) => {
+        this.deposit.set(r.booking);
+        if (this.error() && r.booking) this.error.set(null);
+        // Back from the payment page: the confirmation arrives a few seconds later
+        if (this.returned() === 'success' && r.booking.deposit_status === 'required' && this.polls++ < 10) setTimeout(() => this.loadDeposit(), 3000);
+      },
+      error: () => {}
+    });
+  }
+
+  payDeposit(): void {
+    this.paying.set(true);
+    this.payError.set(null);
+    this.http.post<any>(`${environment.apiUrl}/bookings/reference/${encodeURIComponent(this.reference)}/deposit`, {}).subscribe({
+      next: (r) => { window.location.href = r.paymentUrl; },
+      error: (e) => { this.paying.set(false); this.payError.set(e.error?.error || 'Card payment is not available right now.'); }
+    });
+  }
+
+  depositLabel(s: string): string {
+    return ({ required: 'Deposit not paid yet', paid: 'Deposit paid', refunded: 'Deposit refunded', forfeited: 'Deposit kept by the restaurant', waived: 'No deposit needed' } as any)[s] || s;
   }
 
   formatDate(dateStr: string): string {

@@ -219,10 +219,10 @@
           <!-- Payment Method -->
           <section class="form-section">
             <h2>Payment Method</h2>
-            @if (!isAuthenticated()) {
+            @if (availablePaymentMethods.length === 1 && availablePaymentMethods[0].value === 'cash') {
               <div class="payment-notice">
                 <lucide-icon [img]="Info" [size]="16"></lucide-icon>
-                <span>Guest orders require online payment</span>
+                <span>This restaurant takes cash for now.</span>
               </div>
             }
             <div class="payment-options">
@@ -233,14 +233,14 @@
                   <div class="payment-option-content">
                     @if (method.value === 'cash') {
                       <lucide-icon [img]="Banknote" [size]="24"></lucide-icon>
-                    } @else if (method.value === 'credit_card') {
+                    } @else if (method.value === 'paystack') {
                       <lucide-icon [img]="CreditCard" [size]="24"></lucide-icon>
-                    } @else if (method.value === 'ewallet') {
+                    } @else {
                       <lucide-icon [img]="Wallet" [size]="24"></lucide-icon>
                     }
                     <div class="payment-option-text">
                       <span class="payment-option-label">{{ method.label }}</span>
-                      <span class="payment-option-description">{{ method.description }} {{ orderType() === 'delivery' ? 'on Delivery' : 'on Pickup' }}</span>
+                      <span class="payment-option-description">{{ method.description }}</span>
                     </div>
                   </div>
                   @if (paymentMethod() === method.value) {
@@ -295,10 +295,16 @@
                   }
                 </span>
               </div>
-              @if (deliveryFeeInfo(); as feeInfo) {
+              @if (deliveryError()) {
+                <div class="delivery-info-detail" role="alert" style="color:#9b2c2c">{{ deliveryError() }}</div>
+              } @else if (deliveryFeeInfo(); as feeInfo) {
                 <div class="delivery-info-detail">
-                  <span>{{ feeInfo.distance }} km</span>
-                  <span>{{ feeInfo.duration }}</span>
+                  @if (feeInfo.free) {
+                    <span>Free delivery from this restaurant</span>
+                  } @else if (feeInfo.restaurant !== undefined) {
+                    <span>Restaurant {{ formatPrice(feeInfo.restaurant) }} + Itiyum service {{ formatPrice(feeInfo.service || 0) }}</span>
+                  }
+                  @if (!feeInfo.estimated) { <span>{{ feeInfo.distance }} km</span> }
                 </div>
               }
             } @else {
@@ -309,7 +315,7 @@
             }
             @if (checkoutSummary()!.pricing.taxAmount > 0) {
               <div class="summary-row">
-                <span>Tax (18% VAT)</span>
+                <span>VAT (15%)</span>
                 <span>{{ formatPrice(checkoutSummary()!.pricing.taxAmount) }}</span>
               </div>
             }

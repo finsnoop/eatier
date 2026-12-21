@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -34,7 +34,7 @@ interface OrderDetails {
   templateUrl: './order-confirmation.component.html',
   styleUrls: ['./order-confirmation.component.scss']
 })
-export class OrderConfirmationComponent implements OnInit {
+export class OrderConfirmationComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private http = inject(HttpClient);
@@ -50,16 +50,44 @@ export class OrderConfirmationComponent implements OnInit {
 
   loading = signal(true);
   error = signal<string | null>(null);
+  // Returning from the payment page: pending → succeeded / failed (confirmed by the gateway)
+  payment = signal<'none' | 'checking' | 'succeeded' | 'failed' | 'pending'>('none');
+  trackingToken = signal<string | null>(null);
+  private pollTimer: any;
+  private orderId = '';
   order = signal<OrderDetails | null>(null);
   orderNumber = signal('');
 
   ngOnInit(): void {
     this.route.params.subscribe(params => {
       const orderId = params['orderId'];
+      this.orderId = orderId;
+      try {
+        this.trackingToken.set(sessionStorage.getItem(`itiyum_track_${orderId}`));
+        const n = sessionStorage.getItem(`itiyum_order_number_${orderId}`);
+        if (n) this.orderNumber.set(n);
+      } catch { /* storage off */ }
       this.route.queryParams.subscribe(query => {
-        this.orderNumber.set(query['orderNumber'] || '');
+        if (query['orderNumber']) this.orderNumber.set(query['orderNumber']);
+        if (query['reference']) this.checkPayment(query['reference'], 0);
       });
       this.loadOrderDetails(orderId);
+    });
+  }
+
+  ngOnDestroy(): void { clearTimeout(this.pollTimer); }
+
+  /** The gateway's webhook can land a few seconds after the diner returns; poll for up to ~30s. */
+  private checkPayment(reference: string, attempt: number): void {
+    this.payment.set('checking');
+    this.http.get<{ status: string }>(`${environment.apiUrl}/payments/status/${encodeURIComponent(reference)}${attempt > 0 ? '?refresh=1' : ''}`).subscribe({
+      next: (r) => {
+        if (r.status === 'succeeded' || r.status === 'partially_refunded') { this.payment.set('succeeded'); this.loadOrderDetails(this.orderId); return; }
+        if (r.status === 'failed' || r.status === 'cancelled' || r.status === 'expired') { this.payment.set('failed'); return; }
+        if (attempt < 10) this.pollTimer = setTimeout(() => this.checkPayment(reference, attempt + 1), 3000);
+        else this.payment.set('pending');
+      },
+      error: () => this.payment.set('pending')
     });
   }
 
@@ -86,6 +114,7 @@ export class OrderConfirmationComponent implements OnInit {
           }))
         };
         this.order.set(mappedOrder);
+        if (orderData.trackingToken) this.trackingToken.set(orderData.trackingToken);
         this.loading.set(false);
       },
       error: () => {
@@ -96,7 +125,7 @@ export class OrderConfirmationComponent implements OnInit {
   }
 
   formatPrice(amount: number): string {
-    return `R ${amount.toLocaleString()}`;
+    return `R${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
   goToOrders(): void {

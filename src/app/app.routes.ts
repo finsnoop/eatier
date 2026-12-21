@@ -167,6 +167,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/booking/booking-confirmation.component').then(m => m.BookingConfirmationComponent)
     },
 
+    // Delivery links (public, no layout): the diner's tracking page and the driver's job page
+    { path: 'track/:token', loadComponent: () => import('./pages/delivery/track-delivery.component').then(m => m.TrackDeliveryComponent), data: { seo: { title: 'Track your delivery', robots: 'noindex,nofollow' } } },
+    { path: 'driver/:token', loadComponent: () => import('./pages/delivery/driver-job.component').then(m => m.DriverJobComponent), data: { seo: { title: 'Delivery', robots: 'noindex,nofollow' } } },
+
     // Direct authentication routes (no layout)
     { path: 'login', canActivate: [GuestGuard], loadComponent: () => import('./auth/login/login.component').then(m => m.LoginComponent) },
     { path: 'register', canActivate: [GuestGuard], loadComponent: () => import('./auth/register/register.component').then(m => m.RegisterComponent) },
@@ -224,6 +228,7 @@ export const routes: Routes = [
             { path: 'settings', loadComponent: () => import('./pages/admin/settings/admin-settings.component').then(m => m.AdminSettingsComponent) },
             { path: 'blog', loadComponent: () => import('./pages/admin/blog-management/blog-management.component').then(m => m.BlogManagementComponent) },
             { path: 'billing', loadComponent: () => import('./pages/admin/billing/admin-billing.component').then(m => m.AdminBillingComponent) },
+            { path: 'finance', loadComponent: () => import('./pages/admin/finance/admin-finance.component').then(m => m.AdminFinanceComponent) },
             { path: 'messages', loadComponent: () => import('./pages/messages/messages.component').then(m => m.MessagesComponent) },
             { path: 'messages/:id', loadComponent: () => import('./pages/messages/messages.component').then(m => m.MessagesComponent) }
         ]
@@ -240,6 +245,11 @@ export const routes: Routes = [
             { path: 'overview', loadComponent: () => import('./pages/business/overview/overview.component').then(m => m.OverviewComponent) },
             { path: 'profile', loadComponent: () => import('./pages/business/profile/business-profile.component').then(m => m.BusinessProfileComponent) },
             { path: 'orders', loadComponent: () => import('./pages/business/plan-features/business-orders.component').then(m => m.BusinessOrdersComponent) },
+            { path: 'payments', loadComponent: () => import('./pages/business/money/business-payments.component').then(m => m.BusinessPaymentsComponent) },
+            { path: 'billing', loadComponent: () => import('./pages/business/money/business-billing.component').then(m => m.BusinessBillingComponent) },
+            { path: 'promotions', loadComponent: () => import('./pages/business/money/business-promotions.component').then(m => m.BusinessPromotionsComponent) },
+            { path: 'requests', loadComponent: () => import('./pages/business/money/business-requests.component').then(m => m.BusinessRequestsComponent) },
+            { path: 'delivery', loadComponent: () => import('./pages/business/money/business-delivery.component').then(m => m.BusinessDeliveryComponent) },
             { path: 'loyalty', loadComponent: () => import('./pages/business/plan-features/business-loyalty.component').then(m => m.BusinessLoyaltyComponent) },
             { path: 'marketing', loadComponent: () => import('./pages/business/plan-features/business-marketing.component').then(m => m.BusinessMarketingComponent) },
             { path: 'locations', loadComponent: () => import('./pages/business/plan-features/business-locations.component').then(m => m.BusinessLocationsComponent) },
@@ -273,6 +283,11 @@ export const routes: Routes = [
             { path: 'overview', loadComponent: () => import('./pages/business/overview/overview.component').then(m => m.OverviewComponent) },
             { path: 'profile', loadComponent: () => import('./pages/business/profile/business-profile.component').then(m => m.BusinessProfileComponent) },
             { path: 'orders', loadComponent: () => import('./pages/business/plan-features/business-orders.component').then(m => m.BusinessOrdersComponent) },
+            { path: 'payments', loadComponent: () => import('./pages/business/money/business-payments.component').then(m => m.BusinessPaymentsComponent) },
+            { path: 'billing', loadComponent: () => import('./pages/business/money/business-billing.component').then(m => m.BusinessBillingComponent) },
+            { path: 'promotions', loadComponent: () => import('./pages/business/money/business-promotions.component').then(m => m.BusinessPromotionsComponent) },
+            { path: 'requests', loadComponent: () => import('./pages/business/money/business-requests.component').then(m => m.BusinessRequestsComponent) },
+            { path: 'delivery', loadComponent: () => import('./pages/business/money/business-delivery.component').then(m => m.BusinessDeliveryComponent) },
             { path: 'loyalty', loadComponent: () => import('./pages/business/plan-features/business-loyalty.component').then(m => m.BusinessLoyaltyComponent) },
             { path: 'marketing', loadComponent: () => import('./pages/business/plan-features/business-marketing.component').then(m => m.BusinessMarketingComponent) },
             { path: 'locations', loadComponent: () => import('./pages/business/plan-features/business-locations.component').then(m => m.BusinessLocationsComponent) },

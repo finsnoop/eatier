@@ -433,6 +433,8 @@ async function invoiceDetail(invoiceId) {
   const inv = (await pool.query(`
     SELECT i.*, b.business_name FROM merchant_invoices i JOIN businesses b ON b.id = i.business_id WHERE i.id = $1`, [invoiceId])).rows[0];
   if (!inv) return null;
+  // How to pay by EFT: always the current bank details from finance settings.
+  inv.bank_details = (await settings.getAll()).bank_details || '';
   const items = (await pool.query('SELECT * FROM billable_items WHERE invoice_id = $1 ORDER BY occurred_at', [invoiceId])).rows;
   const groups = {};
   for (const i of items) {
@@ -470,6 +472,7 @@ ${collected && collected.orders ? `<p class="muted">For information: Itiyum's co
 <h3>Details</h3><table><thead><tr><th>Date</th><th>Description</th><th class="n">Amount</th></tr></thead><tbody>
 ${items.map((i) => `<tr><td>${d(i.occurred_at)}</td><td>${esc(i.description)}</td><td class="n">${money(i.amount)}</td></tr>`).join('')}</tbody></table>
 ${payments.length ? `<h3>Payments</h3><table>${payments.map((p) => `<tr><td>${d(p.created_at)}</td><td>${esc(p.method)} ${esc(p.reference || '')}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
+${inv.bank_details && Number(inv.total) > Number(inv.amount_paid) && !['void', 'written_off'].includes(inv.status) ? `<h3>Pay by EFT</h3><p style="white-space:pre-line">${esc(inv.bank_details)}<br>Reference: <b>${esc(inv.invoice_number)}</b></p>` : ''}
 <p class="muted">Questions about this invoice? Reply to the email it came with or open a support request in Itiyum.</p></body></html>`;
 }
 

@@ -1037,6 +1037,11 @@ export class RestaurantDetailComponent implements OnInit {
 
     this.bookingsService.createBooking(bookingRequest).subscribe({
       next: (response: any) => {
+        // The restaurant asks for a deposit: go to the payment page (it returns to /booking/<reference>)
+        if (response?.deposit?.paymentUrl) {
+          window.location.href = response.deposit.paymentUrl;
+          return;
+        }
         this.isSubmittingBooking.set(false);
         this.bookingSuccess.set(true);
         // Use bookingReference (camelCase) as that's what transformBooking returns

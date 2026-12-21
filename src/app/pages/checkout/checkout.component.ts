@@ -14,16 +14,20 @@ interface DeliveryFeeResponse {
   deliveryFee: number;
   distanceKm: number;
   duration: string;
-  distanceText: string;
-  pricingBreakdown: {
-    baseFee: number;
-    pricePerKm: number;
-    distance: number;
-    calculatedFee: number;
-    minFee: number;
-    maxFee: number;
-  };
+  estimated?: boolean;
+  free?: boolean;
+  etaMinutes?: number;
+  // The restaurant's delivery charge and Itiyum's service fee, shown as one delivery fee
+  pricingBreakdown: { restaurantDelivery: number; serviceFee: number };
 }
+
+interface PayOption { value: string; label: string; description: string; }
+
+const METHOD_TEXT: Record<string, { label: string; description: string }> = {
+  paystack: { label: 'Card, Apple Pay or instant EFT', description: 'Pay now. The money goes straight to the restaurant.' },
+  zapper: { label: 'Zapper', description: 'Scan and pay now with the Zapper app.' },
+  cash: { label: 'Cash', description: 'Pay the restaurant when your order arrives or when you collect it.' }
+};
 
 @Component({
   selector: 'app-checkout',
@@ -77,10 +81,14 @@ export class CheckoutComponent implements OnInit {
     country: 'South Africa'
   });
   deliveryInstructions = signal('');
-  paymentMethod = signal(this.authService.isAuthenticated() ? 'cash' : 'ewallet');
+  paymentMethod = signal('cash');
   saveAddress = signal(false);
   marketingConsent = signal(false);
-  deliveryFeeInfo = signal<{ fee: number; distance: number; duration: string } | null>(null);
+  deliveryFeeInfo = signal<{ fee: number; distance: number; duration: string; restaurant?: number; service?: number; free?: boolean; estimated?: boolean } | null>(null);
+  // Out of range or below the restaurant's delivery minimum
+  deliveryError = signal<string | null>(null);
+  // How diners can pay at this restaurant (its own payment accounts, else cash)
+  payOptions = signal<PayOption[]>([{ value: 'cash', ...METHOD_TEXT['cash'] }]);
 
   // Guest information
   guestFirstName = signal('');
@@ -91,21 +99,22 @@ export class CheckoutComponent implements OnInit {
   // Order type
   orderType = signal<'delivery' | 'pickup'>('delivery');
 
-  // Payment methods
-  readonly PAYMENT_METHODS = [
-    { value: 'cash', label: 'Cash', description: 'Pay with cash on delivery/pickup' },
-    { value: 'credit_card', label: 'Credit Card', description: 'Pay securely with Visa, Mastercard, or other cards' },
-    { value: 'ewallet', label: 'eWallet', description: 'Pay with bank eWallet' }
-  ];
+  // Signed-in diners and guests get the same choices: whatever this restaurant accepts.
+  get availablePaymentMethods(): PayOption[] { return this.payOptions(); }
 
-  // Guest users must pay online, authenticated users can pay cash
-  get availablePaymentMethods() {
-    const isAuthenticated = this.authService.isAuthenticated();
-    if (isAuthenticated) {
-      return this.PAYMENT_METHODS;
-    }
-    // Guest users can only pay online (credit card or eWallet)
-    return this.PAYMENT_METHODS.filter(m => m.value !== 'cash');
+  private loadPaymentMethods(businessId: string): void {
+    if (!businessId) return;
+    this.http.get<{ methods: { id: string; label: string; online: boolean }[] }>(`${environment.apiUrl}/payments/methods/${businessId}`).subscribe({
+      next: (r) => {
+        const opts = (r.methods || []).map((m) => ({ value: m.id, ...(METHOD_TEXT[m.id] || { label: m.label, description: '' }) }));
+        if (!opts.length) return;
+        this.payOptions.set(opts);
+        // Default to paying online when the restaurant takes it
+        const online = r.methods.find((m) => m.online);
+        this.paymentMethod.set(online ? online.id : opts[0].value);
+      },
+      error: () => { /* cash stays available */ }
+    });
   }
 
   cartId = '';
@@ -124,6 +133,7 @@ export class CheckoutComponent implements OnInit {
         this.checkoutSummary.set(summary);
         this.orderType.set(summary.cart.orderType as 'delivery' | 'pickup');
         this.deliveryInstructions.set(summary.deliveryInstructions || '');
+        this.loadPaymentMethods(summary.cart.businessId);
         
         // Select default address if available
         const defaultAddr = summary.savedAddresses.find(a => a.isDefault);
@@ -166,6 +176,7 @@ export class CheckoutComponent implements OnInit {
     this.useNewAddress.set(true);
     this.selectedAddressId.set(null);
     this.deliveryFeeInfo.set(null);
+    this.deliveryError.set(null);
   }
 
   updateNewAddress(field: string, value: string): void {
@@ -198,17 +209,23 @@ export class CheckoutComponent implements OnInit {
       }
     }).subscribe({
       next: (response) => {
+        this.deliveryError.set(null);
         this.deliveryFeeInfo.set({
           fee: response.deliveryFee,
           distance: response.distanceKm,
-          duration: response.duration
+          duration: response.duration,
+          restaurant: response.pricingBreakdown?.restaurantDelivery,
+          service: response.pricingBreakdown?.serviceFee,
+          free: response.free,
+          estimated: response.estimated
         });
         this.calculatingDelivery.set(false);
         this.refreshCheckoutSummary(addressId);
       },
       error: (err) => {
-        console.error('Error calculating delivery fee:', err);
         this.calculatingDelivery.set(false);
+        this.deliveryFeeInfo.set(null);
+        this.deliveryError.set(err.status === 400 && err.error?.code ? err.error.error : null);
       }
     });
   }
@@ -226,16 +243,22 @@ export class CheckoutComponent implements OnInit {
       }
     }).subscribe({
       next: (response) => {
+        this.deliveryError.set(null);
         this.deliveryFeeInfo.set({
           fee: response.deliveryFee,
           distance: response.distanceKm,
-          duration: response.duration
+          duration: response.duration,
+          restaurant: response.pricingBreakdown?.restaurantDelivery,
+          service: response.pricingBreakdown?.serviceFee,
+          free: response.free,
+          estimated: response.estimated
         });
         this.calculatingDelivery.set(false);
       },
       error: (err) => {
-        console.error('Error calculating delivery fee:', err);
         this.calculatingDelivery.set(false);
+        this.deliveryFeeInfo.set(null);
+        this.deliveryError.set(err.status === 400 && err.error?.code ? err.error.error : null);
       }
     });
   }
@@ -290,6 +313,11 @@ export class CheckoutComponent implements OnInit {
       }
     }
 
+    if (this.orderType() === 'delivery' && this.deliveryError()) {
+      this.error.set(this.deliveryError());
+      return;
+    }
+
     this.submitting.set(true);
     this.error.set(null);
 
@@ -339,13 +367,18 @@ export class CheckoutComponent implements OnInit {
 
         // Handle response - check if order exists
         if (response && response.order && response.order.id) {
-          // If payment URL is provided, redirect to payment gateway (Zapper)
+          // Keep the delivery tracking link for the confirmation page (guests have no order history)
+          const track = response.order.trackingToken;
+          if (track) { try { sessionStorage.setItem(`itiyum_track_${response.order.id}`, track); } catch { /* storage off */ } }
+          try { sessionStorage.setItem(`itiyum_order_number_${response.order.id}`, response.order.orderNumber || ''); } catch { /* storage off */ }
+
+          // Online payment: the gateway brings the diner back to the confirmation page
           if (response.paymentUrl) {
             window.location.href = response.paymentUrl;
             return;
           }
 
-          // For cash payment or no payment required, go directly to confirmation
+          // Cash: straight to the confirmation
           this.router.navigate(['/order-confirmation', response.order.id], {
             queryParams: { orderNumber: response.order.orderNumber }
           });

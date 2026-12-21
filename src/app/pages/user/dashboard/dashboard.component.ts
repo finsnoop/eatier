@@ -81,6 +81,7 @@ export class UserDashboardComponent {
           { path: 'businesses', label: 'Businesses', icon: this.Store },
           { path: 'bookings', label: 'Bookings', icon: this.Calendar },
           { path: 'billing', label: 'Plans & Billing', icon: this.CreditCard },
+          { path: 'finance', label: 'Finance', icon: this.Wallet },
           { path: 'blog', label: 'Blog', icon: this.FileText },
           { path: 'ads', label: 'My ads', icon: this.Megaphone },
           { path: 'social', label: 'Social', icon: this.Users },
