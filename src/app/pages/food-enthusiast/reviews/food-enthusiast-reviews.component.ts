@@ -3,7 +3,7 @@ import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { LucideAngularModule, Star, PenLine, Heart, TrendingUp, Search, Sliders, Calendar, UtensilsCrossed, DollarSign, PartyPopper, X, Check, ThumbsUp, ThumbsDown } from 'lucide-angular';
+import { LucideAngularModule, Star, PenLine, Heart, TrendingUp, Search, Sliders, Calendar, UtensilsCrossed, Banknote, PartyPopper, X, Check, ThumbsUp, ThumbsDown } from 'lucide-angular';
 import { ReviewsService, Review, Restaurant, ReviewRequest, ReviewStats, ReviewFilters } from '../../../services/reviews.service';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -27,7 +27,7 @@ export class FoodEnthusiastReviewsComponent implements OnInit {
   readonly Sliders = Sliders;
   readonly Calendar = Calendar;
   readonly UtensilsCrossed = UtensilsCrossed;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly PartyPopper = PartyPopper;
   readonly X = X;
   readonly Check = Check;
@@ -513,7 +513,8 @@ export class FoodEnthusiastReviewsComponent implements OnInit {
   formatCurrency(amount: number): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'ZAR'
+      currency: 'ZAR',
+      currencyDisplay: 'narrowSymbol'
     }).format(amount);
   }
 

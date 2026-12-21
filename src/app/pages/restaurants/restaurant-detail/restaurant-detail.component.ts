@@ -141,7 +141,7 @@ export class RestaurantDetailComponent implements OnInit {
     id: '',
     name: '',
     cuisine: '',
-    priceRange: '$',
+    priceRange: 'R',
     rating: 0,
     reviewCount: 0,
     images: [],

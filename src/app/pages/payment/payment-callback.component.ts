@@ -239,9 +239,11 @@ export class PaymentCallbackComponent implements OnInit {
   }
 
   formatAmount(amount: number, currency: string): string {
-    return new Intl.NumberFormat('en-ZA', {
+    void currency; // always Rand
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency || 'ZAR'
+      currency: 'ZAR',
+      currencyDisplay: 'narrowSymbol'
     }).format(amount);
   }
 

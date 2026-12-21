@@ -1,6 +1,6 @@
 import { requestIssue } from '../../../shared/request-issue';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { LucideAngularModule, ChefHat, UtensilsCrossed, Calendar, Camera, AlertTriangle, DollarSign, Star, Users, TrendingUp, Clock, CheckCircle, XCircle, MessageSquare, Mail, Inbox, MapPin, Sun, RefreshCw, Eye } from 'lucide-angular';
+import { LucideAngularModule, ChefHat, UtensilsCrossed, Calendar, Camera, AlertTriangle, Banknote, Star, Users, TrendingUp, Clock, CheckCircle, XCircle, MessageSquare, Mail, Inbox, MapPin, Sun, RefreshCw, Eye } from 'lucide-angular';
 import { SpecialistBooking, SpecialistEarning, SpecialistReview, SpecialistService } from '../../../core/services/specialist.service';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -55,7 +55,7 @@ export class SpecialistOverviewComponent implements OnInit {
   readonly Calendar = Calendar;
   readonly Camera = Camera;
   readonly AlertTriangle = AlertTriangle;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly Star = Star;
   readonly Users = Users;
   readonly TrendingUp = TrendingUp;
@@ -333,7 +333,8 @@ export class SpecialistOverviewComponent implements OnInit {
   formatCurrency(amount: number): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'ZAR'
+      currency: 'ZAR',
+      currencyDisplay: 'narrowSymbol'
     }).format(amount);
   }
 

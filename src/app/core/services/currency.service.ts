@@ -115,6 +115,8 @@ export class CurrencyService {
    * Set the current currency
    */
   setCurrency(currency: CurrencyInfo): void {
+    // Locked to ZAR: Itiyum prices, payments and invoices are all in Rand.
+    if (currency?.code !== 'ZAR') currency = this.DEFAULT_CURRENCY;
     this.currentCurrencySubject.next(currency);
     this.saveCurrency(currency);
   }
@@ -129,10 +131,9 @@ export class CurrencyService {
   /**
    * Format amount with current currency
    */
-  formatAmount(amount: number, currencyCode?: string): string {
-    const currency = currencyCode
-      ? this.getCurrencyByCode(currencyCode)
-      : this.getCurrentCurrency();
+  formatAmount(amount: number, _currencyCode?: string): string {
+    // Itiyum trades in Rand only: amounts always show as R, whatever code a record carries.
+    const currency = this.DEFAULT_CURRENCY;
 
     return `${currency.symbol}${amount.toLocaleString('en-US', {
       minimumFractionDigits: 2,
@@ -143,10 +144,8 @@ export class CurrencyService {
   /**
    * Format amount with minimal decimals (for whole numbers)
    */
-  formatAmountMinimal(amount: number, currencyCode?: string): string {
-    const currency = currencyCode
-      ? this.getCurrencyByCode(currencyCode)
-      : this.getCurrentCurrency();
+  formatAmountMinimal(amount: number, _currencyCode?: string): string {
+    const currency = this.DEFAULT_CURRENCY;
 
     return `${currency.symbol}${amount.toLocaleString('en-US', {
       minimumFractionDigits: 0,

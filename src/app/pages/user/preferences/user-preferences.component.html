@@ -51,34 +51,34 @@
         <!-- Price Range -->
         <section class="preference-card">
           <div class="card-header">
-            <lucide-icon [img]="DollarSign" class="card-icon"></lucide-icon>
+            <lucide-icon [img]="Banknote" class="card-icon"></lucide-icon>
             <h2>Price Range</h2>
           </div>
           <p class="card-desc">Set your preferred price range</p>
           <div class="price-range">
             <div class="price-labels">
-              <span class="price-label" [class.active]="preferences().priceRangeMin <= 1">$</span>
-              <span class="price-label" [class.active]="preferences().priceRangeMin <= 2 && preferences().priceRangeMax >= 2">$$</span>
-              <span class="price-label" [class.active]="preferences().priceRangeMin <= 3 && preferences().priceRangeMax >= 3">$$$</span>
-              <span class="price-label" [class.active]="preferences().priceRangeMax >= 4">$$$$</span>
+              <span class="price-label" [class.active]="preferences().priceRangeMin <= 1">R</span>
+              <span class="price-label" [class.active]="preferences().priceRangeMin <= 2 && preferences().priceRangeMax >= 2">RR</span>
+              <span class="price-label" [class.active]="preferences().priceRangeMin <= 3 && preferences().priceRangeMax >= 3">RRR</span>
+              <span class="price-label" [class.active]="preferences().priceRangeMax >= 4">RRRR</span>
             </div>
             <div class="range-inputs">
               <label>
                 <span class="input-label">Minimum</span>
                 <select [ngModel]="preferences().priceRangeMin" (ngModelChange)="updatePreference('priceRangeMin', $event)">
-                  <option [value]="1">$ (Budget)</option>
-                  <option [value]="2">$$ (Moderate)</option>
-                  <option [value]="3">$$$ (Upscale)</option>
-                  <option [value]="4">$$$$ (Fine Dining)</option>
+                  <option [value]="1">R (Budget)</option>
+                  <option [value]="2">RR (Moderate)</option>
+                  <option [value]="3">RRR (Upscale)</option>
+                  <option [value]="4">RRRR (Fine Dining)</option>
                 </select>
               </label>
               <label>
                 <span class="input-label">Maximum</span>
                 <select [ngModel]="preferences().priceRangeMax" (ngModelChange)="updatePreference('priceRangeMax', $event)">
-                  <option [value]="1">$ (Budget)</option>
-                  <option [value]="2">$$ (Moderate)</option>
-                  <option [value]="3">$$$ (Upscale)</option>
-                  <option [value]="4">$$$$ (Fine Dining)</option>
+                  <option [value]="1">R (Budget)</option>
+                  <option [value]="2">RR (Moderate)</option>
+                  <option [value]="3">RRR (Upscale)</option>
+                  <option [value]="4">RRRR (Fine Dining)</option>
                 </select>
               </label>
             </div>

@@ -2,7 +2,7 @@ import { RequestIssueComponent, RequestIssue, requestIssue } from '../../../shar
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { LucideAngularModule, DollarSign, Package, Users, TrendingUp, TrendingDown, ArrowRight, CheckCircle, Clock, XCircle, AlertTriangle, Download, BarChart3, Trophy, UserCircle, Truck, Store, UtensilsCrossed, Target, Megaphone, Star, LucideIconData } from 'lucide-angular';
+import { LucideAngularModule, Banknote, Package, Users, TrendingUp, TrendingDown, ArrowRight, CheckCircle, Clock, XCircle, AlertTriangle, Download, BarChart3, Trophy, UserCircle, Truck, Store, UtensilsCrossed, Target, Megaphone, Star, LucideIconData } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { BusinessOwnerService } from '../../../core/services/business-owner.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -69,7 +69,7 @@ export class BusinessAnalyticsComponent implements OnInit {
   private businessOwnerService = inject(BusinessOwnerService);
   private currencyService = inject(CurrencyService);
 
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly Package = Package;
   readonly Users = Users;
   readonly TrendingUp = TrendingUp;

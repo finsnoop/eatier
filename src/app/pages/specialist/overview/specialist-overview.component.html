@@ -76,7 +76,7 @@
             </div>
           </div>
         } @else {
-          <lucide-icon [img]="DollarSign" [size]="28" class="stat-icon"></lucide-icon>
+          <lucide-icon [img]="Banknote" [size]="28" class="stat-icon"></lucide-icon>
           <div class="stat-content">
             <h3>{{ formatCurrency(businessMetrics().monthlyEarnings) }}</h3>
             <p>This Month</p>
@@ -292,7 +292,7 @@
       <section class="content-card earnings-card" aria-label="Recent Earnings">
         <div class="card-header">
           <h2>
-            <lucide-icon [img]="DollarSign" [size]="20" class="header-icon"></lucide-icon>
+            <lucide-icon [img]="Banknote" [size]="20" class="header-icon"></lucide-icon>
             Recent Earnings
           </h2>
           <button type="button" class="view-all-btn" (click)="viewAllEarnings()">View All</button>
@@ -314,7 +314,7 @@
             </div>
           } @else if (recentEarnings().length === 0) {
             <div class="empty-state">
-              <lucide-icon [img]="DollarSign" [size]="48" class="empty-icon"></lucide-icon>
+              <lucide-icon [img]="Banknote" [size]="48" class="empty-icon"></lucide-icon>
               <h3>No recent earnings</h3>
               <p>Your payment history will appear here</p>
             </div>

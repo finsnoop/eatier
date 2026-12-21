@@ -5,7 +5,7 @@
   <div class="section-inner">
     <div class="page-header">
       <div class="tag">
-        <lucide-icon [img]="isSpecialist() ? DollarSign : Wallet" class="tag-icon"></lucide-icon>
+        <lucide-icon [img]="isSpecialist() ? Banknote : Wallet" class="tag-icon"></lucide-icon>
         <span>{{ isSpecialist() ? 'EARNINGS' : 'WALLET' }}</span>
       </div>
       <h1 class="section-title">{{ pageTitle() }}</h1>
@@ -43,7 +43,7 @@
       @if (isSpecialist()) {
         <div class="stats-grid">
           <div class="stat-card">
-            <lucide-icon [img]="DollarSign" class="stat-icon"></lucide-icon>
+            <lucide-icon [img]="Banknote" class="stat-icon"></lucide-icon>
             <div class="stat-value">R{{ wallet()?.totalCashbackEarned?.toFixed(2) || '0.00' }}</div>
             <div class="stat-label">Total Earnings</div>
           </div>
@@ -77,7 +77,7 @@
           <div class="balance-grid">
             <div class="balance-card">
               <div class="balance-card-header">
-                <lucide-icon [img]="DollarSign" class="card-icon orange"></lucide-icon>
+                <lucide-icon [img]="Banknote" class="card-icon orange"></lucide-icon>
                 <span class="card-label">Available Balance</span>
               </div>
               <div class="card-amount">R{{ wallet()?.cashbackBalance?.toFixed(2) || '0.00' }}</div>
@@ -125,7 +125,7 @@
             <h2 class="section-subtitle">Earnings Sources</h2>
             <div class="earn-grid">
               <div class="earn-card">
-                <lucide-icon [img]="DollarSign" class="earn-icon"></lucide-icon>
+                <lucide-icon [img]="Banknote" class="earn-icon"></lucide-icon>
                 <h3>Service Bookings</h3>
                 <p>Earn from completed bookings</p>
               </div>
@@ -151,7 +151,7 @@
           <div class="balance-grid">
             <div class="balance-card">
               <div class="balance-card-header">
-                <lucide-icon [img]="DollarSign" class="card-icon orange"></lucide-icon>
+                <lucide-icon [img]="Banknote" class="card-icon orange"></lucide-icon>
                 <span class="card-label">Cashback Balance</span>
               </div>
               <div class="card-amount">R{{ wallet()?.cashbackBalance?.toFixed(2) || '0.00' }}</div>
@@ -223,7 +223,7 @@
             <h2 class="section-subtitle">How to Earn Rewards</h2>
             <div class="earn-grid">
               <div class="earn-card">
-                <lucide-icon [img]="DollarSign" class="earn-icon"></lucide-icon>
+                <lucide-icon [img]="Banknote" class="earn-icon"></lucide-icon>
                 <h3>Order Food</h3>
                 <p>Earn {{ wallet()?.tierInfo?.cashbackRate || 2 }}% cashback on every order</p>
               </div>
@@ -258,7 +258,7 @@
 
           @if (filteredTransactions().length === 0) {
             <div class="empty-state">
-              <lucide-icon [img]="DollarSign" class="empty-icon"></lucide-icon>
+              <lucide-icon [img]="Banknote" class="empty-icon"></lucide-icon>
               <p>No transactions yet. Start earning rewards!</p>
             </div>
           } @else {
@@ -320,7 +320,7 @@
                 </div>
               </div>
               <div class="referral-stat">
-                <lucide-icon [img]="DollarSign" class="referral-stat-icon"></lucide-icon>
+                <lucide-icon [img]="Banknote" class="referral-stat-icon"></lucide-icon>
                 <div>
                   <div class="referral-stat-value">R{{ (referralInfo()?.referralEarnings || wallet()?.referralEarnings || 0).toFixed(2) }}</div>
                   <div class="referral-stat-label">Total Earned</div>

@@ -9,7 +9,7 @@ import { FoodEnthusiast } from '../../../shared/models/user.model';
 import { Router, RouterModule } from '@angular/router';
 import { UserService } from '../../../core/services/user.service';
 import { environment } from '../../../../environments/environment';
-import { LucideAngularModule, Sun, UtensilsCrossed, Target, PenLine, Store, Users, Star, TrendingUp, MapPin, Calendar, DollarSign, Bookmark, Heart, Globe, Lock, ChefHat, PartyPopper, Zap } from 'lucide-angular';
+import { LucideAngularModule, Sun, UtensilsCrossed, Target, PenLine, Store, Users, Star, TrendingUp, MapPin, Calendar, Banknote, Bookmark, Heart, Globe, Lock, ChefHat, PartyPopper, Zap } from 'lucide-angular';
 
 interface RestaurantRecommendation {
   id: string;
@@ -79,7 +79,7 @@ export class FoodEnthusiastOverviewComponent implements OnInit {
   readonly TrendingUp = TrendingUp;
   readonly MapPin = MapPin;
   readonly Calendar = Calendar;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly Bookmark = Bookmark;
   readonly Heart = Heart;
   readonly Globe = Globe;
@@ -183,7 +183,7 @@ export class FoodEnthusiastOverviewComponent implements OnInit {
           image: business.image || business.logo || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400',
           cuisine: Array.isArray(business.cuisine) ? business.cuisine.join(', ') : business.cuisine || 'Various',
           rating: parseFloat(business.avgRating || business.rating || '4.0'),
-          priceRange: business.priceRange || '$$',
+          priceRange: business.priceRange || 'RR',
           distance: '2.5 km', // TODO: Calculate actual distance
           specialties: business.specialties || [],
           isNew: false

@@ -8,7 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Plus, CheckCircle, AlertTriangle, BarChart3, Circle, FileText, Pause, DollarSign, Eye, MousePointerClick, TrendingUp, Play, Edit, Trash2, Megaphone } from 'lucide-angular';
+import { LucideAngularModule, Plus, CheckCircle, AlertTriangle, BarChart3, Circle, FileText, Pause, Banknote, Eye, MousePointerClick, TrendingUp, Play, Edit, Trash2, Megaphone } from 'lucide-angular';
 
 interface Campaign {
   id: string;
@@ -85,7 +85,7 @@ export class AdManagementComponent implements OnInit {
   readonly Circle = Circle;
   readonly FileText = FileText;
   readonly Pause = Pause;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly Eye = Eye;
   readonly MousePointerClick = MousePointerClick;
   readonly TrendingUp = TrendingUp;

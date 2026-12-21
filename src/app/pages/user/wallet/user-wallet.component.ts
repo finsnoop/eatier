@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { LucideAngularModule, Wallet, DollarSign, TrendingUp, Copy, Check, Gift, Users, Award, RefreshCw, ArrowUpRight, Calendar, Star } from 'lucide-angular';
+import { LucideAngularModule, Wallet, Banknote, TrendingUp, Copy, Check, Gift, Users, Award, RefreshCw, ArrowUpRight, Calendar, Star } from 'lucide-angular';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -88,7 +88,7 @@ export class UserWalletComponent implements OnInit {
   private authService = inject(AuthService);
 
   readonly Wallet = Wallet;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly TrendingUp = TrendingUp;
   readonly Copy = Copy;
   readonly Check = Check;

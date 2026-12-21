@@ -112,10 +112,10 @@ export class AdminBusinessesComponent implements OnInit {
 
   priceRangeOptions = [
     { value: 'all', label: 'All Price Ranges' },
-    { value: 'budget', label: 'Budget ($)' },
-    { value: 'moderate', label: 'Moderate ($$)' },
-    { value: 'expensive', label: 'Expensive ($$$)' },
-    { value: 'luxury', label: 'Luxury ($$$$)' }
+    { value: 'budget', label: 'Budget (R)' },
+    { value: 'moderate', label: 'Moderate (RR)' },
+    { value: 'expensive', label: 'Expensive (RRR)' },
+    { value: 'luxury', label: 'Luxury (RRRR)' }
   ];
 
   sortOptions = [
@@ -480,7 +480,8 @@ export class AdminBusinessesComponent implements OnInit {
   formatCurrency(amount: number): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'ZAR'
+      currency: 'ZAR',
+      currencyDisplay: 'narrowSymbol'
     }).format(amount);
   }
 

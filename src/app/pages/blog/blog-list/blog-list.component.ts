@@ -5,7 +5,7 @@ import { InlineAdComponent } from '../../../shared/components/ads/inline-ad/inli
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { LucideAngularModule, Search, BarChart3, BookOpen, Eye, Heart, Clock, ChefHat, Newspaper, Lightbulb, Star, Rocket, TrendingUp, Cpu, Leaf, Smartphone, Briefcase, Package, ArrowUp, ArrowDown, Users, DollarSign } from 'lucide-angular';
+import { LucideAngularModule, Search, BarChart3, BookOpen, Eye, Heart, Clock, ChefHat, Newspaper, Lightbulb, Star, Rocket, TrendingUp, Cpu, Leaf, Smartphone, Briefcase, Package, ArrowUp, ArrowDown, Users, Banknote } from 'lucide-angular';
 import { environment } from '../../../../environments/environment';
 import { interval, Subscription } from 'rxjs';
 
@@ -93,7 +93,7 @@ export class BlogListComponent implements OnInit, OnDestroy {
   readonly ArrowUp = ArrowUp;
   readonly ArrowDown = ArrowDown;
   readonly Users = Users;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
 
   // Carousel
   currentSlide = signal<number>(0);
@@ -379,7 +379,7 @@ export class BlogListComponent implements OnInit, OnDestroy {
       case 'revenue':
       case 'sales':
       case 'check size':
-        return this.DollarSign;
+        return this.Banknote;
       case 'staff':
       case 'turnover':
       case 'workforce':

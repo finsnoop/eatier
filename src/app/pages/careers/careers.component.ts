@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, DollarSign, Heart, Calendar, BookOpen, Home, UtensilsCrossed, Rocket, Globe } from 'lucide-angular';
+import { LucideAngularModule, Banknote, Heart, Calendar, BookOpen, Home, UtensilsCrossed, Rocket, Globe } from 'lucide-angular';
 
 interface JobOpening {
   id: string;
@@ -20,7 +20,7 @@ interface JobOpening {
   styleUrls: ['./careers.component.scss']
 })
 export class CareersComponent {
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly Heart = Heart;
   readonly Calendar = Calendar;
   readonly BookOpen = BookOpen;
@@ -110,7 +110,7 @@ export class CareersComponent {
   ];
 
   benefits = [
-    { icon: DollarSign, title: 'Competitive Salary', description: 'Market-related compensation packages', color: '#8FC9A3' },
+    { icon: Banknote, title: 'Competitive Salary', description: 'Market-related compensation packages', color: '#8FC9A3' },
     { icon: Heart, title: 'Medical Aid', description: 'Comprehensive health coverage', color: '#F0B5BA' },
     { icon: Calendar, title: 'Paid Leave', description: '20 days annual leave plus public holidays', color: '#89C4D9' },
     { icon: BookOpen, title: 'Learning Budget', description: 'Annual budget for courses and conferences', color: '#F5D760' },

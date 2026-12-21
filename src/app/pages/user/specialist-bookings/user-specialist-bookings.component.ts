@@ -3,7 +3,7 @@ import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, ChefHat, Star, Calendar, DollarSign, CheckCircle, XCircle, Clock, RefreshCw, Users, PartyPopper, MapPin, Tag, X, Search } from 'lucide-angular';
+import { LucideAngularModule, ChefHat, Star, Calendar, Banknote, CheckCircle, XCircle, Clock, RefreshCw, Users, PartyPopper, MapPin, Tag, X, Search } from 'lucide-angular';
 import { Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 import { UserSpecialistBookingsService, SpecialistBooking, ReviewableBooking } from '../../../core/services/user-specialist-bookings.service';
@@ -26,7 +26,7 @@ export class UserSpecialistBookingsComponent implements OnInit, OnDestroy {
   readonly ChefHat = ChefHat;
   readonly Star = Star;
   readonly Calendar = Calendar;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly CheckCircle = CheckCircle;
   readonly XCircle = XCircle;
   readonly Clock = Clock;

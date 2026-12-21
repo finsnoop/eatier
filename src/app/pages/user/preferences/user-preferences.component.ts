@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { LucideAngularModule, Sliders, UtensilsCrossed, Heart, DollarSign, MapPin, Bell, Save } from 'lucide-angular';
+import { LucideAngularModule, Sliders, UtensilsCrossed, Heart, Banknote, MapPin, Bell, Save } from 'lucide-angular';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -31,7 +31,7 @@ export class UserPreferencesComponent implements OnInit {
   readonly Sliders = Sliders;
   readonly UtensilsCrossed = UtensilsCrossed;
   readonly Heart = Heart;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly MapPin = MapPin;
   readonly Bell = Bell;
   readonly Save = Save;

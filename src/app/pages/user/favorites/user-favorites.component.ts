@@ -110,10 +110,10 @@ export class UserFavoritesComponent implements OnInit {
 
   priceRangeOptions = [
     { value: 'all', label: 'All Price Ranges' },
-    { value: 'budget', label: '$ Budget' },
-    { value: 'moderate', label: '$$ Moderate' },
-    { value: 'premium', label: '$$$ Premium' },
-    { value: 'luxury', label: '$$$$ Luxury' }
+    { value: 'budget', label: 'R Budget' },
+    { value: 'moderate', label: 'RR Moderate' },
+    { value: 'premium', label: 'RRR Premium' },
+    { value: 'luxury', label: 'RRRR Luxury' }
   ];
 
   // Computed properties

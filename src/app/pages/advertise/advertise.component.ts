@@ -1,7 +1,7 @@
 import { carouselClock } from '../../shared/carousel';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
-import { LucideAngularModule, Rocket, Star, Handshake, Target, TrendingUp, Globe, DollarSign, BarChart3, Zap, Wrench } from 'lucide-angular';
+import { LucideAngularModule, Rocket, Star, Handshake, Target, TrendingUp, Globe, Banknote, BarChart3, Zap, Wrench } from 'lucide-angular';
 
 import { AuthService } from '../../core/services/auth.service';
 import { BannerAdComponent } from '../../shared/components/ads/banner-ad/banner-ad.component';
@@ -32,7 +32,7 @@ export class AdvertiseComponent {
   readonly Target = Target;
   readonly TrendingUp = TrendingUp;
   readonly Globe = Globe;
-  readonly DollarSign = DollarSign;
+  readonly Banknote = Banknote;
   readonly BarChart3 = BarChart3;
   readonly Zap = Zap;
   readonly Wrench = Wrench;
@@ -198,7 +198,7 @@ export class AdvertiseComponent {
     const iconMap: Record<string, any> = {
       'Targeted Reach': this.Target,
       'Real-Time Analytics': this.BarChart3,
-      'Flexible Budgets': this.DollarSign,
+      'Flexible Budgets': this.Banknote,
       'Global Audience': this.Globe,
       'Instant Activation': this.Zap,
       'Easy Management': this.Wrench
