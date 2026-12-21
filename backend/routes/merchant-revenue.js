@@ -54,7 +54,7 @@ router.get('/promotions', h(async (req, res, b) => {
     SELECT p.id, p.product_code, ap.name AS product_name, p.status, p.start_date, p.end_date, p.quantity, p.target, p.creative,
       p.price_total, p.credits_applied, p.payment_mode, p.bid_cpc, p.budget, p.daily_cap, p.spent, p.recipients, p.sent_at,
       p.impressions, p.clicks, p.review_note, p.created_at
-    FROM promotions p JOIN ad_products ap ON ap.code = p.product_code
+    FROM venue_promotions p JOIN ad_products ap ON ap.code = p.product_code
     WHERE p.business_id = $1 ORDER BY p.created_at DESC LIMIT 200`, [b.id]);
   res.json({ promotions: rows });
 }));

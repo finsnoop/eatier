@@ -502,7 +502,7 @@ async function main() {
     await diner.req('POST', `/promotions/click/${searchPromo}`, {});
     await diner.req('POST', `/promotions/click/${searchPromo}`, {});
     await owner.req('POST', `/promotions/click/${searchPromo}`, {});
-    let sp = await one('SELECT spent, clicks FROM promotions WHERE id = $1', [searchPromo]);
+    let sp = await one('SELECT spent, clicks FROM venue_promotions WHERE id = $1', [searchPromo]);
     check('pay per click: R2 per visitor per day, repeat clicks free', parseFloat(sp.spent) === 4 && sp.clicks === 3, sp);
     r = await owner2.req('POST', `/business-owner/revenue/promotions/${searchPromo}/cancel`, {});
     check('cancel returns the unspent R46', r.json.returned === 46, r.json);

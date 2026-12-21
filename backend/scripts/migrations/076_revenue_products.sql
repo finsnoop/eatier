@@ -56,7 +56,7 @@ INSERT INTO ad_products (code, name, description, pricing_model, price, included
   ('premium_reservations', 'Premium reservations', 'Deposits, group and event bookings and no-show protection, for plans that do not include them.', 'per_month', 229, 0, 0, 1, NULL, NULL, true, 10)
 ON CONFLICT (code) DO NOTHING;
 
-CREATE TABLE IF NOT EXISTS promotions (
+CREATE TABLE IF NOT EXISTS venue_promotions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
   product_code VARCHAR(40) NOT NULL REFERENCES ad_products(code),
@@ -84,12 +84,12 @@ CREATE TABLE IF NOT EXISTS promotions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_promotions_live ON promotions(product_code, status, start_date, end_date);
-CREATE INDEX IF NOT EXISTS idx_promotions_business ON promotions(business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_venue_promotions_live ON venue_promotions(product_code, status, start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_venue_promotions_business ON venue_promotions(business_id, created_at DESC);
 
 -- One charged click per visitor per promotion per day (sponsored search)
-CREATE TABLE IF NOT EXISTS promotion_clicks (
-  promotion_id UUID NOT NULL REFERENCES promotions(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS venue_promotion_clicks (
+  promotion_id UUID NOT NULL REFERENCES venue_promotions(id) ON DELETE CASCADE,
   visitor_hash CHAR(64) NOT NULL,
   day DATE NOT NULL DEFAULT CURRENT_DATE,
   charged NUMERIC(10,2) NOT NULL DEFAULT 0,

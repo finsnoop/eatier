@@ -330,7 +330,7 @@ router.put('/products/:code', h(async (req, res) => {
 router.get('/promotions', h(async (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : null;
   const { rows } = await pool.query(`
-    SELECT p.*, b.business_name, ap.name AS product_name FROM promotions p
+    SELECT p.*, b.business_name, ap.name AS product_name FROM venue_promotions p
     JOIN businesses b ON b.id = p.business_id JOIN ad_products ap ON ap.code = p.product_code
     WHERE ($1::text IS NULL OR p.status = $1) ORDER BY p.created_at DESC LIMIT 300`, [status]);
   res.json({ promotions: rows });
@@ -341,15 +341,15 @@ router.post('/promotions/:id/:action', h(async (req, res) => {
   const action = req.params.action;
   if (!['pause', 'resume', 'reject'].includes(action) || !UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
   const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : null;
-  const { rows: [p] } = await pool.query('SELECT * FROM promotions WHERE id = $1', [req.params.id]);
+  const { rows: [p] } = await pool.query('SELECT * FROM venue_promotions WHERE id = $1', [req.params.id]);
   if (!p) return res.status(404).json({ error: 'Not found' });
   if (action === 'reject') {
     const out = await ads.cancel(p.id, p.business_id, req.user.userId);
-    await pool.query(`UPDATE promotions SET status = 'rejected', review_note = $2 WHERE id = $1`, [p.id, note || 'Rejected by Itiyum']);
+    await pool.query(`UPDATE venue_promotions SET status = 'rejected', review_note = $2 WHERE id = $1`, [p.id, note || 'Rejected by Itiyum']);
     return res.json({ rejected: true, returned: out.returned });
   }
   const [from, to] = action === 'pause' ? ['active', 'paused'] : ['paused', 'active'];
-  const { rows } = await pool.query(`UPDATE promotions SET status = $3, review_note = COALESCE($4, review_note), updated_at = NOW()
+  const { rows } = await pool.query(`UPDATE venue_promotions SET status = $3, review_note = COALESCE($4, review_note), updated_at = NOW()
     WHERE id = $1 AND status = $2 RETURNING *`, [p.id, from, to, note]);
   if (!rows[0]) return res.status(409).json({ error: `Only ${from} promotions can be changed this way` });
   res.json({ promotion: rows[0] });

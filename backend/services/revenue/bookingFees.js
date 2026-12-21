@@ -20,7 +20,7 @@ async function hasPremiumReservations(businessId) {
   const limits = await getBusinessPlanLimits(businessId);
   if (hasFeature(limits?.features, 'premiumReservations')) return true;
   const { rows } = await pool.query(`
-    SELECT 1 FROM promotions WHERE business_id = $1 AND product_code = 'premium_reservations' AND status = 'active'
+    SELECT 1 FROM venue_promotions WHERE business_id = $1 AND product_code = 'premium_reservations' AND status = 'active'
       AND start_date <= CURRENT_DATE AND (end_date IS NULL OR end_date >= CURRENT_DATE) LIMIT 1`, [businessId]);
   return rows.length > 0;
 }

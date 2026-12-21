@@ -107,7 +107,7 @@ async function validateTarget(businessId, p, target) {
 async function checkSlots(p, target, start, end) {
   if (!p.max_concurrent) return;
   const { rows } = await pool.query(`
-    SELECT COUNT(*)::int AS n FROM promotions
+    SELECT COUNT(*)::int AS n FROM venue_promotions
     WHERE product_code = $1 AND status IN ('scheduled', 'active')
       AND start_date <= COALESCE($3::date, start_date) AND COALESCE(end_date, '9999-12-31') >= $2::date
       AND ($4::text IS NULL OR LOWER(target->>'city') = LOWER($4))
@@ -142,7 +142,7 @@ async function create(businessId, userId, email, body) {
   const credits = p.pricing_model === 'cpc' ? 0 : Math.min(await creditsAvailable(businessId), priced.total);
   const due = round2(priced.total - credits);
   const { rows } = await pool.query(`
-    INSERT INTO promotions (business_id, product_code, status, start_date, end_date, quantity, target, creative, price_total,
+    INSERT INTO venue_promotions (business_id, product_code, status, start_date, end_date, quantity, target, creative, price_total,
       credits_applied, payment_mode, bid_cpc, budget, daily_cap, recipients, created_by)
     VALUES ($1,$2,'pending_payment',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
   [businessId, p.code, start, end, quantity, JSON.stringify(target), JSON.stringify(creative), priced.total, credits,
@@ -164,7 +164,7 @@ async function create(businessId, userId, email, body) {
     purpose: 'ad_purchase', purposeId: promo.id, businessId, userId, email, amount: due, provider: 'paystack',
     returnTo: body.returnTo === 'app' ? 'app' : 'web', webReturnPath: '/business/promotions', metadata: { product: p.code }
   });
-  await pool.query('UPDATE promotions SET payment_intent_id = $2 WHERE id = $1', [promo.id, started.intent.id]);
+  await pool.query('UPDATE venue_promotions SET payment_intent_id = $2 WHERE id = $1', [promo.id, started.intent.id]);
   return { promotion: promo, paymentUrl: started.checkoutUrl, reference: started.intent.reference };
 }
 
@@ -177,7 +177,7 @@ function describe(promo) {
 /** Paid (or covered): schedule or start it; campaigns are sent now. */
 async function activate(id) {
   const { rows } = await pool.query(`
-    UPDATE promotions SET status = CASE WHEN start_date <= CURRENT_DATE THEN 'active' ELSE 'scheduled' END, updated_at = NOW()
+    UPDATE venue_promotions SET status = CASE WHEN start_date <= CURRENT_DATE THEN 'active' ELSE 'scheduled' END, updated_at = NOW()
     WHERE id = $1 AND status = 'pending_payment' RETURNING *`, [id]);
   const promo = rows[0];
   if (promo?.status === 'active' && ['push_campaign', 'email_campaign'].includes(promo.product_code)) await sendCampaign(promo);
@@ -187,7 +187,7 @@ async function activate(id) {
       SELECT owner_id, id, 'Managed campaigns started', 'Itiyum will contact you to plan your monthly promotions.', 'general', 'priority'
       FROM businesses WHERE id = $1`, [promo.business_id]).catch(() => {});
   }
-  return (await pool.query('SELECT * FROM promotions WHERE id = $1', [id])).rows[0];
+  return (await pool.query('SELECT * FROM venue_promotions WHERE id = $1', [id])).rows[0];
 }
 
 orchestrator.onPurpose('ad_purchase', {
@@ -198,7 +198,7 @@ orchestrator.onPurpose('ad_purchase', {
     await activate(intent.purpose_id);
   },
   async failed(intent) {
-    await pool.query(`UPDATE promotions SET status = 'cancelled', review_note = 'Payment failed', updated_at = NOW() WHERE id = $1 AND status = 'pending_payment'`, [intent.purpose_id]);
+    await pool.query(`UPDATE venue_promotions SET status = 'cancelled', review_note = 'Payment failed', updated_at = NOW() WHERE id = $1 AND status = 'pending_payment'`, [intent.purpose_id]);
   }
 });
 
@@ -218,7 +218,7 @@ function verifyUnsubscribe(token) {
 /** Push or email campaign to opted-in diners in the target city. */
 async function sendCampaign(promo) {
   if (promo.sent_at) return 0;
-  const claim = await pool.query(`UPDATE promotions SET sent_at = NOW() WHERE id = $1 AND sent_at IS NULL RETURNING id`, [promo.id]);
+  const claim = await pool.query(`UPDATE venue_promotions SET sent_at = NOW() WHERE id = $1 AND sent_at IS NULL RETURNING id`, [promo.id]);
   if (!claim.rows[0]) return 0;
   const { rows: [biz] } = await pool.query('SELECT business_name FROM businesses WHERE id = $1', [promo.business_id]);
   const city = promo.target?.city || null;
@@ -249,7 +249,7 @@ async function sendCampaign(promo) {
       if (ok?.ok) sent++;
     }
   }
-  await pool.query(`UPDATE promotions SET recipients = $2, status = 'completed', updated_at = NOW() WHERE id = $1`, [promo.id, sent]);
+  await pool.query(`UPDATE venue_promotions SET recipients = $2, status = 'completed', updated_at = NOW() WHERE id = $1`, [promo.id, sent]);
   return sent;
 }
 
@@ -259,13 +259,13 @@ const LIVE = `p.status = 'active' AND p.start_date <= CURRENT_DATE AND (p.end_da
 const VENUE_COLS = `b.id, b.business_name, b.city, b.address, b.logo_url, b.background_image, b.average_rating, b.total_reviews, b.cuisine_types, b.price_range`;
 
 async function impressions(ids) {
-  if (ids.length) await pool.query('UPDATE promotions SET impressions = impressions + 1 WHERE id = ANY($1::uuid[])', [ids]).catch(() => {});
+  if (ids.length) await pool.query('UPDATE venue_promotions SET impressions = impressions + 1 WHERE id = ANY($1::uuid[])', [ids]).catch(() => {});
 }
 
 async function featuredRestaurants({ city = null, limit = 6 } = {}) {
   const { rows } = await pool.query(`
     SELECT DISTINCT ON (b.id) p.id AS promotion_id, ${VENUE_COLS}
-    FROM promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
+    FROM venue_promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
     WHERE ${LIVE} AND p.product_code IN ('featured_restaurant', 'geo_targeting')
       AND ($1::text IS NULL OR LOWER(p.target->>'city') = LOWER($1))
     ORDER BY b.id, random() LIMIT $2`, [city, limit]);
@@ -276,7 +276,7 @@ async function featuredRestaurants({ city = null, limit = 6 } = {}) {
 async function homepage({ limit = 8 } = {}) {
   const { rows } = await pool.query(`
     SELECT p.id AS promotion_id, p.creative, ${VENUE_COLS}
-    FROM promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
+    FROM venue_promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
     WHERE ${LIVE} AND p.product_code = 'homepage_feature' ORDER BY random() LIMIT $1`, [limit]);
   await impressions(rows.map((r) => r.promotion_id));
   return rows;
@@ -285,7 +285,7 @@ async function homepage({ limit = 8 } = {}) {
 async function featuredDishes({ city = null, limit = 8 } = {}) {
   const { rows } = await pool.query(`
     SELECT p.id AS promotion_id, m.id AS menu_item_id, m.title, m.description, m.price, m.background_image, b.id AS business_id, b.business_name, b.city
-    FROM promotions p JOIN menus m ON m.id = (p.target->>'menu_item_id')::uuid AND m.is_active
+    FROM venue_promotions p JOIN menus m ON m.id = (p.target->>'menu_item_id')::uuid AND m.is_active
     JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
     WHERE ${LIVE} AND p.product_code = 'featured_dish' AND ($1::text IS NULL OR LOWER(b.city) = LOWER($1) OR b.city IS NULL)
     ORDER BY random() LIMIT $2`, [city, limit]);
@@ -298,10 +298,10 @@ async function sponsored({ query = '', category = null, city = null } = {}) {
   const words = String(query).toLowerCase().split(/[^a-z0-9À-ɏ]+/).filter((w) => w.length >= 2).slice(0, 8);
   const { rows } = await pool.query(`
     SELECT p.id AS promotion_id, p.product_code, p.bid_cpc, ${VENUE_COLS}
-    FROM promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
+    FROM venue_promotions p JOIN businesses b ON b.id = p.business_id AND COALESCE(b.account_status, 'active') = 'active'
     WHERE ${LIVE} AND (
       (p.product_code = 'sponsored_search' AND p.spent < p.budget
-        AND (p.daily_cap IS NULL OR (SELECT COALESCE(SUM(charged), 0) FROM promotion_clicks pc WHERE pc.promotion_id = p.id AND pc.day = CURRENT_DATE) < p.daily_cap)
+        AND (p.daily_cap IS NULL OR (SELECT COALESCE(SUM(charged), 0) FROM venue_promotion_clicks pc WHERE pc.promotion_id = p.id AND pc.day = CURRENT_DATE) < p.daily_cap)
         AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.target->'keywords') k WHERE k = ANY($1::text[])))
       OR (p.product_code = 'sponsored_category' AND $2::text IS NOT NULL AND p.target->>'category' = LOWER($2)))
       AND ($3::text IS NULL OR p.target->>'city' IS NULL OR LOWER(p.target->>'city') = LOWER($3))
@@ -313,18 +313,18 @@ async function sponsored({ query = '', category = null, city = null } = {}) {
 
 /** A click on a promotion. Sponsored search is charged once per visitor per day. */
 async function click(promotionId, visitorKey) {
-  const { rows } = await pool.query('SELECT * FROM promotions WHERE id = $1', [promotionId]);
+  const { rows } = await pool.query('SELECT * FROM venue_promotions WHERE id = $1', [promotionId]);
   const p = rows[0];
   if (!p) return null;
-  await pool.query('UPDATE promotions SET clicks = clicks + 1 WHERE id = $1', [p.id]);
+  await pool.query('UPDATE venue_promotions SET clicks = clicks + 1 WHERE id = $1', [p.id]);
   if (p.product_code === 'sponsored_search' && p.status === 'active') {
     const hash = crypto.createHash('sha256').update(`${visitorKey}:${p.id}`).digest('hex');
     const charge = round2(Math.min(parseFloat(p.bid_cpc), parseFloat(p.budget) - parseFloat(p.spent)));
     if (charge > 0) {
-      const ins = await pool.query(`INSERT INTO promotion_clicks (promotion_id, visitor_hash, charged) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING promotion_id`, [p.id, hash, charge]);
+      const ins = await pool.query(`INSERT INTO venue_promotion_clicks (promotion_id, visitor_hash, charged) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING promotion_id`, [p.id, hash, charge]);
       if (ins.rows[0]) {
         const upd = await pool.query(`
-          UPDATE promotions SET spent = spent + $2, status = CASE WHEN spent + $2 >= budget THEN 'completed' ELSE status END, updated_at = NOW()
+          UPDATE venue_promotions SET spent = spent + $2, status = CASE WHEN spent + $2 >= budget THEN 'completed' ELSE status END, updated_at = NOW()
           WHERE id = $1 RETURNING spent, budget`, [p.id, charge]);
         void upd;
       }
@@ -337,12 +337,12 @@ async function click(promotionId, visitorKey) {
 
 /** Daily: start scheduled promotions, finish expired ones, bill monthly services. */
 async function runDaily() {
-  const started = await pool.query(`UPDATE promotions SET status = 'active', updated_at = NOW() WHERE status = 'scheduled' AND start_date <= CURRENT_DATE RETURNING *`);
+  const started = await pool.query(`UPDATE venue_promotions SET status = 'active', updated_at = NOW() WHERE status = 'scheduled' AND start_date <= CURRENT_DATE RETURNING *`);
   for (const p of started.rows) if (['push_campaign', 'email_campaign'].includes(p.product_code)) await sendCampaign(p);
-  const ended = await pool.query(`UPDATE promotions SET status = 'completed', updated_at = NOW() WHERE status = 'active' AND end_date IS NOT NULL AND end_date < CURRENT_DATE RETURNING id`);
+  const ended = await pool.query(`UPDATE venue_promotions SET status = 'completed', updated_at = NOW() WHERE status = 'active' AND end_date IS NOT NULL AND end_date < CURRENT_DATE RETURNING id`);
   // Monthly services renew onto the invoice each month after the first.
   const monthly = await pool.query(`
-    SELECT p.*, ap.name, ap.price FROM promotions p JOIN ad_products ap ON ap.code = p.product_code
+    SELECT p.*, ap.name, ap.price FROM venue_promotions p JOIN ad_products ap ON ap.code = p.product_code
     WHERE p.status = 'active' AND ap.pricing_model = 'per_month' AND p.start_date < date_trunc('month', NOW())`);
   let renewed = 0;
   for (const p of monthly.rows) {
@@ -355,11 +355,11 @@ async function runDaily() {
 
 /** Cancel: sponsored search returns its unspent budget (card refund or invoice credit). */
 async function cancel(id, businessId, actorId) {
-  const { rows } = await pool.query('SELECT * FROM promotions WHERE id = $1 AND business_id = $2', [id, businessId]);
+  const { rows } = await pool.query('SELECT * FROM venue_promotions WHERE id = $1 AND business_id = $2', [id, businessId]);
   const p = rows[0];
   if (!p) throw err(404, 'Promotion not found');
   if (['cancelled', 'completed', 'rejected'].includes(p.status)) throw err(409, 'This promotion has already ended');
-  await pool.query(`UPDATE promotions SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [p.id]);
+  await pool.query(`UPDATE venue_promotions SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, [p.id]);
   let returned = 0;
   if (p.product_code === 'sponsored_search' && p.status !== 'pending_payment') {
     returned = round2(parseFloat(p.budget) - parseFloat(p.spent));
