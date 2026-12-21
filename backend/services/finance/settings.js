@@ -15,9 +15,13 @@ const DEFAULTS = {
   overdue_restrict_days: '30',
   default_credit_limit: '5000',
   lead_fee: '35',
-  group_booking_size: '10'
+  group_booking_size: '10',
+  delivery_margin_percent: '10',
+  delivery_margin_min: '2',
+  delivery_margin_max: '12'
 };
-const NUMERIC = new Set(['vat_rate', 'invoice_day', 'payment_terms_days', 'overdue_restrict_days', 'default_credit_limit', 'lead_fee', 'group_booking_size']);
+const NUMERIC = new Set(['vat_rate', 'invoice_day', 'payment_terms_days', 'overdue_restrict_days', 'default_credit_limit', 'lead_fee', 'group_booking_size',
+  'delivery_margin_percent', 'delivery_margin_min', 'delivery_margin_max']);
 const BOOLEAN = new Set(['vat_enabled']);
 
 let cache = null;

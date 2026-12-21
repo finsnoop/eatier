@@ -25,11 +25,11 @@ const { sendMail } = require('../emailService');
 const round2 = ledger.round2;
 const STREAM = {
   commission: 'commission', subscription: 'subscription', booking_fee: 'booking_fees', seated_guest_fee: 'booking_fees',
-  lead_fee: 'leads', delivery_dispatch: 'delivery', advertising: 'advertising', white_label: 'white_label', adjustment: 'commission'
+  lead_fee: 'leads', delivery_dispatch: 'delivery', delivery_margin: 'delivery', advertising: 'advertising', white_label: 'white_label', adjustment: 'commission'
 };
 const KIND_LABEL = {
   commission: 'Order commission', subscription: 'Plan subscription', booking_fee: 'Booking fees', seated_guest_fee: 'Seated guest fees',
-  lead_fee: 'Qualified leads', delivery_dispatch: 'Delivery dispatch', advertising: 'Advertising', white_label: 'Branded ordering', adjustment: 'Adjustments'
+  lead_fee: 'Qualified leads', delivery_dispatch: 'Delivery dispatch', delivery_margin: 'Delivery service fees', advertising: 'Advertising', white_label: 'Branded ordering', adjustment: 'Adjustments'
 };
 
 const isoDate = (d) => d.toISOString().slice(0, 10);

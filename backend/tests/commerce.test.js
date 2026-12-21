@@ -555,6 +555,106 @@ async function main() {
     r = await owner2.req('PUT', '/admin/finance/products/featured_restaurant', { price: 1 });
     check('owners cannot edit the catalogue', r.status === 403, r.status);
 
+    // ---------------------------------------------------------- delivery with the restaurant's own drivers (Starter venue)
+    r = await owner2.req('GET', '/business-owner/delivery/settings');
+    check('delivery tools need a plan with delivery', r.status === 403, r.status);
+    r = await owner.req('PUT', '/business-owner/delivery/settings', { feeMode: 'flat', flatFee: 30, minOrder: 500, freeOver: 1000, maxDistanceKm: 8, prepMinutes: 20 });
+    check('restaurant sets its delivery charge', r.status === 200 && r.json.settings?.flat_fee === 30 && r.json.settings?.configured === true, r.json);
+    r = await owner.req('POST', '/business-owner/delivery/drivers', { name: 'Sipho Driver', phone: 'not a phone' });
+    check('driver needs a valid phone number', r.status === 400, r.json);
+    r = await owner.req('POST', '/business-owner/delivery/drivers', { name: 'Sipho Driver', phone: '+27825551111', vehicle: 'Scooter' });
+    check('driver added', r.status === 201 && r.json.driver?.id, r.json);
+    const driver1 = r.json.driver.id;
+    const addr = { addressLine1: '12 Florida Rd', city: 'Durban', postalCode: '4001' };
+
+    // (the diner's cart still holds the item from the credit-control check: R200 of food)
+    cartId = await cartFor(diner, biz.id, menuId, 'delivery', 1);
+    r = await diner.req('POST', `/checkout/${cartId}`, { paymentMethod: 'cash', deliveryAddress: addr });
+    check('below the restaurant\'s delivery minimum: refused', r.status === 400 && r.json.code === 'DELIVERY_MIN_ORDER', r.json);
+    await owner.req('PUT', '/business-owner/delivery/settings', { minOrder: 50, freeOver: 100 });
+    r = await diner.req('GET', `/checkout/${cartId}/summary?addressLine1=12%20Florida%20Rd&city=Durban`);
+    check('free delivery above the restaurant\'s threshold', r.json.pricing?.deliveryFee === 0 && r.json.pricing?.deliveryInfo?.free === true, r.json.pricing);
+    await owner.req('PUT', '/business-owner/delivery/settings', { freeOver: null });
+    r = await diner.req('GET', `/checkout/${cartId}/summary?addressLine1=12%20Florida%20Rd&city=Durban`);
+    check('diner pays R30 restaurant delivery + R3 service fee (10%, at least R2)', r.json.pricing?.deliveryFee === 33
+      && r.json.pricing?.deliveryInfo?.restaurantDelivery === 30 && r.json.pricing?.deliveryInfo?.serviceFee === 3, r.json.pricing);
+    r = await diner.req('POST', `/checkout/${cartId}`, { paymentMethod: 'cash', deliveryAddress: addr });
+    check('cash delivery order placed with a tracking link', r.status === 200 && r.json.order?.deliveryFee === 33 && /^[0-9a-f]{40}$/.test(r.json.order?.trackingToken || ''), r.json);
+    const dOrder = r.json.order.id;
+    const trackToken = r.json.order.trackingToken;
+    o = await one('SELECT delivery_fee, delivery_courier_fee, delivery_margin, delivery_margin_status, total_amount FROM orders WHERE id = $1', [dOrder]);
+    check('order keeps the split: R30 restaurant, R3 Itiyum', parseFloat(o.delivery_courier_fee) === 30 && parseFloat(o.delivery_margin) === 3 && o.delivery_margin_status === 'pending', o);
+    r = await new Client().req('GET', `/delivery/track/${trackToken}`);
+    check('diner tracking: waiting for a driver', r.json.tracking?.status === 'pending' && r.json.tracking?.driver === null, r.json);
+    r = await diner.req('GET', `/orders/${dOrder}`);
+    check('order page links to tracking', r.json.trackingToken === trackToken, r.json.trackingToken);
+
+    r = await owner.req('POST', `/business-owner/delivery/deliveries/${dOrder}/assign`, { driverId: driver1 });
+    check('driver assigned; owner gets the driver link to share', r.json.status === 'assigned' && /\/driver\/[0-9a-f]{40}$/.test(r.json.driverLink || ''), r.json);
+    const driverToken = r.json.driverLink.split('/').pop();
+    r = await new Client().req('GET', `/delivery/driver/${driverToken}`);
+    check('driver link: drop-off address and cash to collect', r.json.job?.customer?.address?.includes('12 Florida Rd') && r.json.job?.collectCash === parseFloat(o.total_amount), r.json);
+    r = await new Client().req('POST', `/delivery/driver/${driverToken}/location`, { lat: -29.84, lng: 31.02 });
+    check('no location sharing before pick-up', r.status === 409, r.json);
+    r = await new Client().req('POST', `/delivery/driver/${driverToken}/status`, { status: 'picked_up' });
+    check('driver marks picked up', r.json.job?.status === 'picked_up', r.json);
+    r = await new Client().req('POST', `/delivery/driver/${driverToken}/location`, { lat: -29.845, lng: 31.025 });
+    r = await new Client().req('GET', `/delivery/track/${trackToken}`);
+    check('diner sees the driver on the way, with position and phone', r.json.tracking?.status === 'on_the_way' && r.json.tracking?.location?.lat === -29.845
+      && r.json.tracking?.driver?.name === 'Sipho' && r.json.tracking?.driver?.phone === '+27825551111', r.json.tracking);
+    r = await new Client().req('POST', `/delivery/driver/${driverToken}/status`, { status: 'failed' });
+    check('a failed delivery needs a reason', r.status === 400, r.json);
+    r = await new Client().req('POST', `/delivery/driver/${driverToken}/status`, { status: 'delivered' });
+    check('driver marks delivered', r.json.job?.status === 'delivered', r.json);
+    o = await one('SELECT status, commission_status, delivery_margin_status FROM orders WHERE id = $1', [dOrder]);
+    check('delivered: order delivered and commission accrued', o.status === 'delivered' && o.commission_status === 'accrued' && o.delivery_margin_status === 'accrued', o);
+    const marginItem = await one('SELECT amount FROM billable_items WHERE idempotency_key = $1', [`delivery-margin:${dOrder}`]);
+    const dispatchItem = await one('SELECT amount FROM billable_items WHERE idempotency_key = $1', [`dispatch:${dOrder}`]);
+    check('cash delivery: R3 service fee and R3 Starter dispatch fee on the invoice', parseFloat(marginItem?.amount) === 3 && parseFloat(dispatchItem?.amount) === 3, { marginItem, dispatchItem });
+    r = await new Client().req('GET', `/delivery/track/${trackToken}`);
+    check('after delivery the position is gone', r.json.tracking?.status === 'delivered' && r.json.tracking?.location === null && r.json.tracking?.timeline?.length >= 3, r.json.tracking);
+    const told = await one(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND title LIKE $2`, [diner.user.id, `%delivered%`]);
+    check('diner notified along the way', told.n >= 1, told);
+
+    // Card delivery: the margin is split off at payment with the commission, and refunded with the order
+    cartId = await cartFor(diner, biz.id, menuId, 'delivery', 1);
+    r = await diner.req('POST', `/checkout/${cartId}`, { paymentMethod: 'paystack', deliveryAddress: addr });
+    const cRef = r.json.reference;
+    const cOrder = r.json.order.id;
+    const cInit = paystack.initialized[cRef];
+    check('card delivery: Itiyum takes commission R1.25 + service fee R3 at source', cInit?.transaction_charge === 425 && cInit?.subaccount === subCode, cInit);
+    const delRevBefore = parseFloat((await one(`SELECT COALESCE(SUM(le.credit - le.debit), 0) AS bal FROM ledger_entries le JOIN ledger_accounts la ON la.id = le.account_id WHERE la.code = 'revenue:delivery'`)).bal);
+    const cEv = signPaystack({ event: 'charge.success', data: { id: `del${RUN}`, reference: cRef, status: 'success', amount: cInit.amount, currency: 'ZAR', paid_at: new Date().toISOString() } });
+    await new Client().req('POST', '/payments/webhooks/paystack', cEv.raw, { 'Content-Type': 'application/json', 'x-paystack-signature': cEv.sig });
+    o = await one('SELECT payment_status, delivery_margin_status FROM orders WHERE id = $1', [cOrder]);
+    const delRev = parseFloat((await one(`SELECT COALESCE(SUM(le.credit - le.debit), 0) AS bal FROM ledger_entries le JOIN ledger_accounts la ON la.id = le.account_id WHERE la.code = 'revenue:delivery'`)).bal);
+    check('paid: service fee collected and booked as delivery revenue', o.payment_status === 'paid' && o.delivery_margin_status === 'collected' && round2(delRev - delRevBefore) === 3, { o, delRev, delRevBefore });
+    await owner.req('PATCH', `/business-owner/orders/${cOrder}/status`, { status: 'cancelled', reason: 'Driver unavailable' });
+    o = await one('SELECT payment_status, delivery_margin_status FROM orders WHERE id = $1', [cOrder]);
+    const delRev2 = parseFloat((await one(`SELECT COALESCE(SUM(le.credit - le.debit), 0) AS bal FROM ledger_entries le JOIN ledger_accounts la ON la.id = le.account_id WHERE la.code = 'revenue:delivery'`)).bal);
+    const cDel = await one('SELECT status FROM deliveries WHERE order_id = $1', [cOrder]);
+    check('cancelled: refunded, service fee reversed, delivery closed', o.payment_status === 'refunded' && o.delivery_margin_status === 'reversed'
+      && round2(delRev2 - delRevBefore) === 0 && cDel.status === 'cancelled', { o, delRev2, cDel });
+
+    // Changing the driver retires the first driver's link
+    cartId = await cartFor(diner, biz.id, menuId, 'delivery', 1);
+    r = await diner.req('POST', `/checkout/${cartId}`, { paymentMethod: 'cash', deliveryAddress: addr });
+    const eOrder = r.json.order.id;
+    const d2 = (await owner.req('POST', '/business-owner/delivery/drivers', { name: 'Thandi Driver', phone: '+27825552222' })).json.driver.id;
+    const firstLink = (await owner.req('POST', `/business-owner/delivery/deliveries/${eOrder}/assign`, { driverId: driver1 })).json.driverLink;
+    const secondLink = (await owner.req('POST', `/business-owner/delivery/deliveries/${eOrder}/assign`, { driverId: d2 })).json.driverLink;
+    const oldJob = await new Client().req('GET', `/delivery/driver/${firstLink.split('/').pop()}`);
+    const newJob = await new Client().req('GET', `/delivery/driver/${secondLink.split('/').pop()}`);
+    check('new driver, new link; the old link stops working', oldJob.status === 404 && newJob.status === 200 && firstLink !== secondLink, { old: oldJob.status, new: newJob.status });
+    r = await owner.req('GET', '/business-owner/delivery/deliveries');
+    check('owner sees active deliveries', r.json.deliveries?.some((d) => d.order_id === eOrder && d.driver_name === 'Thandi Driver'), r.json);
+    r = await owner.req('PATCH', `/business-owner/orders/${eOrder}/status`, { status: 'preparing' });
+    for (const s of ['ready', 'delivered']) await owner.req('PATCH', `/business-owner/orders/${eOrder}/status`, { status: s });
+    const eDel = await one('SELECT status FROM deliveries WHERE order_id = $1', [eOrder]);
+    check('marking the order delivered closes its delivery', eDel.status === 'delivered', eDel);
+    r = await new Client().req('GET', '/delivery/track/not-a-token');
+    check('bad tracking links are refused', r.status === 404, r.status);
+
     // ---------------------------------------------------------- admin + ledger integrity
     r = await admin.req('GET', '/admin/finance/overview');
     check('admin overview: receivables outstanding', r.status === 200 && r.json.receivablesOutstanding >= 10, r.json);
@@ -577,9 +677,10 @@ async function main() {
     const balance = await one(`SELECT SUM(debit) - SUM(credit) AS diff FROM ledger_entries`);
     check('whole ledger balances', parseFloat(balance.diff) === 0, balance);
 
-    const problems = apiLog.split('\n').filter((l) => /Merchant payments error|Admin finance error|Order money step failed|Automatic refund failed|Payment confirm failed|Merchant revenue error|Promotions error|Deposit refund failed/.test(l));
+    const problems = apiLog.split('\n').filter((l) => /Merchant payments error|Admin finance error|Order money step failed|Automatic refund failed|Payment confirm failed|Merchant revenue error|Promotions error|Deposit refund failed|Merchant delivery error|Delivery link error/.test(l));
     check('no payment errors in the API log', problems.length === 0, problems);
   } finally {
+    if (fail && process.env.SHOW_API_LOG) console.log(apiLog.split(String.fromCharCode(10)).filter((l) => /error|Error/.test(l)).slice(-25).join(String.fromCharCode(10)));
     api.kill();
     paystackServer.close(); zapperServer.close();
     await db.end();

@@ -407,6 +407,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/business-owner/payments', require('./routes/merchant-payments')); // Merchant payment accounts and onboarding
 app.use('/api/business-owner/billing', require('./routes/merchant-billing')); // Merchant invoices from Itiyum
 app.use('/api/business-owner/revenue', require('./routes/merchant-revenue')); // Promotions, leads, booking deposits
+app.use('/api/business-owner/delivery', require('./routes/merchant-delivery')); // Own drivers, delivery charges, tracking
 app.use('/api/business-owner', require('./routes/business-plan-features')); // locations, orders, loyalty, brand, marketing
 app.use('/api/business-owner', businessOwnerRoutes);
 app.use('/api/business-owner', businessOwnerExtendedRoutes);
@@ -463,6 +464,7 @@ app.use('/api/payments/bank', bankTransferRoutes); // Manual EFT / bank transfer
 app.use('/api/payments/guest', guestPaymentsRoutes); // Guest payment processing
 app.use('/api/payments', require('./routes/payments-core')); // Gateway layer: webhooks, return, status, methods
 app.use('/api/promotions', require('./routes/promotions-public')); // Sponsored placements, clicks, lead requests
+app.use('/api/delivery', require('./routes/delivery-public')); // Driver links and diner tracking
 app.use('/api/api-access', apiAccessRoutes); // Enterprise API access (x-api-key)
 app.use('/api/webhooks', webhooksRoutes); // Enterprise custom integrations/webhooks
 app.use('/api/subscriptions', subscriptionsRoutes); // Subscription plans and management

@@ -5,9 +5,9 @@ const DEFAULT_COUNTRY = 'South Africa';
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
-const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM, MIN_DELIVERY_FEE, MAX_DELIVERY_FEE } = require('../services/distanceCalculator');
 const orchestrator = require('../services/payments/orchestrator');
 const commission = require('../services/finance/commission');
+const deliveryFees = require('../services/delivery/fees');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderConfirmation } = require('../services/emailService');
 const { businessHasFeature } = require('../services/subscriptionService');
@@ -53,33 +53,17 @@ router.post('/:cartId/calculate-delivery', async (req, res) => {
       return res.status(400).json({ error: 'Business address not configured' });
     }
 
-    // Format customer address
-    const customerAddress = formatAddress({
-      street: deliveryAddress.addressLine1,
-      city: deliveryAddress.city,
-      state: deliveryAddress.state,
-      postalCode: deliveryAddress.postalCode,
-      country: deliveryAddress.country || DEFAULT_COUNTRY
-    });
-
-    // Calculate delivery fee
-    const deliveryInfo = await calculateDeliveryFee(businessAddress, customerAddress);
-
-    res.json({
-      success: true,
-      deliveryFee: deliveryInfo.deliveryFee,
-      distanceKm: deliveryInfo.distanceKm,
-      duration: deliveryInfo.duration,
-      distanceText: deliveryInfo.distanceText,
-      pricingBreakdown: {
-        baseFee: BASE_DELIVERY_FEE,
-        pricePerKm: PRICE_PER_KM,
-        distance: deliveryInfo.distanceKm,
-        calculatedFee: deliveryInfo.deliveryFee,
-        minFee: MIN_DELIVERY_FEE,
-        maxFee: MAX_DELIVERY_FEE
-      }
-    });
+    try {
+      const q = await deliveryFees.quote(cart.business_id, deliveryAddress, parseFloat(cart.subtotal) || 0);
+      res.json({
+        success: true, deliveryFee: q.fee, distanceKm: q.distanceKm, duration: q.duration, estimated: q.estimated,
+        free: q.free, etaMinutes: q.etaMinutes,
+        pricingBreakdown: { restaurantDelivery: q.courierFee, serviceFee: q.margin }
+      });
+    } catch (e) {
+      if (e instanceof deliveryFees.DeliveryError) return res.status(400).json({ error: e.message, code: e.code });
+      throw e;
+    }
   } catch (error) {
     console.error('Error calculating delivery fee:', error);
     res.status(500).json({ 
@@ -159,50 +143,21 @@ router.get('/:cartId/summary', async (req, res) => {
     let deliveryInfo = null;
 
     if (cart.order_type === 'delivery') {
-      // Check if address is provided via query params
       const { addressId, addressLine1, city } = req.query;
-      
-      let customerAddress = null;
-      
-      if (addressId) {
-        // Use saved address
-        const savedAddr = addressesResult.rows.find(a => a.id === addressId);
-        if (savedAddr) {
-          customerAddress = formatAddress({
-            street: savedAddr.address_line1,
-            city: savedAddr.city,
-            state: savedAddr.state,
-            postalCode: savedAddr.postal_code,
-            country: savedAddr.country || DEFAULT_COUNTRY
-          });
-        }
-      } else if (addressLine1 && city) {
-        // Use provided address
-        customerAddress = formatAddress({
-          street: addressLine1,
-          city: city,
-          country: DEFAULT_COUNTRY
-        });
-      }
-      
-      if (customerAddress && cart.business_address) {
+      const saved = addressId ? addressesResult.rows.find((a) => a.id === addressId) : null;
+      const addr = saved
+        ? { addressLine1: saved.address_line1, city: saved.city, state: saved.state, postalCode: saved.postal_code, country: saved.country }
+        : (addressLine1 && city ? { addressLine1, city } : null);
+      if (addr) {
         try {
-          deliveryInfo = await calculateDeliveryFee(cart.business_address, customerAddress);
-          deliveryFee = deliveryInfo.deliveryFee;
-          console.log(`💰 Delivery fee calculated: R${deliveryFee} for ${deliveryInfo.distanceKm}km`);
-        } catch (err) {
-          console.error('Error calculating delivery fee:', err.message);
-          // Use default fee on error
-          deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
-          deliveryInfo = {
-            distanceKm: 5,
-            deliveryFee: deliveryFee,
-            duration: '20-30 mins',
-            error: 'Distance service unavailable'
-          };
+          const q = await deliveryFees.quote(cart.business_id, addr, parseFloat(cart.subtotal) || 0);
+          deliveryFee = q.fee;
+          deliveryInfo = { distanceKm: q.distanceKm, duration: q.duration, estimated: q.estimated, free: q.free,
+            etaMinutes: q.etaMinutes, restaurantDelivery: q.courierFee, serviceFee: q.margin };
+        } catch (e) {
+          if (!(e instanceof deliveryFees.DeliveryError)) throw e;
+          deliveryInfo = { unavailable: true, code: e.code, error: e.message };
         }
-      } else {
-        console.log('💰 Delivery fee: 0 ZAR (no address provided yet)');
       }
     }
 
@@ -349,47 +304,6 @@ router.post('/:cartId', async (req, res) => {
     let deliveryFee = 0;
     let deliveryInfo = null;
 
-    if (cart.order_type === 'delivery' && deliveryAddress) {
-      try {
-        // Get business address for distance calculation
-        const businessAddrResult = await client.query(
-          'SELECT address FROM businesses WHERE id = $1',
-          [cart.business_id]
-        );
-        
-        if (businessAddrResult.rows.length > 0 && businessAddrResult.rows[0].address) {
-          const businessAddress = businessAddrResult.rows[0].address;
-          const customerAddress = formatAddress({
-            street: deliveryAddress.addressLine1,
-            city: deliveryAddress.city,
-            state: deliveryAddress.state,
-            postalCode: deliveryAddress.postalCode,
-            country: deliveryAddress.country || DEFAULT_COUNTRY
-          });
-
-          deliveryInfo = await calculateDeliveryFee(businessAddress, customerAddress);
-          deliveryFee = deliveryInfo.deliveryFee;
-          
-          console.log(`💰 Delivery fee calculated: R${deliveryFee} for ${deliveryInfo.distanceKm}km`);
-        } else {
-          console.warn('⚠️  Business address not found, using default delivery fee');
-          deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
-        }
-      } catch (err) {
-        console.error('Error calculating delivery fee:', err.message);
-        // Use default fee on error
-        deliveryFee = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
-        deliveryInfo = {
-          distanceKm: 5,
-          deliveryFee: deliveryFee,
-          duration: '20-30 mins',
-          error: 'Distance service unavailable'
-        };
-      }
-    } else if (cart.order_type === 'delivery') {
-      console.log('💰 Delivery fee: 0 ZAR (no address provided)');
-    }
-
     // Calculate final pricing
     // MONEY: re-price every line from the current menu. Cart rows keep the price from
     // when they were added, and the item may have been repriced or withdrawn since.
@@ -405,6 +319,20 @@ router.post('/:cartId', async (req, res) => {
       item.total_price = round2(item.unit_price * Number(item.quantity));
     }
     const subtotal = repriced.subtotal;
+    // Delivery: the restaurant's charge plus Itiyum's margin; refused out of range or below its minimum.
+    let delivery = null;
+    if (cart.order_type === 'delivery') {
+      try {
+        delivery = await deliveryFees.quote(cart.business_id, deliveryAddress, subtotal, client);
+      } catch (e) {
+        if (!(e instanceof deliveryFees.DeliveryError)) throw e;
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: e.message, code: e.code });
+      }
+      deliveryFee = delivery.fee;
+      deliveryInfo = { distanceKm: delivery.distanceKm, duration: delivery.duration, estimated: delivery.estimated,
+        etaMinutes: delivery.etaMinutes, restaurantDelivery: delivery.courierFee, serviceFee: delivery.margin };
+    }
     const taxRate = 0.15;
     const taxAmount = round2(subtotal * taxRate);
 
@@ -464,6 +392,11 @@ router.post('/:cartId', async (req, res) => {
     // Commission terms are fixed when the order is placed (food value only).
     const commissionQuote = await commission.stampOrder(client, order.id, cart.business_id, subtotal - discountAmount,
       chosenMethod.settlement === 'split' ? 'split' : 'deferred');
+    let trackingToken = null;
+    if (delivery) {
+      await deliveryFees.stamp(client, order.id, cart.business_id, delivery);
+      trackingToken = (await client.query('SELECT tracking_token FROM deliveries WHERE order_id = $1', [order.id])).rows[0]?.tracking_token || null;
+    }
 
     // Insert order items into order_items table for detailed tracking
     for (const item of items) {
@@ -533,7 +466,7 @@ router.post('/:cartId', async (req, res) => {
         const started = await orchestrator.start({
           purpose: 'order', purposeId: order.id, businessId: cart.business_id, userId,
           email: buyerResult.rows[0]?.email, amount: totalAmount, provider: chosenMethod.id,
-          platformFee: commissionQuote.gross, siteName: cart.business_name,
+          platformFee: await deliveryFees.platformFeeFor(commissionQuote.gross, delivery?.margin), siteName: cart.business_name,
           returnTo: returnTo === 'app' ? 'app' : 'web',
           webReturnPath: `/order-confirmation/${order.id}`,
           metadata: { order_number: order.order_number }
@@ -591,6 +524,7 @@ router.post('/:cartId', async (req, res) => {
         totalAmount: parseFloat(order.total_amount),
         deliveryFee: deliveryFee,
         deliveryInfo: deliveryInfo,
+        ...(trackingToken ? { trackingToken } : {}),
         estimatedDeliveryTime: order.estimated_delivery_time,
         paymentMethod: order.payment_method,
         paymentStatus: order.payment_status

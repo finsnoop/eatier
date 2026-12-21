@@ -7,7 +7,6 @@ const orderCheckout = require('../services/payments/orderCheckout');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { priceItemsFromMenu, PricingError, VAT_RATE, round2, UUID_RE } = require('../utils/orderPricing');
-const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM } = require('../services/distanceCalculator');
 const { businessHasFeature } = require('../services/subscriptionService');
 const webhooks = require('../services/webhookDispatcher');
 const marketing = require('../services/marketingService');
@@ -21,25 +20,6 @@ const guestOrderLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many orders from this network. Please try again later.' }
 });
-
-async function serverDeliveryFee(db, businessId, orderType, deliveryAddress) {
-  if (orderType !== 'delivery') return 0;
-  const fallback = BASE_DELIVERY_FEE + (5 * PRICE_PER_KM);
-  try {
-    const biz = await db.query('SELECT address FROM businesses WHERE id = $1', [businessId]);
-    if (!biz.rows[0]?.address || !deliveryAddress) return fallback;
-    const info = await calculateDeliveryFee(biz.rows[0].address, formatAddress({
-      street: deliveryAddress.addressLine1 || deliveryAddress.street,
-      city: deliveryAddress.city,
-      state: deliveryAddress.state || deliveryAddress.province,
-      postalCode: deliveryAddress.postalCode,
-      country: deliveryAddress.country || 'South Africa'
-    }));
-    return Number.isFinite(info?.deliveryFee) ? info.deliveryFee : fallback;
-  } catch (err) {
-    return fallback;
-  }
-}
 
 // Generate order number
 function generateOrderNumber() {
@@ -59,9 +39,10 @@ router.get('/', authenticateToken, async (req, res) => {
 
     let query = `
       SELECT o.*, b.business_name as business_name, b.logo_url as business_logo,
-             b.address as business_address
+             b.address as business_address, dl.tracking_token, dl.status AS delivery_status
       FROM orders o
       LEFT JOIN businesses b ON o.business_id = b.id
+      LEFT JOIN deliveries dl ON dl.order_id = o.id
       WHERE o.user_id = $1 AND o.tenant_id = $2
     `;
     const params = [userId, tenantId];
@@ -123,6 +104,8 @@ router.get('/', authenticateToken, async (req, res) => {
         deliveryFee: parseFloat(order.delivery_fee),
         discountAmount: parseFloat(order.discount_amount),
         totalAmount: parseFloat(order.total_amount),
+        trackingToken: order.tracking_token || null,
+        deliveryStatus: order.delivery_status || null,
         business: {
           id: order.business_id,
           name: order.business_name,
@@ -156,9 +139,10 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
     const result = await pool.query(
       `SELECT o.*, b.business_name as business_name, b.logo_url as business_logo,
-              b.address as business_address, b.phone as business_phone
+              b.address as business_address, b.phone as business_phone, dl.tracking_token, dl.status AS delivery_status
        FROM orders o
        LEFT JOIN businesses b ON o.business_id = b.id
+       LEFT JOIN deliveries dl ON dl.order_id = o.id
        WHERE o.id = $1 AND o.user_id = $2 AND o.tenant_id = $3`,
       [id, userId, tenantId]
     );
@@ -196,6 +180,8 @@ router.get('/:id', authenticateToken, async (req, res) => {
       deliveryFee: parseFloat(order.delivery_fee),
       discountAmount: parseFloat(order.discount_amount),
       totalAmount: parseFloat(order.total_amount),
+      trackingToken: order.tracking_token || null,
+      deliveryStatus: order.delivery_status || null,
       promotionCode: order.promotion_code,
       business: {
         id: order.business_id,
@@ -258,7 +244,8 @@ router.post('/', authenticateToken, async (req, res) => {
     const { lines: orderItems, subtotal } = await priceItemsFromMenu(client, businessId, items);
 
     const taxAmount = round2(subtotal * VAT_RATE);
-    const deliveryFee = await serverDeliveryFee(client, businessId, orderType, deliveryAddress);
+    const delivery = await orderCheckout.deliveryQuote(client, { businessId, orderType, deliveryAddress, foodValue: subtotal });
+    const deliveryFee = delivery ? delivery.fee : 0;
     let discountAmount = 0;
     let promotionId = null;
 
@@ -361,7 +348,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
     const payment = await orderCheckout.attach(client, {
       order, businessId, chosen: chosenMethod, email: req.user.email, userId,
-      returnTo: req.body.returnTo, foodValue: subtotal - discountAmount
+      returnTo: req.body.returnTo, foodValue: subtotal - discountAmount, delivery
     });
 
     await client.query('COMMIT');
@@ -383,7 +370,9 @@ router.post('/', authenticateToken, async (req, res) => {
         totalAmount: parseFloat(order.total_amount),
         discountApplied: discountAmount > 0,
         discountAmount: discountAmount,
-        paymentMethod: payment.provider
+        paymentMethod: payment.provider,
+        deliveryFee,
+        ...(payment.trackingToken ? { trackingToken: payment.trackingToken } : {})
       },
       ...(payment.paymentUrl ? { paymentUrl: payment.paymentUrl, reference: payment.reference, provider: payment.provider } : {})
     });
@@ -536,7 +525,8 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
     const priced = await priceItemsFromMenu(client, businessId, items);
     const calculatedSubtotal = priced.subtotal;
     const calculatedTaxAmount = round2(calculatedSubtotal * VAT_RATE); // 15% VAT (South Africa)
-    const calculatedDeliveryFee = await serverDeliveryFee(client, businessId, orderType, deliveryAddress);
+    const delivery = await orderCheckout.deliveryQuote(client, { businessId, orderType, deliveryAddress, foodValue: calculatedSubtotal });
+    const calculatedDeliveryFee = delivery ? delivery.fee : 0;
     const calculatedTotal = round2(calculatedSubtotal + calculatedTaxAmount + calculatedDeliveryFee);
 
     // Prepare order items
@@ -567,7 +557,7 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
     // Online payment goes to the restaurant's own gateway account; cash orders are confirmed.
     const payment = await orderCheckout.attach(client, {
       order, businessId, chosen: chosenMethod, email: guestInfo.email, returnTo: req.body.returnTo,
-      siteName: business.business_name, foodValue: calculatedSubtotal
+      siteName: business.business_name, foodValue: calculatedSubtotal, delivery
     });
     const paymentUrl = payment.paymentUrl;
     const reference = payment.reference;
@@ -590,6 +580,8 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
         status: order.status,
         orderType: order.order_type,
         totalAmount: order.total_amount,
+        deliveryFee: calculatedDeliveryFee,
+        ...(payment.trackingToken ? { trackingToken: payment.trackingToken } : {}),
         createdAt: order.created_at
       }
     };
