@@ -148,7 +148,7 @@ async function main() {
   const env = {
     ...process.env, PORT: String(API_PORT),
     JWT_SECRET: process.env.JWT_SECRET || 'commerce-test-secret-0123456789abcdef0123456789',
-    AUTH_RATE_LIMIT: '100000', RATE_LIMIT_PER_MINUTE: '100000',
+    AUTH_RATE_LIMIT: '100000', RATE_LIMIT_PER_MINUTE: '100000', LEAD_RATE_LIMIT: '1000',
     PAYSTACK_SECRET_KEY: PAYSTACK_SECRET, PAYSTACK_BASE_URL: `http://localhost:${paystackServer.address().port}`,
     ZAPPER_GATEWAY_URL: `http://localhost:${zapperServer.address().port}`,
     API_BASE_URL: `http://localhost:${API_PORT}/api`, FRONTEND_URL: 'https://web.itiyum.test'
@@ -393,6 +393,168 @@ async function main() {
     r = await admin.req('POST', `/admin/finance/invoices/${inv3.id}/mark-paid`, { amount: 39, reference: `EFT-${RUN}` });
     check('the same bank payment cannot be recorded twice', r.json.duplicate === true, r.json);
 
+    // ---------------------------------------------------------- reservations revenue (Free venue)
+    const owner2 = await account(`owner2_${RUN}@commerce.test`, { role: 'business_owner', businessName: `Durban Curry House ${RUN}` });
+    const biz2 = await one('SELECT id FROM businesses WHERE owner_id = $1', [owner2.user.id]);
+    const CITY = `Durban${RUN}`;
+    await db.query(`UPDATE businesses SET created_at = NOW() - INTERVAL '40 days', city = $2, business_type = 'restaurant' WHERE id = $1`, [biz2.id, CITY]);
+    await sleep(31000); // entitlement cache
+    r = await owner2.req('GET', '/business-owner/revenue/reservations/usage');
+    check('Free venue: 20 online bookings a month', r.json.limit === 20 && r.json.used === 0, r.json);
+    const dayAhead = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const bookingBody = (extra = {}) => ({ businessId: biz2.id, bookingDate: dayAhead(10), bookingTime: '19:00', partySize: 2, contactName: 'Diner Test',
+      contactPhone: '+27825550123', contactEmail: diner.user.email, ...extra });
+    r = await diner.req('POST', '/bookings', bookingBody());
+    check('booking accepted on Free', r.status === 201 && r.json.id, r.json);
+    const freeBooking = r.json.id;
+    await owner2.req('PATCH', `/bookings/${freeBooking}/status`, { status: 'confirmed' });
+    let fee = await one(`SELECT amount FROM billable_items WHERE idempotency_key = $1`, [`booking_fee:${freeBooking}`]);
+    check('confirmed booking on Free adds the R4 booking fee to the invoice', fee && parseFloat(fee.amount) === 4, fee);
+    await owner2.req('PATCH', `/bookings/${freeBooking}/status`, { status: 'completed' });
+    const feeCount = await one(`SELECT COUNT(*)::int AS n FROM billable_items WHERE source_id = $1 AND kind = 'booking_fee'`, [freeBooking]);
+    check('booking fee charged once even when completed later', feeCount.n === 1, feeCount);
+    // Fill the month's allowance directly, then the next online booking is refused.
+    await db.query(`INSERT INTO bookings (tenant_id, business_id, booking_date, booking_time, party_size, status, contact_name, contact_email, contact_phone, booking_reference)
+      SELECT b.tenant_id, b.id, CURRENT_DATE + 20, '18:00', 2, 'confirmed', 'Filler', 'filler@commerce.test', '+27825550000', 'FILL' || $2 || g
+      FROM businesses b, generate_series(1, 19) g WHERE b.id = $1`, [biz2.id, RUN]);
+    r = await diner.req('POST', '/bookings', bookingBody());
+    check('Free venue at its monthly limit refuses new online bookings', r.status === 403 && r.json.code === 'BOOKINGS_LIMIT_REACHED', r.json);
+    await db.query(`DELETE FROM bookings WHERE business_id = $1 AND contact_name = 'Filler'`, [biz2.id]);
+
+    // Deposits need premium reservations
+    r = await owner2.req('PUT', '/business-owner/revenue/deposits', { enabled: true, amountPerGuest: 50, minPartySize: 4, refundWindowHours: 24 });
+    check('deposits are a premium reservations feature', r.status === 403 && r.json.code === 'FEATURE_NOT_IN_PLAN', r.json);
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'premium_reservations', payment: 'invoice' });
+    check('premium reservations add-on bought on the invoice', r.status === 201 && r.json.promotion?.status === 'active', r.json);
+    r = await owner2.req('PUT', '/business-owner/revenue/deposits', { enabled: true, amountPerGuest: 50, minPartySize: 4, refundWindowHours: 24 });
+    check('deposit settings saved with the add-on', r.status === 200 && r.json.settings?.amount_per_guest === 50, r.json);
+    r = await diner.req('POST', '/bookings', bookingBody({ partySize: 4 }));
+    check('no online payment account: booking goes ahead without a deposit', r.status === 201 && !r.json.deposit, r.json);
+    await owner2.req('PUT', '/business-owner/payments/verification', { legalName: 'Durban Curry House', entityType: 'sole_proprietor', registrationNumber: '8001015009087', acceptTerms: true });
+    r = await owner2.req('POST', '/business-owner/payments/paystack', { bankCode: '632005', accountNumber: '2234567890', accountName: 'Durban Curry House', documentType: 'identityNumber', documentNumber: '8001015009087' });
+    check('second venue connects Paystack', r.status === 201, r.json);
+    const sub2 = (await one(`SELECT subaccount_code FROM merchant_payment_accounts WHERE business_id = $1 AND provider = 'paystack'`, [biz2.id])).subaccount_code;
+
+    const payDeposit = async (body) => {
+      const b = await diner.req('POST', '/bookings', bookingBody(body));
+      const dep = b.json.deposit;
+      if (dep) {
+        const ev = { event: 'charge.success', data: { id: `dep${RUN}${dep.reference}`, reference: dep.reference, status: 'success', amount: paystack.initialized[dep.reference].amount, currency: 'ZAR', paid_at: new Date().toISOString() } };
+        const s = signPaystack(ev);
+        await new Client().req('POST', '/payments/webhooks/paystack', s.raw, { 'Content-Type': 'application/json', 'x-paystack-signature': s.sig });
+      }
+      return b;
+    };
+    r = await payDeposit({ partySize: 4 });
+    const depInit = paystack.initialized[r.json.deposit?.reference];
+    check('group of 4: R200 deposit paid straight to the restaurant (no Itiyum fee)', r.json.deposit?.amount === 200 && depInit?.subaccount === sub2 && !depInit?.transaction_charge, { dep: r.json.deposit, depInit });
+    let bk = await one('SELECT status, deposit_status FROM bookings WHERE id = $1', [r.json.id]);
+    check('paid deposit confirms the booking', bk.deposit_status === 'paid' && bk.status === 'confirmed', bk);
+    const refundsBefore = paystack.refunds.length;
+    await diner.req('PATCH', `/bookings/${r.json.id}/status`, { status: 'cancelled' });
+    bk = await one('SELECT deposit_status FROM bookings WHERE id = $1', [r.json.id]);
+    check('diner cancels 10 days ahead: deposit refunded', bk.deposit_status === 'refunded' && paystack.refunds.length === refundsBefore + 1 && paystack.refunds.at(-1).amount === 20000, { bk, refund: paystack.refunds.at(-1) });
+    r = await payDeposit({ partySize: 4, bookingDate: dayAhead(0), bookingTime: '23:30' });
+    await diner.req('PATCH', `/bookings/${r.json.id}/status`, { status: 'cancelled' });
+    bk = await one('SELECT deposit_status FROM bookings WHERE id = $1', [r.json.id]);
+    check('late cancellation: the restaurant keeps the deposit', bk.deposit_status === 'forfeited' && paystack.refunds.length === refundsBefore + 1, bk);
+    r = await payDeposit({ partySize: 5, bookingDate: dayAhead(3) });
+    await owner2.req('PATCH', `/bookings/${r.json.id}/status`, { status: 'no_show' });
+    bk = await one('SELECT deposit_status FROM bookings WHERE id = $1', [r.json.id]);
+    check('no-show: deposit forfeited to the restaurant', bk.deposit_status === 'forfeited', bk);
+    r = await payDeposit({ partySize: 12, bookingDate: dayAhead(4) });
+    await owner2.req('PATCH', `/bookings/${r.json.id}/status`, { status: 'cancelled' });
+    bk = await one('SELECT deposit_status, is_group_booking FROM bookings WHERE id = $1', [r.json.id]);
+    check('restaurant cancels: deposit refunded; 12 guests flagged as a group', bk.deposit_status === 'refunded' && bk.is_group_booking === true, bk);
+
+    // ---------------------------------------------------------- self-service advertising
+    r = await owner2.req('GET', '/business-owner/revenue/promotions/products');
+    check('advertising catalogue with Itiyum prices', r.json.products?.length >= 10 && r.json.products.find((p) => p.code === 'featured_restaurant')?.price === 39 && r.json.creditsAvailable === 0, r.json);
+    r = await owner2.req('POST', '/business-owner/revenue/promotions/quote', { productCode: 'featured_restaurant', quantity: 3 });
+    check('quote: 3 featured days = R117', r.json.total === 117 && r.json.amountDue === 117, r.json);
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'featured_restaurant', quantity: 3, payment: 'card' });
+    const adRef = r.json.reference;
+    check('featured placement paid by card on Itiyum\'s own account', r.status === 201 && r.json.paymentUrl && !paystack.initialized[adRef]?.subaccount && paystack.initialized[adRef]?.amount === 11700, { r: r.json, init: paystack.initialized[adRef] });
+    const featuredId = r.json.promotion.id;
+    r = await new Client().req('GET', `/promotions/featured?city=${CITY}`);
+    check('unpaid promotion is not shown', !r.json.restaurants?.some((x) => x.id === biz2.id), r.json);
+    const adRevBefore = parseFloat((await one(`SELECT COALESCE(SUM(le.credit - le.debit), 0) AS bal FROM ledger_entries le JOIN ledger_accounts la ON la.id = le.account_id WHERE la.code = 'revenue:advertising'`)).bal);
+    const adEv = signPaystack({ event: 'charge.success', data: { id: `ad${RUN}`, reference: adRef, status: 'success', amount: 11700, currency: 'ZAR', paid_at: new Date().toISOString() } });
+    await new Client().req('POST', '/payments/webhooks/paystack', adEv.raw, { 'Content-Type': 'application/json', 'x-paystack-signature': adEv.sig });
+    r = await new Client().req('GET', `/promotions/featured?city=${CITY}`);
+    check('paid featured placement shown, labelled sponsored', r.json.restaurants?.some((x) => x.id === biz2.id && x.sponsored === true), r.json);
+    const adRev = parseFloat((await one(`SELECT COALESCE(SUM(le.credit - le.debit), 0) AS bal FROM ledger_entries le JOIN ledger_accounts la ON la.id = le.account_id WHERE la.code = 'revenue:advertising'`)).bal);
+    check('ledger: R117 advertising revenue', round2(adRev - adRevBefore) === 117, { adRev, adRevBefore });
+    r = await admin.req('POST', `/admin/finance/promotions/${featuredId}/pause`, { note: 'Image check' });
+    const hidden = await new Client().req('GET', `/promotions/featured?city=${CITY}`);
+    check('admin can pause a promotion', r.json.promotion?.status === 'paused' && !hidden.json.restaurants?.some((x) => x.id === biz2.id), r.json);
+    await admin.req('POST', `/admin/finance/promotions/${featuredId}/resume`, {});
+
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'sponsored_search', budget: 20, target: { keywords: ['curry'] }, payment: 'invoice' });
+    check('sponsored search needs at least R50 budget', r.status === 400, r.json);
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'sponsored_search', budget: 50, bid: 2, target: { keywords: [`curry${RUN}`, 'biryani'] }, payment: 'invoice' });
+    check('sponsored search started on the invoice', r.status === 201 && r.json.promotion?.status === 'active', r.json);
+    const searchPromo = r.json.promotion.id;
+    r = await new Client().req('GET', `/promotions/sponsored?q=best curry${RUN} near me`);
+    check('sponsored result for a matching search', r.json.results?.length === 1 && r.json.results[0].id === biz2.id && r.json.results[0].sponsored, r.json);
+    r = await new Client().req('GET', '/promotions/sponsored?q=pizza');
+    check('no sponsored result for other searches', r.json.results?.every((x) => x.promotion_id !== searchPromo), r.json);
+    await diner.req('POST', `/promotions/click/${searchPromo}`, {});
+    await diner.req('POST', `/promotions/click/${searchPromo}`, {});
+    await owner.req('POST', `/promotions/click/${searchPromo}`, {});
+    let sp = await one('SELECT spent, clicks FROM promotions WHERE id = $1', [searchPromo]);
+    check('pay per click: R2 per visitor per day, repeat clicks free', parseFloat(sp.spent) === 4 && sp.clicks === 3, sp);
+    r = await owner2.req('POST', `/business-owner/revenue/promotions/${searchPromo}/cancel`, {});
+    check('cancel returns the unspent R46', r.json.returned === 46, r.json);
+    const credit = await one(`SELECT amount FROM billable_items WHERE idempotency_key = $1`, [`promo:${searchPromo}:unspent`]);
+    check('unspent budget credited on the invoice', credit && parseFloat(credit.amount) === -46, credit);
+
+    // Push campaign only to opted-in diners in the city
+    const fan = await account(`fan_${RUN}@commerce.test`);
+    const quiet = await account(`quiet_${RUN}@commerce.test`);
+    await db.query(`UPDATE users SET city = $2 WHERE id = ANY($1::uuid[])`, [[fan.user.id, quiet.user.id], CITY]);
+    r = await fan.req('GET', '/notifications/settings');
+    r = await fan.req('PUT', '/notifications/settings', { push_marketing: true });
+    check('diners can opt in to offers by push', r.status === 200 && r.json.settings?.push_marketing === true, r.json);
+    await quiet.req('GET', '/notifications/settings');
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'push_campaign', payment: 'invoice' });
+    check('campaign needs a headline and message', r.status === 400, r.json);
+    r = await owner2.req('POST', '/business-owner/revenue/promotions', { productCode: 'push_campaign', payment: 'invoice',
+      creative: { headline: '2-for-1 Friday', body: 'Two mutton curries for the price of one this Friday.' } });
+    check('push campaign sent at the base price', r.status === 201 && parseFloat(r.json.promotion?.price_total) === 169 && r.json.promotion?.status === 'completed', r.json);
+    const fanNote = await one(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND type = 'promotion'`, [fan.user.id]);
+    const quietNote = await one(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND type = 'promotion'`, [quiet.user.id]);
+    check('only the opted-in diner receives it', fanNote.n === 1 && quietNote.n === 0, { fanNote, quietNote });
+
+    // ---------------------------------------------------------- leads
+    r = await new Client().req('POST', '/promotions/leads', { kind: 'event', contactName: 'Office Party', contactEmail: `events_${RUN}@commerce.test`, city: CITY, guests: 40, eventDate: dayAhead(30) });
+    check('lead requests need consent to share', r.status === 400, r.json);
+    r = await new Client().req('POST', '/promotions/leads', { kind: 'event', contactName: 'Office Party', contactEmail: `events_${RUN}@commerce.test`,
+      contactPhone: '+27825559999', city: CITY, guests: 40, eventDate: dayAhead(30), details: 'Year-end lunch', consentShare: true });
+    check('event request matched to venues in the city', r.status === 201 && r.json.matched === 1, r.json);
+    const leadId = r.json.id;
+    r = await owner2.req('GET', '/business-owner/revenue/leads');
+    let lead = r.json.leads?.find((l) => l.id === leadId);
+    check('venue sees the request without contact details until it accepts', lead && lead.guests === 40 && lead.contact_email === null && lead.fee === 35, lead);
+    r = await owner2.req('POST', `/business-owner/revenue/leads/${leadId}/accept`, {});
+    check('accepting shows the contact', r.json.lead?.contact_email === `events_${RUN}@commerce.test`, r.json);
+    const leadFee = await one(`SELECT amount FROM billable_items WHERE idempotency_key = $1`, [`lead:${leadId}:${biz2.id}`]);
+    check('accepted lead adds the R35 lead fee', leadFee && parseFloat(leadFee.amount) === 35, leadFee);
+    r = await owner2.req('POST', `/business-owner/revenue/leads/${leadId}/accept`, {});
+    check('a lead is charged once', r.status === 409, r.json);
+    r = await admin.req('POST', `/admin/finance/leads/${leadId}/spam`, {});
+    check('fake request: admin marks spam and the fee is credited', r.json.credited === 1, r.json);
+
+    r = await owner2.req('GET', '/business-owner/billing');
+    const kinds = Object.fromEntries((r.json.notYetInvoiced || []).map((k) => [k.kind, k.amount]));
+    // advertising: R229 add-on + R50 search budget - R46 unspent + R169 push; leads R35 - R35
+    check('Free venue invoice preview: booking fees, advertising and leads', kinds.booking_fee >= 4 && kinds.advertising === 402 && (kinds.lead_fee || 0) === 0, kinds);
+    r = await admin.req('PUT', '/admin/finance/products/featured_restaurant', { price: 45 });
+    check('admin edits product prices', r.json.product && parseFloat(r.json.product.price) === 45, r.json);
+    await admin.req('PUT', '/admin/finance/products/featured_restaurant', { price: 39 });
+    r = await owner2.req('PUT', '/admin/finance/products/featured_restaurant', { price: 1 });
+    check('owners cannot edit the catalogue', r.status === 403, r.status);
+
     // ---------------------------------------------------------- admin + ledger integrity
     r = await admin.req('GET', '/admin/finance/overview');
     check('admin overview: receivables outstanding', r.status === 200 && r.json.receivablesOutstanding >= 10, r.json);
@@ -415,7 +577,7 @@ async function main() {
     const balance = await one(`SELECT SUM(debit) - SUM(credit) AS diff FROM ledger_entries`);
     check('whole ledger balances', parseFloat(balance.diff) === 0, balance);
 
-    const problems = apiLog.split('\n').filter((l) => /Merchant payments error|Admin finance error|Order money step failed|Automatic refund failed|Payment confirm failed/.test(l));
+    const problems = apiLog.split('\n').filter((l) => /Merchant payments error|Admin finance error|Order money step failed|Automatic refund failed|Payment confirm failed|Merchant revenue error|Promotions error|Deposit refund failed/.test(l));
     check('no payment errors in the API log', problems.length === 0, problems);
   } finally {
     api.kill();

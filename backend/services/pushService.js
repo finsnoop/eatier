@@ -206,6 +206,7 @@ function sendApns(token, environment, msg) {
 /** Which notification_settings switch governs a notification type. */
 function preferenceFor(type) {
   const t = String(type || '').toLowerCase();
+  if (t === 'promotion' || t.includes('marketing')) return 'push_marketing';
   if (t.includes('booking') || t.includes('reservation')) return 'push_bookings';
   if (t.includes('review') || t.includes('testimonial')) return 'push_reviews';
   if (t.includes('message') || t.includes('chat')) return 'push_messages';
@@ -216,8 +217,11 @@ async function pushAllowed(userId, type) {
   const column = preferenceFor(type); // fixed whitelist, safe to interpolate
   try {
     const { rows } = await pool.query(`SELECT ${column} AS allowed FROM notification_settings WHERE user_id = $1`, [userId]);
+    // Marketing is opt-in (POPIA): no row or no answer means no.
+    if (column === 'push_marketing') return rows[0]?.allowed === true;
     return rows.length === 0 || rows[0].allowed !== false;
   } catch (_) {
+    if (column === 'push_marketing') return false;
     return true; // settings table without push columns: default on
   }
 }

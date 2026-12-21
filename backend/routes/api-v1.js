@@ -124,6 +124,8 @@ router.patch('/bookings/:id', wrap(async (req, res) => {
      FROM businesses b WHERE bk.id = $1 AND b.id = bk.business_id AND b.owner_id = $2
      RETURNING bk.id, bk.business_id, bk.user_id, bk.status, bk.booking_reference`, [req.params.id, req.apiUser.userId, status]);
   if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
+  await require('../services/revenue/bookingFees').onStatus(rows[0].id, status, { byDiner: false })
+    .catch((e) => console.error('Booking fee step failed', rows[0].id, e.message));
   if (status === 'completed' && rows[0].user_id) {
     require('../services/loyaltyService').recordVisit({ businessId: rows[0].business_id, userId: rows[0].user_id, sourceType: 'booking', sourceId: rows[0].id });
   }

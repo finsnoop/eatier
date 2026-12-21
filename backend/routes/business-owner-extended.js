@@ -239,6 +239,8 @@ router.patch('/bookings/:id/status', async (req, res) => {
       RETURNING *
     `, [status, bookingId]);
     const updated = result.rows[0];
+    await require('../services/revenue/bookingFees').onStatus(updated.id, status, { byDiner: false })
+      .catch((e) => console.error('Booking fee step failed', updated.id, e.message));
     if (status === 'completed' && updated.user_id) {
       loyalty.recordVisit({ businessId: updated.business_id, userId: updated.user_id, sourceType: 'booking', sourceId: updated.id });
     }

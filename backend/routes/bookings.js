@@ -7,6 +7,7 @@ const { businessHasFeature } = require('../services/subscriptionService');
 const webhooks = require('../services/webhookDispatcher');
 const loyalty = require('../services/loyaltyService');
 const marketing = require('../services/marketingService');
+const bookingFees = require('../services/revenue/bookingFees');
 const router = express.Router();
 
 // Get all bookings for a user (unified: restaurant + specialist bookings)
@@ -350,6 +351,14 @@ router.post('/', optionalAuth, bookingCreateLimiter, async (req, res) => {
         code: 'BOOKINGS_UNAVAILABLE'
       });
     }
+    // Free tier: a monthly number of online bookings per venue.
+    const allowance = await bookingFees.checkLimit(businessId);
+    if (!allowance.allowed) {
+      return res.status(403).json({
+        error: 'This restaurant has taken all its online bookings for this month. Please contact them directly.',
+        code: 'BOOKINGS_LIMIT_REACHED'
+      });
+    }
 
     // Serialise bookings for the same restaurant slot so two requests cannot both pass
     // the availability check and overbook it.
@@ -493,7 +502,14 @@ router.post('/', optionalAuth, bookingCreateLimiter, async (req, res) => {
       }
     });
 
-    res.status(201).json(booking);
+    // Group flag and, where the venue asks for one, the deposit (paid to the restaurant).
+    let extras = {};
+    try {
+      extras = await bookingFees.afterCreate(booking, { email: contactEmail, userId: validUserId, returnTo: req.body.returnTo === 'app' ? 'app' : 'web' });
+    } catch (depositError) {
+      console.error('Booking deposit could not be started:', depositError.message);
+    }
+    res.status(201).json({ ...booking, ...extras });
 
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
@@ -547,6 +563,8 @@ router.patch('/:bookingId/status', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Booking not found' });
     }
     const updated = result.rows[0];
+    await bookingFees.onStatus(updated.id, status, { byDiner: updated.user_id === req.user.id && !req.user.roles.includes('Business Owner') })
+      .catch((e) => console.error('Booking fee step failed', updated.id, e.message));
     if (status === 'completed' && updated.user_id && updated.business_id) {
       loyalty.recordVisit({ businessId: updated.business_id, userId: updated.user_id, sourceType: 'booking', sourceId: updated.id });
     }

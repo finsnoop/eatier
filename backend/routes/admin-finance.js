@@ -301,4 +301,66 @@ router.get('/ledger', h(async (req, res) => {
   res.json({ transactions: rows });
 }));
 
+// ------------------------------------------------------------------ advertising and leads
+const ads = require('../services/revenue/advertising');
+const leadsService = require('../services/revenue/leads');
+
+router.get('/products', h(async (req, res) => res.json({ products: await ads.products({ all: true }) })));
+
+/** Edit a product's price, slots or availability. */
+router.put('/products/:code', h(async (req, res) => {
+  const b = req.body || {};
+  const num = (v, min, max) => (v === undefined ? undefined : (Number.isFinite(+v) && +v >= min && +v <= max ? +v : NaN));
+  const fields = {
+    name: typeof b.name === 'string' && b.name.trim() ? b.name.trim().slice(0, 120) : undefined,
+    description: typeof b.description === 'string' && b.description.trim() ? b.description.trim().slice(0, 500) : undefined,
+    price: num(b.price, 0, 100000), included_units: num(b.includedUnits, 0, 1000000), extra_unit_price: num(b.extraUnitPrice, 0, 100000),
+    max_concurrent: b.maxConcurrent === null ? null : num(b.maxConcurrent, 1, 1000),
+    is_active: typeof b.isActive === 'boolean' ? b.isActive : undefined
+  };
+  if (Object.values(fields).some((v) => Number.isNaN(v))) return res.status(400).json({ error: 'Check the numbers' });
+  const sets = []; const vals = [req.params.code];
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined) { vals.push(v); sets.push(`${k} = $${vals.length}`); }
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
+  const { rows } = await pool.query(`UPDATE ad_products SET ${sets.join(', ')}, updated_at = NOW() WHERE code = $1 RETURNING *`, vals);
+  if (!rows[0]) return res.status(404).json({ error: 'Unknown product' });
+  res.json({ product: rows[0] });
+}));
+
+router.get('/promotions', h(async (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status : null;
+  const { rows } = await pool.query(`
+    SELECT p.*, b.business_name, ap.name AS product_name FROM promotions p
+    JOIN businesses b ON b.id = p.business_id JOIN ad_products ap ON ap.code = p.product_code
+    WHERE ($1::text IS NULL OR p.status = $1) ORDER BY p.created_at DESC LIMIT 300`, [status]);
+  res.json({ promotions: rows });
+}));
+
+/** Moderation: pause, resume or reject (reject returns the unspent value). */
+router.post('/promotions/:id/:action', h(async (req, res) => {
+  const action = req.params.action;
+  if (!['pause', 'resume', 'reject'].includes(action) || !UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : null;
+  const { rows: [p] } = await pool.query('SELECT * FROM promotions WHERE id = $1', [req.params.id]);
+  if (!p) return res.status(404).json({ error: 'Not found' });
+  if (action === 'reject') {
+    const out = await ads.cancel(p.id, p.business_id, req.user.userId);
+    await pool.query(`UPDATE promotions SET status = 'rejected', review_note = $2 WHERE id = $1`, [p.id, note || 'Rejected by Itiyum']);
+    return res.json({ rejected: true, returned: out.returned });
+  }
+  const [from, to] = action === 'pause' ? ['active', 'paused'] : ['paused', 'active'];
+  const { rows } = await pool.query(`UPDATE promotions SET status = $3, review_note = COALESCE($4, review_note), updated_at = NOW()
+    WHERE id = $1 AND status = $2 RETURNING *`, [p.id, from, to, note]);
+  if (!rows[0]) return res.status(409).json({ error: `Only ${from} promotions can be changed this way` });
+  res.json({ promotion: rows[0] });
+}));
+
+router.get('/leads', h(async (req, res) => {
+  res.json({ leads: await leadsService.list({ status: typeof req.query.status === 'string' ? req.query.status : null }) });
+}));
+router.post('/leads/:id/spam', h(async (req, res) => {
+  if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  res.json(await leadsService.markSpam(req.params.id));
+}));
+
 module.exports = router;
