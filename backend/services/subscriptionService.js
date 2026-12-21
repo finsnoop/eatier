@@ -6,7 +6,9 @@ const pool = require('../config/database');
  *   active  - a paid (or free) subscription whose period has not ended
  *   trial   - a business owner within TRIAL_DAYS of creating their first venue:
  *             gets the entry (Starter) plan's features
- *   expired / none - no current plan: features paused, the venue stays listed
+ *   free    - no paid plan (never subscribed, expired or cancelled): the Free plan,
+ *             which keeps listing, menu and online ordering on and earns Itiyum the
+ *             Free tier's commission on completed orders
  *
  * -1 means "unlimited" for numeric limits. Results are cached briefly; every code
  * path that changes a subscription calls clearEntitlementCache(userId).
@@ -21,10 +23,30 @@ function num(v) {
   return v == null ? -1 : parseInt(v, 10);
 }
 
+/** Commercial terms of a plan row (commission %, fees, limits). */
+function planTerms(plan) {
+  return {
+    commission_rate: parseFloat(plan?.commission_rate || 0),
+    booking_fee: parseFloat(plan?.booking_fee || 0),
+    seated_guest_fee: parseFloat(plan?.seated_guest_fee || 0),
+    reservation_monthly_limit: plan?.reservation_monthly_limit == null ? -1 : parseInt(plan.reservation_monthly_limit, 10),
+    delivery_dispatch_fee: parseFloat(plan?.delivery_dispatch_fee || 0)
+  };
+}
+
+/** The Free tier (the active business plan priced at zero). */
+async function freePlan() {
+  const { rows } = await pool.query(`
+    SELECT sp.* FROM subscription_plans sp JOIN tenants t ON t.id = sp.tenant_id
+    WHERE t.slug = 'itiyum' AND sp.user_type = 'business_owner' AND sp.is_active AND sp.monthly_price = 0
+    ORDER BY sp.display_order ASC LIMIT 1`);
+  return rows[0] || null;
+}
+
 async function entryPlan(userType) {
   const { rows } = await pool.query(`
     SELECT sp.* FROM subscription_plans sp JOIN tenants t ON t.id = sp.tenant_id
-    WHERE t.slug = 'itiyum' AND sp.user_type = $1 AND sp.is_active
+    WHERE t.slug = 'itiyum' AND sp.user_type = $1 AND sp.is_active AND sp.monthly_price > 0
     ORDER BY sp.monthly_price ASC, sp.display_order ASC LIMIT 1`, [userType]);
   return rows[0] || null;
 }
@@ -35,6 +57,8 @@ async function computeLimits(userId) {
            us.pending_plan_id, us.pending_change_at, us.pending_billing_cycle,
            sp.name AS plan_name, sp.plan_code, sp.user_type, sp.features, sp.max_menu_items,
            sp.max_images, sp.max_locations, sp.advertising_credits, sp.monthly_price,
+           sp.commission_rate, sp.booking_fee, sp.seated_guest_fee, sp.reservation_monthly_limit,
+           sp.delivery_dispatch_fee,
            pp.name AS pending_plan_name
     FROM user_subscriptions us
     JOIN subscription_plans sp ON us.plan_id = sp.id
@@ -62,7 +86,8 @@ async function computeLimits(userId) {
       max_menu_items: num(sub.max_menu_items),
       max_images: num(sub.max_images),
       max_locations: num(sub.max_locations),
-      advertising_credits: parseFloat(sub.advertising_credits || 0)
+      advertising_credits: parseFloat(sub.advertising_credits || 0),
+      ...planTerms(sub)
     };
   }
 
@@ -84,7 +109,31 @@ async function computeLimits(userId) {
         max_menu_items: num(plan.max_menu_items),
         max_images: num(plan.max_images),
         max_locations: num(plan.max_locations),
-        advertising_credits: 0
+        advertising_credits: 0,
+        ...planTerms(plan)
+      };
+    }
+  }
+
+  // No paid plan: business owners run on the Free tier (listing, menu and ordering stay on).
+  if (!sub || sub.user_type === 'business_owner') {
+    const free = await freePlan();
+    if (free && (await isBusinessOwner(userId))) {
+      return {
+        hasActivePlan: false,
+        status: 'free',
+        previous_status: sub ? (sub.status === 'active' ? 'expired' : sub.status) : 'none',
+        plan_id: free.id,
+        plan_code: free.plan_code,
+        plan_name: free.name,
+        end_date: null,
+        pending_change: null,
+        features: free.features || {},
+        max_menu_items: num(free.max_menu_items),
+        max_images: num(free.max_images),
+        max_locations: num(free.max_locations),
+        advertising_credits: 0,
+        ...planTerms(free)
       };
     }
   }
@@ -97,8 +146,19 @@ async function computeLimits(userId) {
     end_date: sub?.end_date || null,
     pending_change: pending,
     features: {},
-    ...NO_PLAN_LIMITS
+    ...NO_PLAN_LIMITS,
+    ...planTerms(null)
   };
+}
+
+async function isBusinessOwner(userId) {
+  const { rows } = await pool.query(`
+    SELECT 1 FROM businesses WHERE owner_id = $1
+    UNION ALL
+    SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+     WHERE ur.user_id = $1 AND LOWER(REPLACE(r.name, '_', ' ')) = 'business owner'
+    LIMIT 1`, [userId]);
+  return rows.length > 0;
 }
 
 async function getUserPlanLimits(userId) {
@@ -137,6 +197,20 @@ async function businessHasFeature(businessId, key) {
   return !!limits && hasFeature(limits.features, key);
 }
 
+/**
+ * Commission terms for a business: the merchant's negotiated override, else its plan's rate.
+ * Returns { rate (percent), source: 'negotiated'|'plan', plan_name, limits }.
+ */
+async function getBusinessCommission(businessId) {
+  const { rows } = await pool.query('SELECT owner_id, commission_rate_override FROM businesses WHERE id = $1', [businessId]);
+  if (!rows[0]) return null;
+  const limits = await getUserPlanLimits(rows[0].owner_id);
+  if (rows[0].commission_rate_override != null) {
+    return { rate: parseFloat(rows[0].commission_rate_override), source: 'negotiated', plan_name: limits?.plan_name, limits };
+  }
+  return { rate: limits?.commission_rate || 0, source: 'plan', plan_name: limits?.plan_name, limits };
+}
+
 /** What a business can offer diners right now (used by public pages and checks). */
 async function getBusinessCapabilities(businessId) {
   const limits = await getBusinessPlanLimits(businessId);
@@ -148,7 +222,8 @@ async function getBusinessCapabilities(businessId) {
     socialLinks: hasFeature(f, 'socialMediaIntegration'),
     branding: hasFeature(f, 'customBranding'),
     reviewReplies: hasFeature(f, 'reviewManagement'),
-    newsletter: hasFeature(f, 'emailMarketing')
+    newsletter: hasFeature(f, 'emailMarketing'),
+    delivery: hasFeature(f, 'deliveryOrders')
   };
 }
 
@@ -161,5 +236,7 @@ module.exports = {
   clearEntitlementCache,
   isLimitReached,
   hasFeature,
-  entryPlan
+  entryPlan,
+  freePlan,
+  getBusinessCommission
 };

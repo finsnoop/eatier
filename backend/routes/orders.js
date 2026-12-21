@@ -3,7 +3,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
-const zapperService = require('../services/zapperService');
+const orderCheckout = require('../services/payments/orderCheckout');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { priceItemsFromMenu, PricingError, VAT_RATE, round2, UUID_RE } = require('../utils/orderPricing');
@@ -252,6 +252,7 @@ router.post('/', authenticateToken, async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(403).json(ORDERING_UNAVAILABLE);
     }
+    const chosenMethod = await orderCheckout.resolve(client, { businessId, paymentMethod: paymentMethod || 'cash', orderType });
 
     // MONEY: prices come from the menu, never from the request
     const { lines: orderItems, subtotal } = await priceItemsFromMenu(client, businessId, items);
@@ -358,6 +359,11 @@ router.post('/', authenticateToken, async (req, res) => {
       [userId, tenantId, order.id, JSON.stringify({ orderNumber, totalAmount, businessId })]
     );
 
+    const payment = await orderCheckout.attach(client, {
+      order, businessId, chosen: chosenMethod, email: req.user.email, userId,
+      returnTo: req.body.returnTo, foodValue: subtotal - discountAmount
+    });
+
     await client.query('COMMIT');
     webhooks.dispatch({
       businessId, event: 'order.created',
@@ -376,12 +382,15 @@ router.post('/', authenticateToken, async (req, res) => {
         status: order.status,
         totalAmount: parseFloat(order.total_amount),
         discountApplied: discountAmount > 0,
-        discountAmount: discountAmount
-      }
+        discountAmount: discountAmount,
+        paymentMethod: payment.provider
+      },
+      ...(payment.paymentUrl ? { paymentUrl: payment.paymentUrl, reference: payment.reference, provider: payment.provider } : {})
     });
   } catch (error) {
     await client.query('ROLLBACK');
     if (error instanceof PricingError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof orderCheckout.CheckoutError) return res.status(error.status).json(error.body);
     console.error('Error creating order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {
@@ -491,9 +500,7 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(403).json(ORDERING_UNAVAILABLE);
     }
-    if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
-      return res.status(400).json({ error: 'Invalid payment method' });
-    }
+    const chosenMethod = await orderCheckout.resolve(client, { businessId, paymentMethod, orderType });
 
     if (!guestInfo || typeof guestInfo.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestInfo.email) ||
         typeof guestInfo.phone !== 'string' || typeof guestInfo.name !== 'string' ||
@@ -557,86 +564,13 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
 
     const order = orderResult.rows[0];
 
-    // For online payments (credit card / eWallet), create a Zapper session so the
-    // guest is redirected to the payment page instead of completing unpaid.
-    let paymentUrl = null;
-    let sessionId = null;
-    let reference = null;
-
-    if (paymentMethod === 'ewallet' || paymentMethod === 'credit_card') {
-      if (!zapperService.isConfigured()) {
-        await client.query('ROLLBACK');
-        return res.status(503).json({ error: 'Payment service not configured. Please contact support or try cash payment.' });
-      }
-
-      // Zapper merchantOrderId limit is 60 chars: GUEST_ + uuid-prefix + timestamp
-      reference = `GUEST_${order.id.replace(/-/g, '').substring(0, 12)}_${Date.now()}`;
-
-      const frontendUrl = process.env.FRONTEND_URL || 'https://itiyum.com';
-      const apiUrl = process.env.API_URL || process.env.API_BASE_URL || 'https://itiyum.com/api';
-      const notificationUrl = process.env.ZAPPER_WEBHOOK_URL || `${apiUrl}/payments/zapper/webhook`;
-      const returnUrl = `${frontendUrl}/payment/callback?orderId=${order.id}&provider=zapper`;
-      const cancelUrl = `${frontendUrl}/checkout/${cartId || ''}`;
-      const origin = frontendUrl;
-
-      let session;
-      try {
-        session = await zapperService.createSession({
-          requestId: zapperService.uuid(),
-          merchantOrderId: reference,
-          amountZAR: parseFloat(order.total_amount),
-          notificationUrl,
-          returnUrl,
-          cancelUrl,
-          origin,
-          siteName: 'Itiyum',
-          customFields: [
-            { key: 'Payment Type', value: 'guest_order' },
-            { key: 'Order ID', value: order.id },
-            { key: 'Guest Email', value: guestInfo.email },
-            { key: 'Guest Name', value: guestInfo.name },
-            { key: 'Payment Method', value: paymentMethod }
-          ]
-        });
-      } catch (zapperError) {
-        console.error('❌ Guest Zapper session creation failed:', zapperError.message);
-        await client.query('ROLLBACK');
-        return res.status(503).json({
-          error: 'The payment service is unavailable. Please try cash payment or contact support.'
-        });
-      }
-
-      sessionId = session.sessionId;
-      paymentUrl = session.redirectUrl;
-
-      // Store pending payment transaction
-      await client.query(
-        `INSERT INTO payment_transactions (
-          id, order_id, tenant_id, email, amount, currency, channel,
-          status, reference, metadata, created_at
-        ) VALUES ($1, $2, $3, $4, $5, 'ZAR', $6, 'pending', $7, $8, NOW())`,
-        [
-          uuidv4(),
-          order.id,
-          tenantId,
-          guestInfo.email,
-          order.total_amount,
-          paymentMethod,
-          reference,
-          JSON.stringify({
-            guestName: guestInfo.name,
-            guestEmail: guestInfo.email,
-            guestPhone: guestInfo.phone,
-            type: 'guest_order',
-            order_id: order.id,
-            expected_amount: parseFloat(order.total_amount),
-            orderNumber: order.order_number,
-            businessName: business.business_name,
-            zapper_session_id: sessionId
-          })
-        ]
-      );
-    }
+    // Online payment goes to the restaurant's own gateway account; cash orders are confirmed.
+    const payment = await orderCheckout.attach(client, {
+      order, businessId, chosen: chosenMethod, email: guestInfo.email, returnTo: req.body.returnTo,
+      siteName: business.business_name, foodValue: calculatedSubtotal
+    });
+    const paymentUrl = payment.paymentUrl;
+    const reference = payment.reference;
 
     await client.query('COMMIT');
     webhooks.dispatch({
@@ -662,15 +596,15 @@ router.post('/guest', guestOrderLimiter, async (req, res) => {
 
     if (paymentUrl) {
       response.paymentUrl = paymentUrl;
-      response.sessionId = sessionId;
       response.reference = reference;
-      response.provider = 'zapper';
+      response.provider = payment.provider;
     }
 
     res.status(201).json(response);
   } catch (error) {
     await client.query('ROLLBACK');
     if (error instanceof PricingError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof orderCheckout.CheckoutError) return res.status(error.status).json(error.body);
     console.error('Error creating guest order:', error.message);
     res.status(500).json({ error: 'Failed to create order' });
   } finally {

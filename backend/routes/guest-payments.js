@@ -2,144 +2,41 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
-const zapperService = require('../services/zapperService');
+const orchestrator = require('../services/payments/orchestrator');
 
 /**
- * POST /api/payments/guest/initialize
- * Initialize payment for guest order using Zapper
+ * POST /api/payments/guest/initialize  { orderId, guestInfo: { email } , returnTo? }
+ * Pay (or retry paying) an unpaid guest order online. The payment goes to the
+ * restaurant's own gateway account through the payment orchestrator; the guest's email
+ * must match the order.
  */
 router.post('/initialize', async (req, res) => {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-
-    const { orderId, amount, paymentMethod, guestInfo } = req.body;
-    // SECURITY: only allow redirects back to our own frontend (no open redirect via the
-    // payment provider).
-    const frontend = (process.env.FRONTEND_URL || 'https://itiyum.com').split(',')[0].trim().replace(/\/+$/, '');
-    const sameOrigin = (u) => { try { return new URL(u).origin === new URL(frontend).origin; } catch { return false; } };
-    const returnUrl = sameOrigin(req.body.returnUrl) ? req.body.returnUrl : `${frontend}/payment/callback?provider=zapper`;
-    const cancelUrl = sameOrigin(req.body.cancelUrl) ? req.body.cancelUrl : `${frontend}/`;
-
-    // Validate required fields
-    if (!orderId || !amount || !paymentMethod || !returnUrl || !cancelUrl) {
+    const { orderId, guestInfo, paymentMethod = 'online' } = req.body || {};
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(orderId || '')) || !guestInfo?.email) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-
-    if (!guestInfo || !guestInfo.name || !guestInfo.email || !guestInfo.phone) {
-      return res.status(400).json({ error: 'Guest information required' });
-    }
-
-    // Get order details
-    const orderResult = await client.query(
-      `SELECT o.*, b.business_name, b.tenant_id
-       FROM orders o
-       JOIN businesses b ON o.business_id = b.id
-       WHERE o.id = $1 AND o.payment_status = 'pending'`,
-      [orderId]
-    );
-
-    if (orderResult.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Order not found or already paid' });
-    }
-
-    const order = orderResult.rows[0];
-
-    // Verify order amount matches
-    if (parseFloat(order.total_amount) !== parseFloat(amount)) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Amount mismatch' });
-    }
-
-    // Create payment transaction
-    const transactionId = uuidv4();
-    // Zapper merchantOrderId limit is 60 chars: GUEST_ + uuid-prefix + timestamp
-    const reference = `GUEST_${orderId.replace(/-/g, '').substring(0, 12)}_${Date.now()}`;
-
-    // Initialize Zapper payment session
-    let paymentUrl = '';
-    let sessionId = '';
-
-    if (paymentMethod === 'ewallet' || paymentMethod === 'credit_card') {
-      if (!zapperService.isConfigured()) {
-        await client.query('ROLLBACK');
-        return res.status(503).json({ error: 'Payment service not configured' });
-      }
-
-      // Create Zapper session (Zapper supports both eWallet and credit card payments)
-      const session = await zapperService.createSession({
-        requestId: zapperService.uuid(),
-        merchantOrderId: reference,
-        amountZAR: parseFloat(amount),
-        notificationUrl: process.env.ZAPPER_WEBHOOK_URL || `${process.env.API_BASE_URL}/api/payments/zapper/webhook`,
-        returnUrl: returnUrl,
-        cancelUrl: cancelUrl,
-        origin: process.env.FRONTEND_URL || 'https://itiyum.com',
-        siteName: 'Itiyum',
-        customFields: [
-          { key: 'Payment Type', value: 'guest_order' },
-          { key: 'Order ID', value: orderId },
-          { key: 'Guest Email', value: guestInfo.email },
-          { key: 'Guest Name', value: guestInfo.name },
-          { key: 'Payment Method', value: paymentMethod }
-        ]
-      });
-
-      sessionId = session.sessionId;
-      paymentUrl = session.redirectUrl;
-    } else {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Invalid payment method for guest checkout' });
-    }
-
-    // Store pending transaction
-    await client.query(
-      `INSERT INTO payment_transactions (
-        id, order_id, tenant_id, email, amount, currency, channel,
-        status, reference, metadata, created_at
-      ) VALUES ($1, $2, $3, $4, $5, 'ZAR', $6, 'pending', $7, $8, NOW())`,
-      [
-        transactionId,
-        orderId,
-        order.tenant_id,
-        guestInfo.email,
-        amount,
-        paymentMethod,
-        reference,
-        JSON.stringify({
-          guestName: guestInfo.name,
-          guestEmail: guestInfo.email,
-          guestPhone: guestInfo.phone,
-          type: 'guest_order',
-          order_id: orderId,
-          expected_amount: parseFloat(order.total_amount),
-          orderNumber: order.order_number,
-          businessName: order.business_name,
-          zapper_session_id: sessionId
-        })
-      ]
-    );
-
-    await client.query('COMMIT');
-
-    res.json({
-      success: true,
-      transactionId,
-      reference,
-      sessionId,
-      paymentUrl,
-      amount,
-      currency: 'ZAR',
-      provider: 'zapper'
+    const { rows } = await pool.query(`
+      SELECT o.*, b.business_name FROM orders o JOIN businesses b ON b.id = o.business_id
+      WHERE o.id = $1 AND o.user_id IS NULL AND LOWER(o.guest_email) = LOWER($2)
+        AND o.payment_status IN ('pending', 'failed') AND o.status IN ('pending', 'confirmed')`, [orderId, String(guestInfo.email)]);
+    const order = rows[0];
+    if (!order) return res.status(404).json({ error: 'Order not found or already paid' });
+    const methods = await orchestrator.methodsFor(order.business_id);
+    const chosen = methods.find((m) => (paymentMethod === 'online' || paymentMethod === 'credit_card' || paymentMethod === 'ewallet' ? m.online : m.id === paymentMethod));
+    if (!chosen || !chosen.online) return res.status(409).json({ error: 'This restaurant takes cash only at the moment.', code: 'PAYMENT_METHOD_UNAVAILABLE' });
+    const started = await orchestrator.start({
+      purpose: 'order', purposeId: order.id, businessId: order.business_id, email: order.guest_email,
+      amount: parseFloat(order.total_amount), provider: chosen.id,
+      platformFee: chosen.settlement === 'split' ? parseFloat(order.commission_amount || 0) : 0,
+      siteName: order.business_name, returnTo: req.body.returnTo === 'app' ? 'app' : 'web',
+      webReturnPath: `/order-confirmation/${order.id}`, metadata: { order_number: order.order_number }
     });
-
+    await pool.query('UPDATE orders SET payment_intent_id = $2, payment_provider = $3 WHERE id = $1', [order.id, started.intent.id, chosen.id]);
+    res.json({ success: true, reference: started.intent.reference, paymentUrl: started.checkoutUrl,
+      amount: parseFloat(order.total_amount), currency: 'ZAR', provider: chosen.id });
   } catch (error) {
-    await client.query('ROLLBACK');
-    console.error('Error initializing guest payment:', error);
-    res.status(500).json({ error: 'Failed to initialize payment' });
-  } finally {
-    client.release();
+    res.status(error.status && error.status < 600 ? error.status : 500).json({ error: error.status ? error.message : 'Failed to initialize payment' });
   }
 });
 

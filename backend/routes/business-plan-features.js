@@ -14,6 +14,7 @@ const pool = require('../config/database');
 const { authenticateToken, requireBusinessOwner } = require('../middleware/auth');
 const { requireFeature } = require('../middleware/featureGuard');
 const { activeBusinessOrder } = require('../utils/activeBusiness');
+const orderPayments = require('../services/payments/orderPayments');
 const { getUserPlanLimits, isLimitReached, hasFeature, clearEntitlementCache } = require('../services/subscriptionService');
 const loyalty = require('../services/loyaltyService');
 const marketing = require('../services/marketingService');
@@ -183,6 +184,8 @@ router.patch('/orders/:id/status', requireFeature('onlineOrdering'), withBusines
        VALUES ($1, $2, $3, $4, $5, $6)`, [order.id, order.tenant_id, next, order.status, req.user.userId, reason]);
     await client.query('COMMIT');
     const row = upd.rows[0];
+    // Money follows the order: commission accrues on completion; a cancelled paid order is refunded.
+    await orderPayments.onOrderStatus(order.id, next, req.user.userId).catch((e) => console.error('Order money step failed', order.id, e.message));
 
     if (order.user_id) {
       const u = await pool.query('SELECT tenant_id FROM users WHERE id = $1', [order.user_id]);

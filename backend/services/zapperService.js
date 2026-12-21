@@ -11,9 +11,11 @@
  */
 
 const https = require('https');
+const http = require('http');
 
-const BASE_URL = 'https://gateway.zapper.com/api/v3.1';
 const BASE_PATH = '/api/v3.1';
+// Test hook: ZAPPER_GATEWAY_URL points the client at a local stand-in.
+const gateway = () => new URL(process.env.ZAPPER_GATEWAY_URL || 'https://gateway.zapper.com');
 
 class ZapperService {
   constructor() {
@@ -23,7 +25,9 @@ class ZapperService {
   /**
    * Get current credentials from environment (read fresh each time)
    */
-  getCredentials() {
+  getCredentials(override) {
+    // A restaurant's own merchant account (marketplace orders) or Itiyum's (Itiyum's own sales).
+    if (override && override.merchantId) return override;
     return {
       merchantId: process.env.ZAPPER_MERCHANT_ID,
       merchantSiteId: process.env.ZAPPER_SITE_ID,
@@ -34,17 +38,18 @@ class ZapperService {
   /**
    * True when the required Zapper credentials are configured.
    */
-  isConfigured() {
-    const creds = this.getCredentials();
+  isConfigured(override) {
+    const creds = this.getCredentials(override);
     return !!(creds.merchantId && creds.merchantSiteId && creds.apiKey);
   }
 
   /**
    * Low-level HTTPS request helper for the Zapper gateway.
    */
-  request(method, path, { headers = {}, body = null, query = null } = {}) {
+  request(method, path, { headers = {}, body = null, query = null, credentials = null } = {}) {
     return new Promise((resolve, reject) => {
-      const creds = this.getCredentials();
+      const creds = this.getCredentials(credentials);
+      const base = gateway();
       let urlPath = BASE_PATH + path;
       if (query) {
         const qs = new URLSearchParams(query).toString();
@@ -52,8 +57,8 @@ class ZapperService {
       }
 
       const options = {
-        hostname: 'gateway.zapper.com',
-        port: 443,
+        hostname: base.hostname,
+        port: base.port || (base.protocol === 'http:' ? 80 : 443),
         path: urlPath,
         method,
         headers: {
@@ -74,7 +79,7 @@ class ZapperService {
         apiKeyPrefix: creds.apiKey ? creds.apiKey.substring(0, 8) + '...' : 'MISSING'
       });
 
-      const req = https.request(options, (res) => {
+      const req = (base.protocol === 'http:' ? http : https).request(options, (res) => {
         let data = '';
         res.on('data', (chunk) => { data += chunk; });
         res.on('end', () => {
@@ -121,8 +126,8 @@ class ZapperService {
    * @param {Array}  params.customFields   - [{ key, value }]
    * @returns {Promise<{sessionId, redirectUrl, raw}>}
    */
-  async createSession({ requestId, merchantOrderId, amountZAR, notificationUrl, returnUrl, cancelUrl, origin, siteName, customFields = [] }) {
-    if (!this.isConfigured()) {
+  async createSession({ requestId, merchantOrderId, amountZAR, notificationUrl, returnUrl, cancelUrl, origin, siteName, customFields = [], credentials = null }) {
+    if (!this.isConfigured(credentials)) {
       throw new Error('Zapper is not configured: ZAPPER_MERCHANT_ID / ZAPPER_SITE_ID / ZAPPER_SITE_API_KEY must be set.');
     }
 
@@ -147,7 +152,7 @@ class ZapperService {
 
       let statusCode, res;
       try {
-        ({ statusCode, body: res } = await this.request('POST', '/sessions', { body }));
+        ({ statusCode, body: res } = await this.request('POST', '/sessions', { body, credentials }));
       } catch (err) {
         lastError = err;
         if (attempt < maxAttempts) {
@@ -182,8 +187,8 @@ class ZapperService {
   /**
    * Get payment status by session id.
    */
-  async getPaymentBySession(sessionId) {
-    const { statusCode, body: res } = await this.request('GET', '/payments', { query: { sessionId } });
+  async getPaymentBySession(sessionId, credentials = null) {
+    const { statusCode, body: res } = await this.request('GET', '/payments', { query: { sessionId }, credentials });
     if (statusCode !== 200 || !res || res.status !== 'Success') {
       const error = res?.errors?.[0]?.message || res?.status || res?.message || `Zapper error (${statusCode})`;
       throw new Error(`Zapper get-payments failed: ${error}`);
@@ -207,8 +212,8 @@ class ZapperService {
    * Validate the webhook signature (v3.1).
    * signatureInput = `${siteApiKey}|${sessionId}|${amount}|${currency}|${merchantOrderId}|${paymentReference}|${paymentStatus}|${paymentUTCDate}|${userMessage}`
    */
-  verifyWebhookSignature(notification, signature) {
-    const creds = this.getCredentials();
+  verifyWebhookSignature(notification, signature, credentials = null) {
+    const creds = this.getCredentials(credentials);
     if (!creds.apiKey) return false;
     if (!notification || !signature) return false;
 

@@ -6,7 +6,8 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
 const { calculateDeliveryFee, formatAddress, BASE_DELIVERY_FEE, PRICE_PER_KM, MIN_DELIVERY_FEE, MAX_DELIVERY_FEE } = require('../services/distanceCalculator');
-const zapperService = require('../services/zapperService');
+const orchestrator = require('../services/payments/orchestrator');
+const commission = require('../services/finance/commission');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderConfirmation } = require('../services/emailService');
 const { businessHasFeature } = require('../services/subscriptionService');
@@ -269,14 +270,15 @@ router.post('/:cartId', async (req, res) => {
       scheduledTime,
       paymentMethod = 'cash',
       saveAddress = false,
-      addressLabel = 'Home'
+      addressLabel = 'Home',
+      returnTo = 'web'
     } = req.body;
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cartId))) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Invalid cart' });
     }
-    if (!['cash', 'ewallet', 'credit_card'].includes(paymentMethod)) {
+    if (!['cash', 'paystack', 'zapper', 'ewallet', 'credit_card', 'online'].includes(paymentMethod)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Invalid payment method' });
     }
@@ -311,6 +313,31 @@ router.post('/:cartId', async (req, res) => {
 
     if (items.length === 0) {
       return res.status(400).json({ error: 'Cart is empty' });
+    }
+
+    // Credit control: merchants with overdue Itiyum invoices cannot take new orders.
+    const restriction = await client.query('SELECT orders_restricted_at FROM businesses WHERE id = $1', [cart.business_id]);
+    if (restriction.rows[0]?.orders_restricted_at) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This restaurant cannot take online orders right now. Please contact them directly.', code: 'ORDERS_RESTRICTED' });
+    }
+    if (cart.order_type === 'delivery' && !(await businessHasFeature(cart.business_id, 'deliveryOrders'))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This restaurant offers collection and dine-in only. Choose pick up instead.', code: 'DELIVERY_UNAVAILABLE' });
+    }
+
+    // How the diner pays: the restaurant's own gateway account, or cash. Itiyum never
+    // collects restaurant money; "credit_card"/"ewallet" (older apps) mean "pay online".
+    const methods = await orchestrator.methodsFor(cart.business_id, client);
+    const wanted = ['ewallet', 'credit_card', 'online'].includes(paymentMethod)
+      ? (methods.find((m) => m.online) || {}).id : paymentMethod;
+    const chosenMethod = methods.find((m) => m.id === wanted);
+    if (!chosenMethod) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: wanted ? 'This restaurant does not accept that payment method.' : 'This restaurant takes cash only at the moment.',
+        code: 'PAYMENT_METHOD_UNAVAILABLE', methods: methods.map(({ id, label }) => ({ id, label }))
+      });
     }
 
     // Validate delivery address for delivery orders
@@ -428,11 +455,15 @@ router.post('/:cartId', async (req, res) => {
       userId, cart.business_id, tenantId, orderNumber, 'pending', cart.order_type,
       JSON.stringify(orderItems), subtotal, taxAmount, deliveryFee, discountAmount, totalAmount,
       cart.promotion_id, cart.promotion_code, JSON.stringify(deliveryAddress), deliveryInstructions,
-      paymentMethod, 'pending',
+      chosenMethod.id, 'pending',
       scheduledTime || new Date(Date.now() + 45 * 60 * 1000) // Default 45 min from now
     ]);
 
     const order = orderResult.rows[0];
+    await client.query('UPDATE orders SET payment_provider = $2 WHERE id = $1', [order.id, chosenMethod.id]);
+    // Commission terms are fixed when the order is placed (food value only).
+    const commissionQuote = await commission.stampOrder(client, order.id, cart.business_id, subtotal - discountAmount,
+      chosenMethod.settlement === 'split' ? 'split' : 'deferred');
 
     // Insert order items into order_items table for detailed tracking
     for (const item of items) {
@@ -486,120 +517,36 @@ router.post('/:cartId', async (req, res) => {
       WHERE id = $1
     `, [cartId]);
 
-    // If payment method is ewallet or credit_card, initialize Zapper payment
+    // Online payment: the restaurant's Paystack subaccount (Itiyum's fee split at source)
+    // or the restaurant's own Zapper account. Cash orders are confirmed at once.
     let paymentUrl = null;
     let sessionId = null;
     let reference = null;
 
-    if (paymentMethod === 'ewallet' || paymentMethod === 'credit_card') {
-      if (!zapperService.isConfigured()) {
-        await client.query('ROLLBACK');
-        return res.status(503).json({ error: 'Payment service not configured. Please contact support or try cash payment.' });
-      }
-
-      reference = `ORDER_${order.id}_${Date.now()}`;
-      
-      // Build URLs with fallbacks
-      const frontendUrl = process.env.FRONTEND_URL || 'https://itiyum.com';
-      const apiUrl = process.env.API_URL || process.env.API_BASE_URL || 'https://itiyum.com/api';
-      
-      const notificationUrl = process.env.ZAPPER_WEBHOOK_URL || `${apiUrl}/payments/zapper/webhook`;
-      const returnUrl = `${frontendUrl}/payment/callback?orderId=${order.id}&provider=zapper`;
-      const cancelUrl = `${frontendUrl}/checkout/${cartId}`;
-      const origin = frontendUrl;
-      
-      console.log('🔧 Zapper session configuration:');
-      console.log('  requestId:', zapperService.uuid());
-      console.log('  merchantOrderId:', reference);
-      console.log('  amountZAR:', parseFloat(totalAmount));
-      console.log('  notificationUrl:', notificationUrl);
-      console.log('  returnUrl:', returnUrl);
-      console.log('  cancelUrl:', cancelUrl);
-      console.log('  origin:', origin);
-      console.log('  siteName: Itiyum');
-      console.log('  customFields: 5 fields');
-      console.log('');
-      console.log('  Total amount breakdown:');
-      console.log('    Subtotal:', subtotal);
-      console.log('    Tax:', taxAmount);
-      console.log('    Delivery fee:', deliveryFee);
-      console.log('    Discount:', discountAmount);
-      console.log('    TOTAL:', totalAmount);
-      
-      // Validate amount
+    if (chosenMethod.online) {
       if (!totalAmount || totalAmount <= 0) {
-        console.error('❌ Invalid total amount:', totalAmount);
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'Invalid order total. Please review your cart.' });
       }
-
-      // Create Zapper session (Zapper supports both eWallet and credit card payments)
-      let session;
+      const buyerResult = await client.query('SELECT email FROM users WHERE id = $1', [userId]);
       try {
-        const requestId = zapperService.uuid();
-        console.log('🔐 Creating Zapper session with requestId:', requestId);
-        
-        session = await zapperService.createSession({
-          requestId: requestId,
-          merchantOrderId: reference,
-          amountZAR: parseFloat(totalAmount),
-          notificationUrl,
-          returnUrl,
-          cancelUrl,
-          origin,
-          siteName: 'Itiyum',
-          customFields: [
-            { key: 'Payment Type', value: 'order' },
-            { key: 'Order ID', value: order.id },
-            // NOTE: Zapper 500s intermittently when User ID is a dashed UUID
-            // (verified: string values pass 14/14, UUID values fail ~50%).
-            { key: 'User ID', value: userId ? 'user-' + userId.replace(/-/g, '').substring(0, 16) : 'guest' },
-            { key: 'Order Number', value: order.order_number },
-            { key: 'Payment Method', value: paymentMethod }
-          ]
+        const started = await orchestrator.start({
+          purpose: 'order', purposeId: order.id, businessId: cart.business_id, userId,
+          email: buyerResult.rows[0]?.email, amount: totalAmount, provider: chosenMethod.id,
+          platformFee: commissionQuote.gross, siteName: cart.business_name,
+          returnTo: returnTo === 'app' ? 'app' : 'web',
+          webReturnPath: `/order-confirmation/${order.id}`,
+          metadata: { order_number: order.order_number }
         });
-      } catch (zapperError) {
-        console.error('❌ Zapper session creation failed:', zapperError.message);
-        console.error('  Full error:', zapperError);
+        paymentUrl = started.checkoutUrl;
+        reference = started.intent.reference;
+        sessionId = started.intent.provider_reference || null;
+        await client.query('UPDATE orders SET payment_intent_id = $2 WHERE id = $1', [order.id, started.intent.id]);
+      } catch (payErr) {
         await client.query('ROLLBACK');
-        return res.status(503).json({ 
-          error: `Payment service error: ${zapperError.message}. Please try cash payment or contact support.` 
-        });
+        return res.status(payErr.status === 409 ? 409 : 503).json({ error: `${payErr.message}. You can choose cash instead.` });
       }
-
-      sessionId = session.sessionId;
-      paymentUrl = session.redirectUrl;
-
-      // payment_transactions.email is NOT NULL — fetch the buyer's email first
-      const buyerResult = await client.query(
-        'SELECT email FROM users WHERE id = $1',
-        [userId]
-      );
-      const buyerEmail = buyerResult.rows[0]?.email || 'no-email@example.com';
-
-      // Store pending payment transaction
-      await client.query(
-        `INSERT INTO payment_transactions (
-          id, order_id, tenant_id, user_id, email, amount, currency, channel,
-          status, reference, metadata, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, 'ZAR', $7, 'pending', $8, $9, NOW())`,
-        [
-          uuidv4(),
-          order.id,
-          tenantId,
-          userId,
-          buyerEmail,
-          totalAmount,
-          paymentMethod,
-          reference,
-          JSON.stringify({
-            orderNumber: order.order_number,
-            businessName: cart.business_name,
-            zapper_session_id: sessionId
-          })
-        ]
-      );
-    } else if (paymentMethod === 'cash') {
+    } else {
       // For cash payment, mark order as confirmed immediately
       await client.query(
         `UPDATE orders SET status = 'confirmed', payment_status = 'pending' WHERE id = $1`,

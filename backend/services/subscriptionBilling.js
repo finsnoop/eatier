@@ -230,7 +230,7 @@ async function runLifecycle() {
         RETURNING user_id, plan_id`);
       for (const r of lapsed.rows) {
         await logEvent(client, r.user_id, 'expired', r.plan_id, null, null);
-        await notify(client, r.user_id, 'Your plan has ended', 'Renew your plan to switch your paid features back on. Your listing stays visible.');
+        await notify(client, r.user_id, 'Your plan has ended', 'Your venue is now on the Free plan: your listing, menu and online ordering continue. Renew to switch your paid features back on.');
         clearEntitlementCache(r.user_id);
         summary.expired++;
       }

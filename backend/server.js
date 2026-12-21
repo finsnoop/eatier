@@ -149,7 +149,11 @@ app.use(limiter);
 // are small; 1mb (down from 50mb) closes a cheap memory DoS. The admin blog editor may
 // embed images in article HTML, so it keeps a larger limit.
 app.use('/api/admin/blog', express.json({ limit: '12mb' }));
-app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '1mb' }));
+app.use(express.json({
+  limit: process.env.JSON_BODY_LIMIT || '1mb',
+  // Gateway webhooks are signed over the exact bytes received.
+  verify: (req, res, buf) => { if ((req.originalUrl || '').startsWith('/api/payments/webhooks/')) req.rawBody = buf; }
+}));
 
 // Reject inline base64 media in JSON: it bypasses the upload endpoint's file-type
 // checks and bloats database rows that are then served to every visitor.
@@ -395,10 +399,13 @@ app.use('/api/ads', adsRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api/booking-availability', bookingAvailabilityRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
+app.use('/api/admin/finance', require('./routes/admin-finance')); // Payments, settlement, ledger, reconciliation
 app.use('/api/admin/billing', require('./routes/admin-billing')); // plans, subscriptions, payments, support oversight
 app.use('/api/admin', require('./routes/admin-management')); // must precede adminRoutes (specific paths first)
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/business-owner/payments', require('./routes/merchant-payments')); // Merchant payment accounts and onboarding
+app.use('/api/business-owner/billing', require('./routes/merchant-billing')); // Merchant invoices from Itiyum
 app.use('/api/business-owner', require('./routes/business-plan-features')); // locations, orders, loyalty, brand, marketing
 app.use('/api/business-owner', businessOwnerRoutes);
 app.use('/api/business-owner', businessOwnerExtendedRoutes);
@@ -453,6 +460,7 @@ app.use('/api/specialist-reviews', specialistReviewsRoutes); // Specialist revie
 app.use('/api/payments/zapper', zapperRoutes); // Zapper Hosted Payment Page
 app.use('/api/payments/bank', bankTransferRoutes); // Manual EFT / bank transfer
 app.use('/api/payments/guest', guestPaymentsRoutes); // Guest payment processing
+app.use('/api/payments', require('./routes/payments-core')); // Gateway layer: webhooks, return, status, methods
 app.use('/api/api-access', apiAccessRoutes); // Enterprise API access (x-api-key)
 app.use('/api/webhooks', webhooksRoutes); // Enterprise custom integrations/webhooks
 app.use('/api/subscriptions', subscriptionsRoutes); // Subscription plans and management
@@ -567,6 +575,32 @@ if (!process.env.VERCEL) {
     };
     runSubscriptionLifecycle();
     setInterval(runSubscriptionLifecycle, 10 * 60 * 1000).unref();
+
+    // Billing: reminders, credit control and the monthly invoice run (hourly; each step is
+    // idempotent and invoices are issued once per period), plus payment reconciliation.
+    const runFinance = async () => {
+      const lock = await require('./config/database').connect();
+      try {
+        const { rows: [l] } = await lock.query('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', ['finance-jobs']);
+        if (!l.ok) return;
+        try {
+          require('./services/payments/purposes');
+          const billingSummary = await require('./services/finance/billing').runDaily(new Date());
+          const recon = await require('./services/finance/reconciliation').reconcile();
+          if (billingSummary.invoicing?.invoices || billingSummary.restricted || recon.settled) {
+            console.log('💳 Finance jobs:', JSON.stringify({ billing: billingSummary, reconciliation: recon }));
+          }
+        } finally {
+          await lock.query('SELECT pg_advisory_unlock(hashtext($1))', ['finance-jobs']);
+        }
+      } catch (error) {
+        console.error('⚠️  Finance jobs failed:', error.message);
+      } finally {
+        lock.release();
+      }
+    };
+    setTimeout(runFinance, 60 * 1000).unref();
+    setInterval(runFinance, 60 * 60 * 1000).unref();
 
     // Push notifications to the iOS / Android apps (no-op without FCM / APNs credentials).
     try { require('./services/pushService').start(); } catch (error) { console.error('⚠️  Push worker failed to start:', error.message); }

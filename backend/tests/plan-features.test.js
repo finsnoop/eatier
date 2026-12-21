@@ -1,5 +1,5 @@
 /**
- * End-to-end test of plan entitlements (Starter/Basic/Professional/Enterprise), the
+ * End-to-end test of plan entitlements (Free/Starter/Pro/Business/Enterprise), the
  * subscription lifecycle (trial, expiry, scheduled downgrade, bank-transfer upgrade)
  * and admin oversight, against a live API backed by a DISPOSABLE database.
  *
@@ -75,7 +75,7 @@ const ownerId = owner.user.id;
 const plans = (await admin.req('GET', '/subscriptions/plans?userType=business_owner')).json;
 const planList = (plans.plans || plans).filter((p) => (p.user_type || p.userType) === 'business_owner' || !p.user_type);
 const byName = (n) => planList.find((p) => p.name === n);
-check('4 business plans at published prices', ['Starter:49', 'Basic:249', 'Professional:599', 'Enterprise:1499'].every((s) => {
+check('5 business tiers at published prices', ['Free:0', 'Starter:49', 'Pro:249', 'Business:599', 'Enterprise:1499'].every((s) => {
   const [n, pr] = s.split(':'); const p = byName(n); return p && Number(p.monthly_price ?? p.monthlyPrice) === Number(pr);
 }), planList.map((p) => `${p.name}:${p.monthly_price ?? p.monthlyPrice}`));
 const setPlan = async (name, extra = {}) => {
@@ -92,29 +92,32 @@ let r = await diner.req('POST', '/bookings', { businessId, bookingDate: new Date
 check('trial: diner can book (reservationSystem)', r.status === 201, r.json);
 const booking1 = r.json?.id;
 r = await owner.req('GET', '/business-owner/orders');
-check('trial: incoming orders locked (onlineOrdering)', r.status === 403 && r.json.requiredFeature === 'onlineOrdering', r.json);
+check('trial: incoming orders open (every tier takes orders)', r.status === 200, r.json);
 r = await owner.req('GET', '/business-owner/loyalty');
 check('trial: loyalty locked', r.status === 403, r.json);
 r = await owner.req('GET', `/business/analytics/${businessId}`);
 check('trial: advanced analytics locked', r.status === 403 && r.json.requiredFeature === 'advancedAnalytics', r.json);
 r = await owner.req('GET', `/insights/business/${businessId}`);
-check('trial: analytics locked', r.status === 403, r.json);
+check('trial (Starter): basic analytics included', r.status === 200, r.json);
 r = await owner.req('GET', `/businesses/${businessId}`);
-check('public capabilities: reservations on, ordering off', r.json?.business?.capabilities?.reservations === true && r.json.business.capabilities.onlineOrdering === false, r.json?.business?.capabilities);
+check('public capabilities: reservations, ordering and delivery on', r.json?.business?.capabilities?.reservations === true && r.json.business.capabilities.onlineOrdering === true && r.json.business.capabilities.delivery === true, r.json?.business?.capabilities);
 
-// ---------- Expired: listed, features paused
+// ---------- Expired: the Free plan (listed, ordering and limited bookings on; paid features off)
 await setPlan('Starter', { status: 'expired' });
 r = await diner.req('POST', '/bookings', { businessId, bookingDate: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10), bookingTime: '19:30', partySize: 2, contactName: 'Dee', contactPhone: '+27 82 555 0101', contactEmail: `diner_${RUN}@plans.test` });
 // trial still applies (business < 14 days old) => expired subscription falls back to trial. Age the business to test pause.
 await sql(`UPDATE businesses SET created_at = NOW() - interval '30 days' WHERE owner_id = '${ownerId}'`);
 await setPlan('Starter', { status: 'expired' });
 r = await diner.req('POST', '/bookings', { businessId, bookingDate: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10), bookingTime: '19:30', partySize: 2, contactName: 'Dee', contactPhone: '+27 82 555 0101', contactEmail: `diner_${RUN}@plans.test` });
-check('no plan: online bookings paused', r.status === 403 && r.json.code === 'BOOKINGS_UNAVAILABLE', r.json);
+check('no plan = Free: online bookings still taken', r.status === 201, r.json);
 r = await diner.req('GET', `/businesses/${businessId}`);
 check('no plan: venue still listed', r.status === 200, r.status);
+check('Free: ordering on, delivery and loyalty off', r.json?.business?.capabilities?.onlineOrdering === true && r.json.business.capabilities.delivery === false && r.json.business.capabilities.loyalty === false, r.json?.business?.capabilities);
+me = await owner.req('GET', '/subscriptions/me');
+check('Free plan: 5% commission', me.json?.entitlements?.status === 'free' && me.json.entitlements.commission_rate === 5, me.json?.entitlements);
 
-// ---------- Basic
-await setPlan('Basic');
+// ---------- Pro
+await setPlan('Pro');
 const menu = await owner.req('POST', '/business-owner/menu', { title: 'Bobotie', description: 'Classic', price: 120, category: 'Mains' });
 const menuId = menu.json?.id || menu.json?.item?.id || menu.json?.menuItem?.id;
 check('owner adds menu item', !!menuId, menu.json);
@@ -125,7 +128,8 @@ r = await owner.req('GET', '/business-owner/orders');
 check('basic: owner sees incoming order', r.status === 200 && r.json.orders.some((o) => o.id === orderId), r.json);
 r = await owner.req('PUT', '/business-owner/loyalty', { visits_required: 2, reward_description: 'Free dessert', is_active: true });
 check('basic: loyalty program configured', r.status === 200, r.json);
-for (const st of ['confirmed', 'preparing', 'ready', 'completed']) {
+check('cash order arrives confirmed', (await sql(`SELECT status FROM orders WHERE id = '${orderId}'`)) === 'confirmed');
+for (const st of ['preparing', 'ready', 'completed']) {
   r = await owner.req('PATCH', `/business-owner/orders/${orderId}/status`, { status: st });
   check(`order -> ${st}`, r.status === 200, r.json);
 }
@@ -148,11 +152,11 @@ check('cannot redeem twice', r.status === 409, r.json);
 r = await owner.req('PUT', '/business-owner/brand/social', { social_links: { instagram: 'https://instagram.com/planbistro', whatsapp: '+27 82 555 0101' } });
 check('basic: social links saved', r.status === 200 && r.json.social_links.instagram, r.json);
 r = await owner.req('PUT', '/business-owner/brand/style', { brand_color: '#123456' });
-check('basic: custom branding locked', r.status === 403 && r.json.requiredFeature === 'customBranding', r.json);
+check('pro: custom branding included', r.status === 200, r.json);
 r = await owner.req('GET', `/insights/business/${businessId}`);
 check('basic: analytics unlocked', r.status === 200, r.status);
 r = await owner.req('GET', `/business/analytics/${businessId}`);
-check('basic: advanced analytics still locked', r.status === 403, r.json);
+check('pro: advanced analytics included', r.status === 200, r.json);
 r = await owner.req('POST', '/business-owner/locations', { name: 'Plan Bistro 2', city: 'Durban' });
 check('basic: second location refused', r.status === 403 && r.json.requiredFeature === 'multiLocation', r.json);
 r = await owner.req('GET', '/business-owner/marketing');
@@ -160,8 +164,8 @@ check('basic: email marketing locked', r.status === 403, r.json);
 r = await owner.req('POST', '/support/tickets', { subject: 'Help', message: 'Question', category: 'general' });
 check('basic: support ticket is standard priority', r.status === 201 && r.json.ticket.priority === 'standard', r.json);
 
-// ---------- Professional
-await setPlan('Professional');
+// ---------- Business
+await setPlan('Business');
 r = await owner.req('GET', `/business/analytics/${businessId}`);
 check('pro: advanced analytics unlocked (order revenue counted)', r.status === 200 && Number(r.json.orderMetrics?.totalOrders) >= 1, r.json?.orderMetrics);
 r = await owner.req('POST', `/insights/export/business/${businessId}`, { period: '7days' });
@@ -184,15 +188,15 @@ r = await owner.req('POST', '/support/tickets', { subject: 'Urgent', message: 'H
 check('pro: ticket is priority', r.status === 201 && r.json.ticket.priority === 'priority', r.json);
 const ticketId = r.json?.ticket?.id;
 r = await owner.req('GET', '/api-access/key');
-check('pro: API access locked', r.status === 403, r.json);
+check('business: API access included', r.status === 200, r.json);
 
 // ---------- Downgrade scheduling (self-service)
-r = await owner.req('GET', `/subscriptions/quote?planId=${byName('Basic').id}&billingCycle=monthly`);
+r = await owner.req('GET', `/subscriptions/quote?planId=${byName('Pro').id}&billingCycle=monthly`);
 check('quote downgrade', r.json?.action === 'downgrade' || r.json?.quote?.action === 'downgrade', r.json);
-r = await owner.req('POST', '/subscriptions/change', { planId: byName('Basic').id, billingCycle: 'monthly' });
-check('schedule downgrade to Basic', r.status === 200, r.json);
+r = await owner.req('POST', '/subscriptions/change', { planId: byName('Pro').id, billingCycle: 'monthly' });
+check('schedule downgrade to Pro', r.status === 200, r.json);
 me = await owner.req('GET', '/subscriptions/me');
-check('pending change visible, still Professional', (me.json?.entitlements || me.json)?.pending_change?.plan_name === 'Basic' && /Professional/.test((me.json?.entitlements || me.json)?.plan_name), me.json);
+check('pending change visible, still Business', (me.json?.entitlements || me.json)?.pending_change?.plan_name === 'Pro' && /Business/.test((me.json?.entitlements || me.json)?.plan_name), me.json);
 r = await owner.req('GET', `/subscriptions/quote?planId=${byName('Enterprise').id}&billingCycle=monthly`);
 const q = r.json?.quote || r.json;
 check('quote upgrade to Enterprise with credit', q?.action === 'upgrade' && q.amountDue <= 1499, q);
@@ -201,7 +205,7 @@ await sql(`UPDATE user_subscriptions SET end_date = NOW() - interval '1 minute',
 r = await admin.req('POST', '/admin/billing/lifecycle/run');
 check('lifecycle applied the downgrade', r.status === 200 && r.json.summary.applied >= 1, r.json);
 me = await owner.req('GET', '/subscriptions/me');
-check('after downgrade: Basic plan awaiting payment (features paused)', /Basic/.test((me.json?.entitlements || me.json)?.plan_name), me.json);
+check('after downgrade: Pro plan awaiting payment, venue on the Free plan meanwhile', (me.json?.entitlements || me.json)?.status === 'free', me.json);
 
 // ---------- Bank transfer upgrade + admin confirmation
 r = await owner.req('POST', '/payments/bank/initialize', { type: 'subscription', planId: byName('Enterprise').id, billingCycle: 'monthly' });
@@ -255,7 +259,7 @@ if (hookId) {
 }
 
 // ---------- Downgrade by admin cuts API access immediately
-await setPlan('Professional');
+await setPlan('Pro');
 r = await api.req('GET', '/v1/me');
 check('API v1 refused after downgrade', r.status === 403 && r.json.requiredFeature === 'apiAccess', r.json);
 
@@ -275,7 +279,7 @@ check('owner sees reply', r.json?.tickets?.some((t) => t.admin_response === 'Fix
 r = await admin.req('GET', '/admin/billing/integrations');
 check('admin sees webhooks/api keys', r.status === 200 && r.json.api_keys.length >= 1, r.json);
 r = await admin.req('GET', '/admin/billing/plans');
-const basicPlan = r.json?.plans?.find((p) => p.name === 'Basic' && p.is_active);
+const basicPlan = r.json?.plans?.find((p) => p.name === 'Starter' && p.is_active);
 r = await admin.req('PATCH', `/admin/billing/plans/${basicPlan.id}`, { features: { customBranding: true } });
 check('admin edits plan features', r.status === 200 && r.json.plan.features.customBranding === true, r.json);
 await admin.req('PATCH', `/admin/billing/plans/${basicPlan.id}`, { features: { customBranding: false } });

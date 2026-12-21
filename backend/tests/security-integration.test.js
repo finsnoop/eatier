@@ -152,20 +152,12 @@ async function register(client, extra) {
   const menu = await O1.req('POST', '/menus', { body: { businessId, title: 'Steak', category: 'dinner', price: 250, description: 'x' } });
   const menuId = menu.json.id || menu.json.menu?.id || menu.json.menuItem?.id;
   check('owner can create a menu item', !!menuId, JSON.stringify(menu.json).slice(0, 200));
-  // Online ordering is a Basic-plan feature (the Starter trial does not include it)
+  // Every tier takes online orders (the Free tier earns Itiyum a commission), so a guest can order at once.
   const guest = new Client();
-  const blocked = await guest.req('POST', '/orders/guest', { body: {
+  const open = await guest.req('POST', '/orders/guest', { body: {
     businessId, orderType: 'pickup', paymentMethod: 'cash', items: [{ menuItemId: menuId, quantity: 1 }],
     guestInfo: { name: 'G', email: 'g@example.com', phone: '0821234567' } } });
-  check('online ordering refused on a plan without it', blocked.status === 403 && blocked.json.code === 'ORDERING_UNAVAILABLE', `${blocked.status}`);
-  await db.query(`
-    INSERT INTO user_subscriptions (tenant_id, user_id, plan_id, status, billing_cycle, current_price, start_date, end_date)
-    SELECT b.tenant_id, b.owner_id, sp.id, 'active', 'monthly', sp.monthly_price, NOW(), NOW() + interval '30 days'
-    FROM businesses b, subscription_plans sp
-    WHERE b.id = $1 AND sp.user_type = 'business_owner' AND sp.is_active AND (sp.features->>'onlineOrdering')::boolean
-    ORDER BY sp.monthly_price LIMIT 1
-    ON CONFLICT (user_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, status = 'active', end_date = EXCLUDED.end_date`, [businessId]);
-  await new Promise((r) => setTimeout(r, 31000)); // entitlement cache TTL
+  check('online ordering open on every plan', open.status === 201, `${open.status}`);
   const order = await guest.req('POST', '/orders/guest', { body: {
     businessId, orderType: 'pickup', paymentMethod: 'cash', items: [{ menuItemId: menuId, quantity: 2, unitPrice: 0.01 }],
     subtotal: 0.02, totalAmount: 0.02, guestInfo: { name: 'G', email: 'g@example.com', phone: '0821234567' } } });
