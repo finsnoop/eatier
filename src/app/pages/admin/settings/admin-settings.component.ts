@@ -77,7 +77,7 @@ export class AdminSettingsComponent implements OnInit {
   emailNotifications = signal<boolean>(true);
   pushNotifications = signal<boolean>(true);
   smsNotifications = signal<boolean>(false);
-  adminEmail = signal<string>('admin@itiyum.com');
+  adminEmail = signal<string>('info@itiyum.com');
   notificationFrequency = signal<string>('realtime');
 
   // Booking Settings
@@ -141,7 +141,7 @@ export class AdminSettingsComponent implements OnInit {
         this.emailNotifications.set(response.settings.notifications.email_notifications !== false);
         this.pushNotifications.set(response.settings.notifications.push_notifications !== false);
         this.smsNotifications.set(response.settings.notifications.sms_notifications || false);
-        this.adminEmail.set(response.settings.notifications.admin_email || 'admin@itiyum.com');
+        this.adminEmail.set(response.settings.notifications.admin_email || 'info@itiyum.com');
         this.notificationFrequency.set(response.settings.notifications.notification_frequency || 'realtime');
 
         // Booking Settings

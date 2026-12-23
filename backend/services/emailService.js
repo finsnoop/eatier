@@ -16,8 +16,8 @@ const BRAND = {
   tagline: 'Discover. Book. Enjoy.',
   website: 'https://itiyum.com',
   supportEmail: 'support@itiyum.com',
-  phone: '+27 65 287 7664',
-  address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320, South Africa',
+  phone: '031 576 0300',
+  address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320',
   socialLinks: {
     facebook: 'https://facebook.com/itiyum',
     instagram: 'https://instagram.com/itiyum',
@@ -50,14 +50,14 @@ const MAIL_FROM = process.env.EMAIL_FROM || `"${BRAND.name}" <info@itiyum.com>`;
 const EMAIL_ADDRESSES = {
   info: process.env.EMAIL_INFO || 'info@itiyum.com',
   support: process.env.EMAIL_SUPPORT || 'support@itiyum.com',
-  help: process.env.EMAIL_HELP || 'help@itiyum.com',
+  help: process.env.EMAIL_HELP || 'support@itiyum.com',
   sales: process.env.EMAIL_SALES || 'sales@itiyum.com',
-  marketing: process.env.EMAIL_MARKETING || 'marketing@itiyum.com',
-  it: process.env.EMAIL_IT || 'it@itiyum.com',
-  inquiries: process.env.EMAIL_INQUIRIES || 'inquiries@itiyum.com',
-  clients: process.env.EMAIL_CLIENTS || 'clients@itiyum.com',
-  partnerships: process.env.EMAIL_PARTNERSHIPS || 'partnerships@itiyum.com',
-  noReply: process.env.EMAIL_NO_REPLY || 'no-reply@itiyum.com'
+  marketing: process.env.EMAIL_MARKETING || 'sales@itiyum.com',
+  it: process.env.EMAIL_IT || 'support@itiyum.com',
+  inquiries: process.env.EMAIL_INQUIRIES || 'info@itiyum.com',
+  clients: process.env.EMAIL_CLIENTS || 'sales@itiyum.com',
+  partnerships: process.env.EMAIL_PARTNERSHIPS || 'sales@itiyum.com',
+  noReply: process.env.EMAIL_NO_REPLY || 'info@itiyum.com'
 };
 
 /**

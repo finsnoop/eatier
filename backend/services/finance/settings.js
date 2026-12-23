@@ -9,7 +9,7 @@ const DEFAULTS = {
   vat_rate: '15',
   vat_number: '',
   legal_name: 'Itiyum',
-  legal_address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320, South Africa',
+  legal_address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320',
   bank_details: '',
   invoice_day: '1',
   payment_terms_days: '7',

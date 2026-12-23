@@ -83,6 +83,8 @@ export class SeoService {
             postalCode: '4320',
             addressCountry: 'ZA'
           },
+          telephone: '+27 31 576 0300',
+          email: 'info@itiyum.com',
           sameAs: this.socialProfiles
         },
         {

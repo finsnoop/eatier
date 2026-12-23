@@ -283,7 +283,7 @@ export class FaqsComponent {
         {
           id: 'tech-2',
           question: 'I\'m not receiving email notifications. How do I fix this?',
-          answer: 'Check your spam/junk folder first. Then verify your email address in account settings. Ensure notifications are enabled in your preferences. Add noreply@itiyum.com to your contacts to prevent future issues.',
+          answer: 'Check your spam/junk folder first. Then verify your email address in account settings. Ensure notifications are enabled in your preferences. Add info@itiyum.com to your contacts to prevent future issues.',
           category: 'technical',
           tags: ['email', 'notifications', 'spam', 'settings'],
           helpfulVotes: 156,

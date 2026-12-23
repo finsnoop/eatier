@@ -28,11 +28,11 @@ export class ContactComponent {
 
   offices = [
     {
-      city: 'Durban (uMhlanga)',
-      country: 'South Africa',
+      city: 'Head office',
+      country: '',
       address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320',
-      phone: '065 287 7664',
-      email: 'johannesburg@itiyum.com',
+      phone: '031 576 0300',
+      email: 'info@itiyum.com',
       hours: 'Monday - Friday: 9:00 AM - 6:00 PM SAST'
     }
   ];
