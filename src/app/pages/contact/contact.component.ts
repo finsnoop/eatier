@@ -28,9 +28,9 @@ export class ContactComponent {
 
   offices = [
     {
-      city: 'Johannesburg',
+      city: 'Durban (uMhlanga)',
       country: 'South Africa',
-      address: '456 Nelson Mandela Square, Sandton, 2196',
+      address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320',
       phone: '065 287 7664',
       email: 'johannesburg@itiyum.com',
       hours: 'Monday - Friday: 9:00 AM - 6:00 PM SAST'

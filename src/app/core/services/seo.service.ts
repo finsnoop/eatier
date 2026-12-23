@@ -75,6 +75,14 @@ export class SeoService {
           name: this.siteName,
           url: origin,
           logo: this.absoluteUrl(this.defaultImagePath),
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: 'Beacon Rock, 301, 21 Lighthouse Rd',
+            addressLocality: 'Durban',
+            addressRegion: 'KwaZulu-Natal',
+            postalCode: '4320',
+            addressCountry: 'ZA'
+          },
           sameAs: this.socialProfiles
         },
         {

@@ -16,8 +16,8 @@ const BRAND = {
   tagline: 'Discover. Book. Enjoy.',
   website: 'https://itiyum.com',
   supportEmail: 'support@itiyum.com',
-  phone: '+27 11 000 0000',
-  address: 'Johannesburg, South Africa',
+  phone: '+27 65 287 7664',
+  address: 'Beacon Rock, 301, 21 Lighthouse Rd, Durban, uMhlanga, 4320, South Africa',
   socialLinks: {
     facebook: 'https://facebook.com/itiyum',
     instagram: 'https://instagram.com/itiyum',
