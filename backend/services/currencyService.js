@@ -38,11 +38,9 @@ const COUNTRY_CURRENCY_MAP = {
  */
 function getCurrencyFromIP(ipAddress) {
   try {
-    console.log('🌍 Getting currency for IP:', ipAddress);
 
     // Handle localhost
     if (ipAddress === '127.0.0.1' || ipAddress === '::1' || ipAddress === 'localhost') {
-      console.log('   Localhost detected - using default ZAR');
       return { currency: BASE_CURRENCY, country: 'ZA' };
     }
 
@@ -50,14 +48,12 @@ function getCurrencyFromIP(ipAddress) {
     const geo = geoip.lookup(ipAddress);
     
     if (!geo) {
-      console.log('   IP lookup failed - using default ZAR');
       return { currency: BASE_CURRENCY, country: 'ZA' };
     }
 
     const country = geo.country;
     const currency = COUNTRY_CURRENCY_MAP[country] || BASE_CURRENCY;
 
-    console.log('   Country:', country, '→ Currency:', currency);
 
     return { currency, country };
   } catch (error) {

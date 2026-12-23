@@ -97,13 +97,44 @@ app.use(cors({
 }));
 
 // Rate limiting
+// Signed-in requests count against the person, not the network: an office, a mobile carrier
+// or a proxy can put many people behind one IP address, and they must not share one budget.
+// Visitors who are not signed in are counted per IP address.
+const rateLimitJwt = require('jsonwebtoken');
+function rateLimitKey(req) {
+  const auth = req.headers.authorization;
+  const cookie = /(?:^|;\s*)access_token=([^;]+)/.exec(req.headers.cookie || '');
+  const token = (typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7).trim() : null)
+    || (cookie ? decodeURIComponent(cookie[1]) : null);
+  if (token && process.env.JWT_SECRET) {
+    try {
+      const d = rateLimitJwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (d && d.userId && d.typ !== 'refresh') return `user:${d.userId}`;
+    } catch (_) { /* expired or invalid: count by address */ }
+  }
+  return `ip:${req.ip}`;
+}
+const PRIVATE_IP = /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.|::1$|::ffff:(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.|f[cd]|fe80)/i;
+let rateLimitLoggedAt = 0;
 const limiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
   max: parseInt(process.env.RATE_LIMIT_PER_MINUTE, 10) || 600,
   message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path === '/health' || req.path === '/api/health' || req.path === '/api/ping'
+  keyGenerator: rateLimitKey,
+  skip: (req) => req.path === '/health' || req.path === '/api/health' || req.path === '/api/ping',
+  handler: (req, res, next, options) => {
+    // At most one line a minute; never the full address. A "private" address here means the
+    // proxy in front of the API is not passing visitors' real addresses (check X-Forwarded-For).
+    if (Date.now() - rateLimitLoggedAt > 60000) {
+      rateLimitLoggedAt = Date.now();
+      const key = rateLimitKey(req);
+      console.warn(`⚠️  Rate limit reached by a ${key.startsWith('user:') ? 'signed-in user' : 'visitor'}`
+        + ` (address seen by the API: ${PRIVATE_IP.test(req.ip || '') ? 'PRIVATE (proxy address)' : 'public'}) on ${req.method} ${req.path}`);
+    }
+    res.status(options.statusCode).json(options.message);
+  }
 });
 
 // Brute-force protection for credential endpoints. Login is limited per IP and,
